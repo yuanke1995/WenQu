@@ -3,7 +3,7 @@ package com.wenqu.ai.agentx;
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.hitl.HitlDecisionService;
+import com.wenqu.ai.agent.hitl.HitlCardStore;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.sandbox.SandboxService;
 import io.agentscope.harness.agent.HarnessAgent;
@@ -60,26 +60,26 @@ public class FrameworkSessions extends FrameworkSessionsApiB {
     }
 
     /** 构建会话协作者所需的全部依赖。 */
-    private record CollaboratorDeps(HitlDecisionService hitl, SandboxService sandboxService,
+    private record CollaboratorDeps(HitlCardStore cards, SandboxService sandboxService,
                                     SessionLogArchive archive, AgentxCluster cluster,
                                     ConfigService configService, TransientSessionState transientState,
                                     SessionToolGrants sessionToolGrants) {
     }
 
     public FrameworkSessions(
-            HitlDecisionService hitl,
+            HitlCardStore cards,
             SandboxService sandboxService,
             SessionLogArchive archive,
             AgentxCluster cluster,
             ConfigService configService,
             TransientSessionState transientState,
             SessionToolGrants sessionToolGrants) {
-        super(buildCollaborators(new CollaboratorDeps(hitl, sandboxService, archive, cluster,
+        super(buildCollaborators(new CollaboratorDeps(cards, sandboxService, archive, cluster,
                 configService, transientState, sessionToolGrants)));
     }
 
     private static FrameworkSessionCollaborators buildCollaborators(CollaboratorDeps deps) {
-        HitlDecisionService hitl = deps.hitl();
+        HitlCardStore cards = deps.cards();
         SandboxService sandboxService = deps.sandboxService();
         SessionLogArchive archive = deps.archive();
         AgentxCluster cluster = deps.cluster();
@@ -90,8 +90,8 @@ public class FrameworkSessions extends FrameworkSessionsApiB {
         FrameworkSessionLookup lookup = new FrameworkSessionLookup(store);
         FrameworkSessionFeatures features = new FrameworkSessionFeatures(store, transientState);
         FrameworkSessionLifecycle lifecycle = new FrameworkSessionLifecycle(store, cluster, transientState);
-        FrameworkPendingService pending = new FrameworkPendingService(store, hitl, cluster);
-        FrameworkAnswerService answer = new FrameworkAnswerService(store, hitl, cluster, sessionToolGrants,
+        FrameworkPendingService pending = new FrameworkPendingService(store, cards, cluster);
+        FrameworkAnswerService answer = new FrameworkAnswerService(store, cards, cluster, sessionToolGrants,
                 pending, features);
         FrameworkSessionContextBuilder contextBuilder = new FrameworkSessionContextBuilder(
                 configService, sandboxService, archive, store);

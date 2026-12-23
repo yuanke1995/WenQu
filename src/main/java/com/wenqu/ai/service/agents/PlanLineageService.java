@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.agent.hitl.HitlDecisionService;
+import com.wenqu.ai.agent.hitl.HitlCardStore;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.service.session.SessionEventService;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +32,7 @@ public class PlanLineageService {
     /** 旧计划正文上限：计划卡本身通常一两千字，超过这个量级就该截断，别把整轮上下文都吃掉 */
     private static final int PLAN_MAX_CHARS = 6000;
 
-    private final HitlDecisionService hitl;
+    private final HitlCardStore hitlCards;
     private final SessionEventService sessionEvents;
 
     /** 解析结果：血缘标识 + 旧计划那一轮的执行统计 + 可直接拼进 modelInput 的上下文段。 */
@@ -46,7 +46,7 @@ public class PlanLineageService {
      */
     public Resolved resolve(String sessionId, String userId, String planBaseId) {
         if (sessionId == null || sessionId.isBlank() || planBaseId == null || planBaseId.isBlank()){ return null; }
-        ToolApproval rec = hitl.findApproval(planBaseId.trim());
+        ToolApproval rec = hitlCards.findApproval(planBaseId.trim());
         if (rec == null || !"planApproval".equals(rec.getToolName())){ return null; }
         if (!sessionId.equals(rec.getSessionId())){ return null; }
         if (rec.getUserId() != null && !rec.getUserId().isBlank() && !rec.getUserId().equals(userId)){ return null; }
@@ -55,7 +55,7 @@ public class PlanLineageService {
 
         String plan = planTextOf(rec);
         if (plan.isBlank()){ return null; }
-        int version = hitl.planVersionOf(rec.getId());
+        int version = hitlCards.planVersionOf(rec.getId());
         TodoStat stat = todoStatOf(rec);
         String note = promptNote(plan, version, stat);
         log.info("[PLAN] 重新计划带上一版血缘: base={} v{} 进度={}/{} 失败={} session={}",
@@ -66,7 +66,7 @@ public class PlanLineageService {
     /** 批准稿优先（用户可能编辑过）；没有编辑稿才回退模型原稿。 */
     private String planTextOf(ToolApproval rec) {
         String approved = rec.getAnswer() == null ? "" : rec.getAnswer().trim();
-        String plan = approved.isEmpty() ? hitl.parsePlanDraft(rec.getRequestArgs()) : approved;
+        String plan = approved.isEmpty() ? hitlCards.parsePlanDraft(rec.getRequestArgs()) : approved;
         plan = plan == null ? "" : plan.trim();
         if (plan.length() > PLAN_MAX_CHARS) {
             plan = plan.substring(0, PLAN_MAX_CHARS) + "\n…（计划过长，已截断）";

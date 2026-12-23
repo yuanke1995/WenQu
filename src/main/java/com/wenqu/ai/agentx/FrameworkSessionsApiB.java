@@ -3,6 +3,7 @@ package com.wenqu.ai.agentx;
 import java.util.List;
 import java.util.function.Function;
 import com.wenqu.ai.agent.chat.ChatCommand;
+import com.wenqu.ai.agent.hitl.HitlDelivery;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.session.AgentSession;
@@ -64,9 +65,9 @@ public abstract class FrameworkSessionsApiB extends FrameworkSessionsApiA {
      * 答复一张确认卡：本副本持有实例就本地执行，别的副本持有就转投过去。
      *
      * @param scope {@code "session"} = 本次会话都允许（同一工具后续不再弹卡）；空/null = 只批这一步
-     * @return false = 这个审批号不属于框架引擎的任何会话（交回人在回路的旧通道处理）
+     * @return 闭合投递结果（DELIVERED / BUSY / NOT_FOUND）
      */
-    public boolean respond(String approvalId, boolean approved, String reason, String scope) {
+    public HitlDelivery respond(String approvalId, boolean approved, String reason, String scope) {
         return answer.respond(approvalId, approved, reason, scope);
     }
 
@@ -82,21 +83,21 @@ public abstract class FrameworkSessionsApiB extends FrameworkSessionsApiA {
     /**
      * 答复一个提问卡（问题类待办）。与确认卡同一条通道：框架自己找回是哪一次工具调用在等人。
      *
-     * @return false = 该 askId 不属于框架会话（交回人在回路的旧通道）
+     * @return 闭合投递结果（DELIVERED / BUSY / NOT_FOUND）
      */
-    public boolean respondAsk(String askId, String answerText) {
+    public HitlDelivery respondAsk(String askId, String answerText) {
         return answer.respondAsk(askId, answerText);
     }
 
     /** 计划卡的裁决：批准走 approve，其余按拒绝并把用户意见作为理由送回模型。 */
-    public boolean respondPlanApproval(String planApprovalId, boolean approved, String reason) {
+    public HitlDelivery respondPlanApproval(String planApprovalId, boolean approved, String reason) {
         return answer.respondPlanApproval(planApprovalId, approved, reason);
     }
 
     /**
      * @param outcome 界面终态：approve / revise（退回重出）/ supersede（继续对话、本版作废）/ reject（取消本轮）
      */
-    public boolean respondPlanApproval(String planApprovalId, boolean approved, String reason, String outcome) {
+    public HitlDelivery respondPlanApproval(String planApprovalId, boolean approved, String reason, String outcome) {
         return answer.respondPlanApproval(planApprovalId, approved, reason, outcome);
     }
 

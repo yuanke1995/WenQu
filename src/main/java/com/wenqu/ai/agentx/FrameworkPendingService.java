@@ -4,7 +4,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.hitl.HitlDecisionService;
+import com.wenqu.ai.agent.hitl.HitlCardStore;
 import io.agentscope.core.session.SessionEvent;
 import lombok.RequiredArgsConstructor;
 
@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 class FrameworkPendingService {
 
     private final FrameworkSessionStore store;
-    private final HitlDecisionService hitl;
+    private final HitlCardStore cards;
     private final AgentxCluster cluster;
 
     /** 本轮新出现的待办登记归属，供答复端点找回会话。 */
@@ -38,7 +38,7 @@ class FrameworkPendingService {
         if (local != null) {
             return local;
         }
-        var row = hitl.findApproval(requestId);
+        var row = cards.findApproval(requestId);
         if (row == null || row.getSessionId() == null) {
             return null;
         }
@@ -104,7 +104,7 @@ class FrameworkPendingService {
         ChatCommand cmd = req.cmd();
         String approvalParent = cmd.getRootSessionId() != null && !cmd.getRootSessionId().isBlank()
                 ? cmd.getRootSessionId() : cmd.getParentSessionId();
-        return hitl.recordFrameworkPending(new HitlDecisionService.FrameworkPending(
+        return cards.recordPending(new HitlCardStore.FrameworkPending(
                 req.requestId(), cmd.getSessionId(), cmd.getUserId(), req.turnId(),
                 req.toolName(), req.requestArgs(), approvalParent, cmd.getParentTurnId(), req.reason()));
     }
@@ -133,7 +133,7 @@ class FrameworkPendingService {
             return;
         }
         store.pendingOwner.remove(requestId);
-        hitl.markAskContinued(requestId, notice);
+        cards.markContinued(requestId, notice);
     }
 
     /**
@@ -159,7 +159,7 @@ class FrameworkPendingService {
      * 用户答了才发现什么都没发生。超时与叫停都不替用户代答（既有口径），这里只改状态。
      *
      * @param status {@code TIMEOUT}=等满预算，{@code STOPPED}=用户叫停（与手写侧
-     *               {@code HitlDecisionService.terminateSessionWaits} 同一组词）
+     *               {@code AgentxPendingAbandoner} 同一组词）
      */
     public void markPendingTerminal(String userId, String sessionId, String status) {
         if (sessionId == null || sessionId.isBlank()) {
@@ -176,7 +176,8 @@ class FrameworkPendingService {
             if (!sessionKey.equals(e.getValue())) {
                 continue;
             }
-            hitl.resolveFrameworkPending(e.getKey(), status, null, null);
+            // 只收口仍 PENDING 的行：已答/已 CONTINUED 的卡不能被叫停或超时覆盖
+            cards.transition(e.getKey(), "PENDING", status, null);
             store.pendingOwner.remove(e.getKey());
         }
     }
@@ -191,7 +192,7 @@ class FrameworkPendingService {
             return true;
         }
         for (String id : requestIds) {
-            var rec = hitl.findApproval(id);
+            var rec = cards.findApproval(id);
             if (rec != null && "PENDING".equals(rec.getStatus())) {
                 return false;
             }

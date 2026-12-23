@@ -16,15 +16,14 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.wenqu.ai.agent.tool.ToolRegistry;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.vo.hitl.HitlToolApprovalVo;
 
 /**
- * 本地 MySQL 审批恢复集成测试：模拟进程重启后从 c_ai_tool_approval 恢复 PENDING 卡。
- *
- * <p>覆盖 S1-1 的“审批恢复”路径：恢复列表可见、live=false、本人可裁决落库、越权拒绝。
+ * 本地 MySQL 卡片存储集成测试：恢复列表、live 标注、CAS 终态单写与孤儿收口。
  */
 class ApprovalRecoveryLocalTest {
 
@@ -35,7 +34,7 @@ class ApprovalRecoveryLocalTest {
     private static final String PASSWORD = System.getProperty("it.mysql.password", "");
 
     @Test
-    void pendingApprovalIsRecoveredAndResolved() throws Exception {
+    void pendingApprovalIsRecoveredAndSettledByCas() throws Exception {
         assumeTrue(canConnect(), "本机 MySQL 不可达，跳过本地集成测试");
         String db = "wenqu_approval_it_" + System.currentTimeMillis();
         String dbUrl = BASE_URL.replace("/?", "/" + db + "?");
@@ -53,46 +52,69 @@ class ApprovalRecoveryLocalTest {
             SqlSessionTemplate template = new SqlSessionTemplate(factory);
             ToolApprovalMapper mapper = template.getMapper(ToolApprovalMapper.class);
 
-            ToolApproval row = new ToolApproval();
-            row.setId("ap-1");
-            row.setSessionId("s1");
-            row.setUserId("u1");
-            row.setTurnId("t1");
-            row.setToolName("execute");
-            row.setStatus("PENDING");
-            row.setRequestArgs("{\"cmd\":\"ls\"}");
-            row.setCreatedAt(LocalDateTime.now());
-            mapper.insert(row);
+            insertApproval(mapper, "ap-1");
+            insertApproval(mapper, "ap-2");
 
-            HitlDecisionService service = new HitlDecisionService(
-                    mock(ConfigService.class), mapper, mock(com.wenqu.ai.agent.tool.ToolRegistry.class), null, null);
+            HitlCardStore store = new HitlCardStore(
+                    mock(ConfigService.class), mapper, mock(ToolRegistry.class), null, null);
 
-            assertThat(service.getApproval("ap-1", "u1")).isNotNull();
-            assertThat(service.getApproval("ap-1", "other")).as("非本人不可见").isNull();
+            assertThat(store.getApproval("ap-1", "u1")).isNotNull();
+            assertThat(store.getApproval("ap-1", "other")).as("非本人不可见").isNull();
 
-            List<HitlToolApprovalVo> pending = service.listPendingApprovals("s1", "u1");
-            assertThat(pending).hasSize(1);
-            assertThat(pending.get(0).approvalId()).isEqualTo("ap-1");
-            assertThat(pending.get(0).live()).as("重启后句柄不在").isFalse();
-            assertThat(pending.get(0).remainingMs()).isPositive();
+            List<HitlToolApprovalVo> live = store.listPendingApprovals("s1", "u1", id -> true);
+            assertThat(live).hasSize(2);
+            assertThat(live.get(0).approvalId()).isEqualTo("ap-1");
+            assertThat(live.get(0).live()).as("框架句柄在则 live").isTrue();
+            assertThat(live.get(0).remainingMs()).isPositive();
 
-            assertThat(service.resolveApproval("ap-1", false, "other")).as("越权拒绝").isFalse();
-            assertThat(service.resolveApproval("ap-1", true, "u1")).isTrue();
-            assertThat(service.listPendingApprovals("s1", "u1")).isEmpty();
+            List<HitlToolApprovalVo> dead = store.listPendingApprovals("s1", "u1", id -> false);
+            assertThat(dead).hasSize(2).allSatisfy(v -> assertThat(v.live()).isFalse());
 
-            try (Connection c = DriverManager.getConnection(dbUrl, USER, PASSWORD);
-                 Statement st = c.createStatement();
-                 ResultSet rs = st.executeQuery(
-                         "select status, resolved_at from c_ai_tool_approval where id='ap-1'")) {
-                assertThat(rs.next()).isTrue();
-                assertThat(rs.getString("status")).isEqualTo("APPROVED");
-                assertThat(rs.getTimestamp("resolved_at")).isNotNull();
-            }
+            // 终态单写：PENDING→APPROVED 成功；终态不可被覆盖；CONTINUED 只能收尾成 ANSWERED
+            assertThat(store.transition("ap-1", "PENDING", "APPROVED", null)).isTrue();
+            assertThat(store.transition("ap-1", "PENDING", "REJECTED", null)).as("已被裁决，CAS 不命中").isFalse();
+            assertThat(store.transition("ap-1", "APPROVED", "REJECTED", null)).as("终态不可覆盖").isFalse();
+            assertThat(store.transition("ap-1", "CONTINUED", "ANSWERED", "x")).as("非法迁移").isFalse();
+            assertThat(columnOf(dbUrl, "ap-1", "status")).isEqualTo("APPROVED");
+            assertThat(resolvedAtOf(dbUrl, "ap-1")).isNotNull();
+
+            // 孤儿收口只动仍 PENDING 的行
+            assertThat(store.markPendingTerminal(List.of("ap-1", "ap-2"), "INTERRUPTED")).isEqualTo(1);
+            assertThat(columnOf(dbUrl, "ap-1", "status")).isEqualTo("APPROVED");
+            assertThat(columnOf(dbUrl, "ap-2", "status")).isEqualTo("INTERRUPTED");
+            assertThat(store.listPendingApprovals("s1", "u1", id -> true)).isEmpty();
+            assertThat(store.getApprovalView("ap-1", "u1").status()).isEqualTo("APPROVED");
         } finally {
             try (Connection root = DriverManager.getConnection(BASE_URL, USER, PASSWORD);
                  Statement st = root.createStatement()) {
                 st.execute("DROP DATABASE IF EXISTS `" + db + "`");
             }
+        }
+    }
+
+    private static void insertApproval(ToolApprovalMapper mapper, String id) {
+        ToolApproval row = new ToolApproval();
+        row.setId(id);
+        row.setSessionId("s1");
+        row.setUserId("u1");
+        row.setTurnId("t1");
+        row.setToolName("execute");
+        row.setStatus("PENDING");
+        row.setRequestArgs("{\"cmd\":\"ls\"}");
+        row.setCreatedAt(LocalDateTime.now());
+        mapper.insert(row);
+    }
+
+    private static String resolvedAtOf(String dbUrl, String id) throws Exception {
+        return columnOf(dbUrl, id, "resolved_at");
+    }
+
+    private static String columnOf(String dbUrl, String id, String column) throws Exception {
+        try (Connection c = DriverManager.getConnection(dbUrl, USER, PASSWORD);
+             Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery(
+                     "select " + column + " from c_ai_tool_approval where id='" + id + "'")) {
+            return rs.next() ? rs.getString(1) : null;
         }
     }
 

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-import com.wenqu.ai.agent.hitl.HitlDecisionService;
+import com.wenqu.ai.agent.hitl.HitlCardService;
 import com.wenqu.ai.agent.team.AgentTeamService;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
@@ -40,7 +40,7 @@ public class TeamWebService {
     private final WenquTeamGateway teamGateway;
     private final TeamTaskEventService taskEventService;
     private final TeamMemberLiveFeed liveFeed;
-    private final HitlDecisionService hitlDecisionService;
+    private final HitlCardService hitlCards;
     private final TeamFeedService teamFeedService;
 
     public ResultJson<TeamEnabledVo> isEnabled(String sessionId) {
@@ -152,7 +152,7 @@ public class TeamWebService {
         sessionService.assertOwned(rootId, uid);
         List<TeamPendingItemVo> items = new ArrayList<>();
         for (AgentTeamService.Member m : teamService.listMembers(rootId, uid)) {
-            for (HitlToolApprovalVo v : hitlDecisionService.listPendingApprovals(m.sessionId(), uid)) {
+            for (HitlToolApprovalVo v : hitlCards.listPendingApprovals(m.sessionId(), uid)) {
                 items.add(new TeamPendingItemVo(v.approvalId(), m.sessionId(), m.name(), v.tool(),
                         v.label(), v.hint(), v.args(), v.reason(), v.createdAt(), v.remainingMs(), v.live()));
             }

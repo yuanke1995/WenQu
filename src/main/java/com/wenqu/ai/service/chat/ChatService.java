@@ -16,7 +16,7 @@ import com.wenqu.ai.service.session.SessionService;
  * 原生接管；本类不再持有任何生成侧状态，只保留轮级外壳（互斥、把手、看门狗、断线接流，
  * 经 {@link ChatRunRuntime}）。
  * <p>检索执行在 {@code HybridRetrievalService}/{@code RerankService}，卡片在
- * {@code HitlDecisionService}，会话状态在框架侧——本类只回答「这一轮谁来做」。
+ * {@code HitlCardService}，会话状态在框架侧——本类只回答「这一轮谁来做」。
  *
  * @author yuanke
  */

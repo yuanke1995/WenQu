@@ -14,12 +14,16 @@ export const askUserView = t => {
   try {
     const j = JSON.parse(t?.args || 'null')
     if (j && Array.isArray(j.questions)) {
-      questions = j.questions.map(x => ({
-        topic: x.topic || '',
-        question: x.question || '',
-        options: Array.isArray(x.options) ? x.options : null,
-        multi: x.multi === true || String(x.multi) === 'true'
-      }))
+      questions = j.questions.map(x => {
+        const options = Array.isArray(x.options) ? x.options : []
+        return {
+          topic: x.topic || '',
+          question: x.question || '',
+          options,
+          // 没有候选选项时多选不成立：历史卡（options 空 + multi:true）也不显示「可多选」与勾选框
+          multi: (x.multi === true || String(x.multi) === 'true') && options.length > 0
+        }
+      })
     }
   } catch (e) { /* 入参截断：仅显示答案 */ }
   const raw = (t && t.result) || ''

@@ -7,8 +7,8 @@ export function buildAskCard (j, remainingMs) {
       topic: x.topic || '',
       question: x.question || '',
       options: Array.isArray(x.options) ? x.options : [],
-      // multi 缺字段=单选：显式 false 与不写两种写法在这里同形
-      multi: x.multi === true || String(x.multi) === 'true'
+      // multi 缺字段=单选：显式 false 与不写两种写法在这里同形；没有候选选项时多选不成立（历史卡兜底）
+      multi: (x.multi === true || String(x.multi) === 'true') && Array.isArray(x.options) && x.options.length > 0
     }))
     : []
   const n = questions.length

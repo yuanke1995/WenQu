@@ -34,13 +34,15 @@ public final class AskUserTool extends ToolBase {
                                 "question", Map.of("type", "string",
                                         "description", "要问用户的问题：一句话交代背景与要决定的事"),
                                 "options", Map.of("type", "array", "items", Map.of("type", "string"),
-                                        "description", "2~3 个候选，每项「关键词：一句话说明」；第一项视为推荐"),
+                                        "description", "2~3 个候选，每项「关键词：一句话说明」；第一项视为推荐。"
+                                                + "确实要用户自由输入时可省略，不要传空数组"),
                                 // 单/多选由这一题自己带，不按选项数或题面措辞猜：猜出来的选择面会把
                                 // 「走哪条路」这类互斥题变成能同时勾三项的自相矛盾答案
                                 "multi", Map.of("type", "boolean",
                                         "description", "该题是否允许多选。只在用户可能同时要几项时为 true——"
                                                 + "勾选范围、组成部分、可并存的素材或模块；省略即单选。"
                                                 + "「两条路选哪条」「用哪个方案」这类互斥取舍一律不要设 true。"
+                                                + "没有候选选项（纯自由输入题）时不要设 true。"
                                                 + "界面会自动在题面旁标出「可多选」，题面里不用再写一遍"),
                                 "topic", Map.of("type", "string", "description", "话题标签，2~6 字短语；可省略")),
                         "required", java.util.List.of("question")),

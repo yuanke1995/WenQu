@@ -7,7 +7,6 @@ import java.util.concurrent.TimeUnit;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Component;
-import com.wenqu.ai.service.agents.AskUserTools;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
 import com.wenqu.ai.thread.ManagedPools;
@@ -25,17 +24,14 @@ import lombok.extern.slf4j.Slf4j;
 public class ChatTurnPipeline {
 
     private final ConfigService configService;
-    private final AskUserTools askUserTools;
     private final KnowledgeRetrievalTool knowledgeRetrievalTool;
 
     /** 问答流水线线程池：图片描述 join/检索/深度思考等重活都在独立线程执行，避免占满 Tomcat 请求线程；
      *   chat.pipelineThreads 可调（保存即生效），队列有界，满时快速失败返回"系统繁忙" */
     private ThreadPoolExecutor pipelineExecutor;
 
-    public ChatTurnPipeline(ConfigService configService, AskUserTools askUserTools,
-                            KnowledgeRetrievalTool knowledgeRetrievalTool) {
+    public ChatTurnPipeline(ConfigService configService, KnowledgeRetrievalTool knowledgeRetrievalTool) {
         this.configService = configService;
-        this.askUserTools = askUserTools;
         this.knowledgeRetrievalTool = knowledgeRetrievalTool;
     }
 
@@ -76,10 +72,6 @@ public class ChatTurnPipeline {
      */
     private void warmUpToolSchemas() {
         try {
-            for (org.springframework.ai.tool.ToolCallback cb :
-                    org.springframework.ai.support.ToolCallbacks.from(askUserTools)) {
-                cb.getToolDefinition().inputSchema();
-            }
             for (org.springframework.ai.tool.ToolCallback cb :
                     org.springframework.ai.support.ToolCallbacks.from(knowledgeRetrievalTool)) {
                 cb.getToolDefinition().inputSchema();

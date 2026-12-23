@@ -3,7 +3,8 @@ package com.wenqu.ai.agentx;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
-import com.wenqu.ai.agent.hitl.HitlDecisionService;
+import com.wenqu.ai.agent.hitl.HitlCardStore;
+import com.wenqu.ai.agent.hitl.HitlDelivery;
 import io.agentscope.harness.agent.session.AgentSession;
 import io.agentscope.harness.agent.session.SessionAnswer;
 import lombok.RequiredArgsConstructor;
@@ -11,13 +12,16 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 框架待办答复：确认卡/提问卡/计划卡、同工具批量放行、跨副本转投与重启接回。
+ *
+ * <p>本类的返回值是闭合的 {@link HitlDelivery}：DELIVERED=已送进框架并接续；BUSY=会话仍忙或
+ * 跨副本持有者未确认（卡片仍有效可重试）；NOT_FOUND=框架里没有这张待办（交裁决服务收口孤儿行）。
  */
 @Slf4j
 @RequiredArgsConstructor
 class FrameworkAnswerService {
 
     private final FrameworkSessionStore store;
-    private final HitlDecisionService hitl;
+    private final HitlCardStore cards;
     private final AgentxCluster cluster;
     private final SessionToolGrants sessionToolGrants;
     private final FrameworkPendingService pendingService;
@@ -29,11 +33,12 @@ class FrameworkAnswerService {
     void bindClusterAnswers() {
         cluster.bindAnswer("approval", req -> respondLocal(req.getString("requestId"),
                 Boolean.TRUE.equals(req.getBoolean("approved")), req.getString("reason"),
-                "session".equals(req.getString("scope"))));
-        cluster.bindAnswer("ask", req -> respondAskLocal(req.getString("requestId"), req.getString("answer")));
+                "session".equals(req.getString("scope"))) == HitlDelivery.DELIVERED);
+        cluster.bindAnswer("ask", req -> respondAskLocal(req.getString("requestId"),
+                req.getString("answer")) == HitlDelivery.DELIVERED);
         cluster.bindAnswer("plan", req -> respondPlanLocal(req.getString("requestId"),
                 Boolean.TRUE.equals(req.getBoolean("approved")), req.getString("reason"),
-                req.getString("outcome")));
+                req.getString("outcome")) == HitlDelivery.DELIVERED);
     }
 
     void bindResume(FrameworkSessions.ResumeHandler handler) {
@@ -56,7 +61,7 @@ class FrameworkAnswerService {
         if (h == null || requestId == null) {
             return null;
         }
-        var row = hitl.findApproval(requestId);
+        var row = cards.findApproval(requestId);
         if (row == null) {
             return null;
         }
@@ -68,8 +73,8 @@ class FrameworkAnswerService {
         // 接回来之后这条待办又回到「进程内有主」的状态：归属、终态都在这一处落，三条通道不各写一遍
         store.pendingOwner.put(requestId, (row.getUserId() == null || row.getUserId().isBlank()
                 ? "guest" : row.getUserId()) + "|" + row.getSessionId());
-        hitl.resolveFrameworkPending(requestId, "ask".equals(kind) ? "ANSWERED"
-                : (approved ? "APPROVED" : "REJECTED"), null, answer != null ? answer : reason);
+        cards.transition(requestId, "PENDING", "ask".equals(kind) ? "ANSWERED"
+                : (approved ? "APPROVED" : "REJECTED"), answer != null ? answer : reason);
         log.info("[agentx] 重启后接回待办 {}（{}）：已重新起一轮续跑 session={}",
                 requestId, kind, row.getSessionId());
         return task;
@@ -83,7 +88,7 @@ class FrameworkAnswerService {
         if (h == null || requestId == null) {
             return;
         }
-        var row = hitl.findApproval(requestId);
+        var row = cards.findApproval(requestId);
         if (row == null) {
             return;
         }
@@ -95,11 +100,13 @@ class FrameworkAnswerService {
      * 答复一张确认卡：本副本持有实例就本地执行，别的副本持有就转投过去。
      *
      * @param scope {@code "session"} = 本次会话都允许（同一工具后续不再弹卡）；空/null = 只批这一步
-     * @return false = 这个审批号不属于框架引擎的任何会话（交回人在回路的旧通道处理）
+     * @return 闭合投递结果（DELIVERED / BUSY / NOT_FOUND）
      */
-    public boolean respond(String approvalId, boolean approved, String reason, String scope) {
-        if (routeAnswerElsewhere(new AnswerRoute(approvalId, "approval", approved, reason, null, null, scope))) {
-            return true;
+    public HitlDelivery respond(String approvalId, boolean approved, String reason, String scope) {
+        HitlDelivery routed = routeAnswerElsewhere(
+                new AnswerRoute(approvalId, "approval", approved, reason, null, null, scope));
+        if (routed != null) {
+            return routed;
         }
         return respondLocal(approvalId, approved, reason, "session".equals(scope));
     }
@@ -110,12 +117,12 @@ class FrameworkAnswerService {
      * @return 成功一并批准的审批号（前端据此把这些卡一起收掉）
      */
     public List<String> resolveSiblingsAfterSessionGrant(String approvalId) {
-        var row = hitl.findApproval(approvalId);
+        var row = cards.findApproval(approvalId);
         if (row == null) {
             return List.of();
         }
         String root = sessionToolGrants.rootSessionIdForApproval(row);
-        var others = hitl.pendingSameToolUnderRoot(root, row.getToolName(), row.getUserId(), approvalId);
+        var others = cards.pendingSameToolUnderRoot(root, row.getToolName(), row.getUserId(), approvalId);
         if (others.isEmpty()) {
             return List.of();
         }
@@ -126,7 +133,7 @@ class FrameworkAnswerService {
                 continue;
             }
             try {
-                if (respond(id, true, null, null)) {
+                if (respond(id, true, null, null) == HitlDelivery.DELIVERED) {
                     resolved.add(id);
                 }
             } catch (RuntimeException e) {
@@ -143,16 +150,18 @@ class FrameworkAnswerService {
 
     /**
      * 实例在别的副本上：把这次裁决转投给持有者执行。
+     *
+     * @return null = 不在别的副本（本副本走本地路径）；DELIVERED = 持有者已确认执行；BUSY = 持有者未回话
      */
-    private boolean routeAnswerElsewhere(AnswerRoute route) {
+    private HitlDelivery routeAnswerElsewhere(AnswerRoute route) {
         String requestId = route.requestId();
         String kind = route.kind();
         String sessionKey = pendingService.ownerOf(requestId);
         if (sessionKey == null || store.held.containsKey(sessionKey)) {
-            return false;
+            return null;
         }
         if (!cluster.heldElsewhere(sessionKey)) {
-            return false;
+            return null;
         }
         boolean ok = cluster.forwardAnswer(new AgentxCluster.ForwardAnswer(sessionKey, kind, requestId,
                 route.approved(), route.reason(), route.answer(), route.outcome(), route.scope()));
@@ -160,15 +169,17 @@ class FrameworkAnswerService {
             store.pendingOwner.remove(requestId);
             log.info("[agentx] 答复已转投持有副本: kind={} id={} host={}",
                     kind, requestId, cluster.heldBy(sessionKey));
+            return HitlDelivery.DELIVERED;
         }
-        return ok;
+        // 持有者未回话：不能当「不属于框架」处理（否则会误走重建或写终态），如实让调用方稍后重试
+        return HitlDelivery.BUSY;
     }
 
     /**
      * 登记「本次会话都允许」：按审批行上的工具名落到<b>根会话</b>的作用域。
      */
     private void allowToolForSession(String approvalId, String sessionKey) {
-        var row = hitl.findApproval(approvalId);
+        var row = cards.findApproval(approvalId);
         if (row == null) {
             return;
         }
@@ -186,37 +197,57 @@ class FrameworkAnswerService {
         log.info("[agentx] 本次会话都允许: scope={} tool={} approval={}", scope, tool, approvalId);
     }
 
-    private boolean respondLocal(String approvalId, boolean approved, String reason, boolean forSession) {
+    private HitlDelivery respondLocal(String approvalId, boolean approved, String reason, boolean forSession) {
         // 归属不先摘：会话正忙导致这次没投递出去时，用户再点一次还要靠它找回这条会话
         String sessionKey = store.pendingOwner.get(approvalId);
         var h = sessionKey == null ? null : store.held.get(sessionKey);
         if (h == null) {
-            boolean ok = resume(approvalId, "approval", approved, reason, null) != null;
-            if (ok && forSession && approved) {
-                allowToolForSession(approvalId, sessionKey);
-            }
-            return ok;
+            return resumeApproval(approvalId, sessionKey, approved, reason, forSession);
         }
-        // 框架自己找回待办所属的原任务与工具调用并安排接续执行，这里不拼工具 ID、也不再调 resume
-        AgentSession.Task resumed;
-        try {
-            resumed = respondWhenIdle(h.session(), () -> h.session().respond(approvalId,
-                    approved ? SessionAnswer.approve() : SessionAnswer.reject(reason)));
-        } catch (IllegalStateException busy) {
-            log.warn("[agentx] 裁决未投递：会话仍在执行上一步，卡片保留可重试 id={} session={}: {}",
-                    approvalId, sessionKey, busy.getMessage());
-            return false;
+        Attempt attempt = deliverApproval(h.session(), approvalId, approved, reason, sessionKey);
+        if (attempt.outcome() != HitlDelivery.DELIVERED) {
+            return attempt.outcome();
         }
         store.pendingOwner.remove(approvalId);
-        hitl.resolveFrameworkPending(approvalId, approved ? "APPROVED" : "REJECTED", null, reason);
+        cards.transition(approvalId, "PENDING", approved ? "APPROVED" : "REJECTED", reason);
         // 只在裁决真的投递进去之后登记会话级放行：投递失败时卡片仍挂着，用户还可能改点拒绝
         if (forSession && approved) {
             allowToolForSession(approvalId, sessionKey);
         }
         log.info("[agentx] 待办已答复 requestId={} approved={} → 接续任务={}",
-                approvalId, approved, resumed == null ? "无" : resumed.commandId());
+                approvalId, approved, attempt.task() == null ? "无" : attempt.task().commandId());
         ensureFollowing(approvalId);
-        return resumed != null;
+        return attempt.task() != null ? HitlDelivery.DELIVERED : HitlDelivery.NOT_FOUND;
+    }
+
+    private HitlDelivery resumeApproval(String approvalId, String sessionKey, boolean approved,
+                                        String reason, boolean forSession) {
+        boolean ok = resume(approvalId, "approval", approved, reason, null) != null;
+        if (ok && forSession && approved) {
+            allowToolForSession(approvalId, sessionKey);
+        }
+        return ok ? HitlDelivery.DELIVERED : HitlDelivery.NOT_FOUND;
+    }
+
+    /** 一次框架投递的尝试结果：DELIVERED 时带接续任务；BUSY / NOT_FOUND 时 task 为 null。 */
+    private record Attempt(HitlDelivery outcome, AgentSession.Task task) {
+    }
+
+    private Attempt deliverApproval(AgentSession session, String approvalId, boolean approved,
+                                    String reason, String sessionKey) {
+        try {
+            AgentSession.Task task = respondWhenIdle(session, () -> session.respond(approvalId,
+                    approved ? SessionAnswer.approve() : SessionAnswer.reject(reason)));
+            return new Attempt(HitlDelivery.DELIVERED, task);
+        } catch (IllegalStateException busy) {
+            log.warn("[agentx] 裁决未投递：会话仍在执行上一步，卡片保留可重试 id={} session={}: {}",
+                    approvalId, sessionKey, busy.getMessage());
+            return new Attempt(HitlDelivery.BUSY, null);
+        } catch (IllegalArgumentException gone) {
+            log.info("[agentx] 确认卡已不在框架待办里 id={} session={}: {}",
+                    approvalId, sessionKey, gone.getMessage());
+            return new Attempt(HitlDelivery.NOT_FOUND, null);
+        }
     }
 
     /**
@@ -272,82 +303,110 @@ class FrameworkAnswerService {
     /**
      * 答复一个提问卡（问题类待办）。与确认卡同一条通道：框架自己找回是哪一次工具调用在等人。
      *
-     * @return false = 该 askId 不属于框架会话（交回人在回路的旧通道）
+     * @return 闭合投递结果（DELIVERED / BUSY / NOT_FOUND）
      */
-    public boolean respondAsk(String askId, String answerText) {
-        if (routeAnswerElsewhere(new AnswerRoute(askId, "ask", true, null, answerText, null, null))) {
-            return true;
+    public HitlDelivery respondAsk(String askId, String answerText) {
+        HitlDelivery routed = routeAnswerElsewhere(
+                new AnswerRoute(askId, "ask", true, null, answerText, null, null));
+        if (routed != null) {
+            return routed;
         }
         return respondAskLocal(askId, answerText);
     }
 
-    private boolean respondAskLocal(String askId, String answerText) {
+    private HitlDelivery respondAskLocal(String askId, String answerText) {
         String sessionKey = store.pendingOwner.get(askId);
         var h = sessionKey == null ? null : store.held.get(sessionKey);
         if (h == null) {
-            return resume(askId, "ask", true, null, answerText) != null;
+            return resume(askId, "ask", true, null, answerText) != null
+                    ? HitlDelivery.DELIVERED : HitlDelivery.NOT_FOUND;
         }
-        AgentSession.Task resumed;
+        Attempt attempt = deliverAsk(h.session(), askId, answerText, sessionKey);
+        if (attempt.outcome() != HitlDelivery.DELIVERED) {
+            return attempt.outcome();
+        }
+        store.pendingOwner.remove(askId);
+        cards.transition(askId, "PENDING", "ANSWERED", answerText);
+        log.info("[agentx] 提问已答复 askId={} → 接续任务={}",
+                askId, attempt.task() == null ? "无" : attempt.task().commandId());
+        ensureFollowing(askId);
+        return HitlDelivery.DELIVERED;
+    }
+
+    private Attempt deliverAsk(AgentSession session, String askId, String answerText, String sessionKey) {
         try {
-            resumed = respondWhenIdle(h.session(),
-                    () -> h.session().respond(askId, SessionAnswer.text(answerText)));
+            AgentSession.Task task = respondWhenIdle(session,
+                    () -> session.respond(askId, SessionAnswer.text(answerText)));
+            return new Attempt(HitlDelivery.DELIVERED, task);
         } catch (IllegalStateException busy) {
             log.warn("[agentx] 提问答复未投递：会话仍在执行上一步，卡片保留可重试 askId={} session={}: {}",
                     askId, sessionKey, busy.getMessage());
-            return false;
+            return new Attempt(HitlDelivery.BUSY, null);
+        } catch (IllegalArgumentException gone) {
+            log.info("[agentx] 提问卡已不在框架待办里 askId={} session={}: {}",
+                    askId, sessionKey, gone.getMessage());
+            return new Attempt(HitlDelivery.NOT_FOUND, null);
         }
-        store.pendingOwner.remove(askId);
-        hitl.resolveFrameworkPending(askId, "ANSWERED", null, answerText);
-        log.info("[agentx] 提问已答复 askId={} → 接续任务={}", askId, resumed.commandId());
-        ensureFollowing(askId);
-        return true;
     }
 
     /** 计划卡的裁决：批准走 approve，其余按拒绝并把用户意见作为理由送回模型。 */
-    public boolean respondPlanApproval(String planApprovalId, boolean approved, String reason) {
+    public HitlDelivery respondPlanApproval(String planApprovalId, boolean approved, String reason) {
         return respondPlanApproval(planApprovalId, approved, reason, approved ? "approve" : "reject");
     }
 
     /**
      * @param outcome 界面终态：approve / revise（退回重出）/ supersede（继续对话、本版作废）/ reject（取消本轮）
      */
-    public boolean respondPlanApproval(String planApprovalId, boolean approved, String reason, String outcome) {
-        if (routeAnswerElsewhere(new AnswerRoute(planApprovalId, "plan", approved, reason, null, outcome, null))) {
-            return true;
+    public HitlDelivery respondPlanApproval(String planApprovalId, boolean approved, String reason, String outcome) {
+        HitlDelivery routed = routeAnswerElsewhere(
+                new AnswerRoute(planApprovalId, "plan", approved, reason, null, outcome, null));
+        if (routed != null) {
+            return routed;
         }
         return respondPlanLocal(planApprovalId, approved, reason, outcome);
     }
 
-    private boolean respondPlanLocal(String planApprovalId, boolean approved, String reason, String outcome) {
+    private HitlDelivery respondPlanLocal(String planApprovalId, boolean approved, String reason, String outcome) {
         String sessionKey = pendingService.ownerOf(planApprovalId);
         var live = sessionKey == null ? null : store.held.get(sessionKey);
         String why = reason == null || reason.isBlank() ? "用户未批准这版计划" : reason;
         if (live == null) {
             // 重启后接回：续跑起来才算裁决送达；界面终态按这条会话的归属键留下
             if (sessionKey == null || resume(planApprovalId, "plan", approved, why, null) == null) {
-                return false;
+                return HitlDelivery.NOT_FOUND;
             }
             store.pendingOwner.remove(planApprovalId);
             features.recordPlanOutcome(sessionKey, outcome, why);
-            return true;
+            return HitlDelivery.DELIVERED;
         }
-        var h = live;
-        try {
-            respondWhenIdle(h.session(), () -> h.session().respond(planApprovalId, approved
-                    ? SessionAnswer.approve()
-                    : SessionAnswer.reject(why)));
-        } catch (IllegalStateException busy) {
-            log.warn("[agentx] 计划裁决未投递：会话仍在执行上一步，卡片保留可重试 id={} session={}: {}",
-                    planApprovalId, sessionKey, busy.getMessage());
-            return false;
+        Attempt attempt = deliverPlan(live.session(), planApprovalId, approved, why, sessionKey);
+        if (attempt.outcome() != HitlDelivery.DELIVERED) {
+            return attempt.outcome();
         }
         store.pendingOwner.remove(planApprovalId);
-        hitl.resolveFrameworkPending(planApprovalId, approved ? "APPROVED"
-                : "supersede".equals(outcome) ? "SUPERSEDED" : "REJECTED", null, why);
+        cards.transition(planApprovalId, "PENDING", approved ? "APPROVED"
+                : "supersede".equals(outcome) ? "SUPERSEDED" : "REJECTED", why);
         features.recordPlanOutcome(sessionKey, outcome, why);
         log.info("[agentx] 计划卡已裁决 id={} approved={} outcome={}", planApprovalId, approved, outcome);
         ensureFollowing(planApprovalId);
-        return true;
+        return HitlDelivery.DELIVERED;
+    }
+
+    private Attempt deliverPlan(AgentSession session, String planApprovalId, boolean approved,
+                                String why, String sessionKey) {
+        try {
+            AgentSession.Task task = respondWhenIdle(session, () -> session.respond(planApprovalId, approved
+                    ? SessionAnswer.approve() : SessionAnswer.reject(why)));
+            return new Attempt(HitlDelivery.DELIVERED, task);
+        } catch (IllegalStateException busy) {
+            log.warn("[agentx] 计划裁决未投递：会话仍在执行上一步，卡片保留可重试 id={} session={}: {}",
+                    planApprovalId, sessionKey, busy.getMessage());
+            return new Attempt(HitlDelivery.BUSY, null);
+        } catch (IllegalArgumentException gone) {
+            log.info("[agentx] 计划卡已不在框架待办里 id={} session={}: {}",
+                    planApprovalId, sessionKey, gone.getMessage());
+            return new Attempt(HitlDelivery.NOT_FOUND, null);
+        }
     }
 
     /**

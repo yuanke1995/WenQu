@@ -43,4 +43,27 @@ class AgentxAskCardTest {
 
         assertThat(q.getString("topic")).isEqualTo("求和方式");
     }
+
+    @Test
+    @DisplayName("options 为空时 multi 不成立：不再下发「可多选」却没有选项的卡")
+    void emptyOptionsDropsMulti() {
+        JSONObject payload = JSON.parseObject(card().askCard("a3",
+                Map.of("question", "求和函数在哪里？", "options", List.of(), "multi", true)));
+        JSONObject q = payload.getJSONArray("questions").getJSONObject(0);
+
+        assertThat(q.containsKey("multi")).isFalse();
+        assertThat(q.getJSONArray("options")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("有候选时保留 multi；候选去空、去重并截断到 3 项")
+    void optionsNormalizedAndMultiKept() {
+        JSONObject payload = JSON.parseObject(card().askCard("a4",
+                Map.of("question", "要哪些能力？", "multi", true,
+                        "options", List.of("读取", " ", "读取", "写入", "执行", "删除"))));
+        JSONObject q = payload.getJSONArray("questions").getJSONObject(0);
+
+        assertThat(q.getBoolean("multi")).isTrue();
+        assertThat(q.getJSONArray("options")).containsExactly("读取", "写入", "执行");
+    }
 }

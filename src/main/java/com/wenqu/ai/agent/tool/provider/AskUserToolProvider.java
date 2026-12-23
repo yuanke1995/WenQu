@@ -1,42 +1,29 @@
 package com.wenqu.ai.agent.tool.provider;
 
 import java.util.List;
-import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.tool.SideEffect;
 import com.wenqu.ai.agent.tool.ToolDescriptor;
 import com.wenqu.ai.agent.tool.ToolFamily;
 import com.wenqu.ai.agent.tool.ToolFamilyProvider;
 import com.wenqu.ai.agent.tool.ToolMountContext;
-import com.wenqu.ai.service.agents.AskUserTools;
 
 /**
  * 内置工具族：只剩 askUser（人在回路）。
  * <p>
- * 纯计算类能力模型原生具备、常驻只占 schema，故不保留；
- * 本族保留 askUser，因为它是「人在回路」的真实产品能力，不是模型能自给的。
+ * 提问卡由框架原生 {@code AskUserTool} 承载（{@code WenquAgentxToolCatalog} 按本族声明挂载），
+ * 旧的 Spring AI 阻塞版提问工具已随单一引擎收敛退役；本类只保留描述符、能力开关与智能体白名单判据：
+ * 清单页、卡片名、权限分级与提示词分工都从这一份声明读取。
  * <p>
  * guestAllowed=true 照旧：免登录分享会话仍把内置项留给访客（配合知识检索）。
- * askUser 的 sideEffect 记为 PURE 是有意的——它不改变世界，只是把人拉回这一轮；
- * 它的阻塞性由人在回路那套机制（超时不代答、跨设备恢复）管，不该混进副作用分级里。
+ * askUser 的 sideEffect 记为 PURE 是有意的——它不改变世界，只是把人拉回这一轮。
  */
 @Component
 public class AskUserToolProvider implements ToolFamilyProvider {
 
-    private final AskUserTools askUserTools;
-
-    public AskUserToolProvider(AskUserTools askUserTools) {
-        this.askUserTools = askUserTools;
-    }
-
     @Override
     public ToolFamily family() {
         return ToolFamily.ASK_USER;
-    }
-
-    @Override
-    public Object holder() {
-        return askUserTools;
     }
 
     @Override
@@ -61,10 +48,5 @@ public class AskUserToolProvider implements ToolFamilyProvider {
     @Override
     public boolean exposes(ToolDescriptor d, ToolMountContext mc) {
         return ToolFamilyProvider.super.exposes(d, mc) && mc.selectedByAgent(family(), d.name());
-    }
-
-    @Override
-    public List<ToolCallback> callbacks(ToolMountContext mc) {
-        return mountFiltered(mc, d -> true);
     }
 }

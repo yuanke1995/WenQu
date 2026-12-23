@@ -6,11 +6,12 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import com.wenqu.ai.agent.hitl.HitlDecisionService;
-import com.wenqu.ai.agentx.FrameworkSessions;
+import com.wenqu.ai.agent.hitl.AskAnswerText;
+import com.wenqu.ai.agent.hitl.HitlCardService;
+import com.wenqu.ai.agent.hitl.HitlOutcome;
+import com.wenqu.ai.agent.hitl.PlanDecision;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.model.Artifact;
@@ -51,8 +52,7 @@ public class RunControlService {
     private static final int STEER_MAX_CHARS = 800;
 
     private final OpenRunService openRunService;
-    private final HitlDecisionService hitl;
-    private final FrameworkSessions frameworkSessions;
+    private final HitlCardService cards;
     private final ChatRunRuntime chatRunRuntime;
     private final ArtifactService artifactService;
     private final ImageUrlSigner imageUrlSigner;
@@ -75,7 +75,7 @@ public class RunControlService {
         if (!DECISIONS.contains(decision)) {
             throw new BizException(400, "decision 只支持 approve / reject / revise / supersede / answer / ignore");
         }
-        ToolApproval card = hitl.getApproval(approvalId, uid);
+        ToolApproval card = cards.getApproval(approvalId, uid);
         if (card == null){ throw new BizException(404, "审批卡不存在或已失效"); }
         assertCardBelongsToRun(card, row);
 
@@ -84,16 +84,16 @@ public class RunControlService {
         boolean ask = "askUser".equals(tool);
         validateDecision(decision, plan, ask);
 
-        boolean ok = resolveDecision(b, approvalId, decision, uid, new DecisionKind(plan, ask));
-        if (!ok) {
-            throwNotResolved(approvalId, uid);
+        HitlOutcome outcome = resolveDecision(b, approvalId, decision, uid, new DecisionKind(plan, ask));
+        if (!resolved(outcome, ask)) {
+            throwNotResolved(outcome);
         }
         String kind = kindOf(plan, ask);
         log.info("[OPEN-RUN] 审批 run={} card={} kind={} decision={}", runId, approvalId,
                 kind, decision);
         List<String> autoResolved = null;
         if (!ask && !plan && "approve".equals(decision) && "session".equals(str(b.get("scope")))) {
-            autoResolved = frameworkSessions.resolveSiblingsAfterSessionGrant(approvalId);
+            autoResolved = cards.resolveSiblingsAfterSessionGrant(approvalId);
         }
         return new OpenRunApprovalVo(runId, approvalId, kind, decision, true, autoResolved);
     }
@@ -114,8 +114,8 @@ public class RunControlService {
     private record DecisionKind(boolean plan, boolean ask) {
     }
 
-    private boolean resolveDecision(Map<String, Object> b, String approvalId, String decision,
-                                    String uid, DecisionKind kind) {
+    private HitlOutcome resolveDecision(Map<String, Object> b, String approvalId, String decision,
+                                        String uid, DecisionKind kind) {
         if (kind.ask()) {
             return resolveAsk(b, approvalId, decision, uid);
         }
@@ -125,48 +125,35 @@ public class RunControlService {
         return resolveTool(b, approvalId, decision, uid);
     }
 
-    private boolean resolveAsk(Map<String, Object> b, String approvalId, String decision, String uid) {
-        List<String> answers = com.wenqu.ai.agent.hitl.AskAnswerText.answersFromBody(b);
-        if ("ignore".equals(decision)) {
-            return hitl.resolveAskIgnore(approvalId, uid);
-        }
-        // 与 ChatHitlController.answerAgentAsk 同口径：框架先收，旧通道回退，CONTINUED 卡收尾
-        return frameworkRespond(() -> frameworkSessions.respondAsk(approvalId,
-                com.wenqu.ai.agent.hitl.AskAnswerText.toModelText(answers)),
-                "ask", approvalId)
-                || hitl.resolveAsk(approvalId, answers, uid)
-                || hitl.closeContinuedAsk(approvalId, uid, answers);
+    private HitlOutcome resolveAsk(Map<String, Object> b, String approvalId, String decision, String uid) {
+        List<String> answers = AskAnswerText.answersFromBody(b);
+        HitlCardService.AskDecision d = "ignore".equals(decision)
+                ? HitlCardService.AskDecision.ignore() : HitlCardService.AskDecision.answer(answers);
+        return cards.resolveAsk(approvalId, d, uid);
     }
 
-    private boolean resolvePlan(Map<String, Object> b, String approvalId, String decision, String uid) {
+    private HitlOutcome resolvePlan(Map<String, Object> b, String approvalId, String decision, String uid) {
         boolean approved = "approve".equals(decision);
         boolean revise = "revise".equals(decision);
         boolean supersede = "supersede".equals(decision);
-        String planText = str(b.get("plan"));
-        String supersedeReason = planText.isBlank() ? "用户带着意见继续对话，本版计划作废" : planText;
-        String reason = revise ? planText
-                : (supersede ? supersedeReason : (approved ? null : "用户拒绝了这版计划"));
-        String outcome = approved ? "approve"
-                : (supersede ? "supersede" : (revise ? "revise" : "reject"));
-        return frameworkRespond(() -> frameworkSessions.respondPlanApproval(approvalId, approved, reason, outcome),
-                "plan", approvalId)
-                || hitl.resolvePlanApproval(new HitlDecisionService.PlanDecisionInput(
-                        approvalId, approved, planText, revise, supersede, uid));
+        PlanDecision verdict = PlanDecision.of(approved, revise, supersede, str(b.get("plan")));
+        return cards.resolvePlan(approvalId, verdict, uid);
     }
 
-    private boolean resolveTool(Map<String, Object> b, String approvalId, String decision, String uid) {
+    private HitlOutcome resolveTool(Map<String, Object> b, String approvalId, String decision, String uid) {
         boolean approved = "approve".equals(decision);
         String reason = str(b.get("reason"));
         String scope = str(b.get("scope"));
-        return frameworkRespond(() -> frameworkSessions.respond(approvalId, approved,
-                approved ? null : reason, scope), "approval", approvalId)
-                || hitl.resolveApproval(approvalId, approved, uid);
+        return cards.resolveApproval(approvalId, approved, approved ? null : reason,
+                "session".equals(scope), uid);
     }
 
-    private void throwNotResolved(String approvalId, String uid) {
-        // 行仍 PENDING 说明只是这次没投递进去（上一步还在执行），别报「已失效」让用户以为白点了
-        ToolApproval again = hitl.getApproval(approvalId, uid);
-        if (again != null && "PENDING".equals(again.getStatus())) {
+    private static boolean resolved(HitlOutcome outcome, boolean ask) {
+        return outcome == HitlOutcome.DELIVERED || (ask && outcome == HitlOutcome.LATE_ANSWER);
+    }
+
+    private void throwNotResolved(HitlOutcome outcome) {
+        if (outcome == HitlOutcome.BUSY_RETRY) {
             throw new BizException(409, "这一步还在执行上一步，卡片仍有效，请稍后重试");
         }
         throw new BizException(409, "审批卡已处理或已失效（可能已超时）");
@@ -174,25 +161,6 @@ public class RunControlService {
 
     private static String kindOf(boolean plan, boolean ask) {
         return plan ? "plan_approval" : (ask ? "ask_user" : "tool_approval");
-    }
-
-    /**
-     * 框架待办优先，但「框架里没有这张卡」不是错误，而是回落信号。
-     * <p>框架在「没有 pendingOwner / 重启后接不回实例 / 卡片已终态」时，内部有时把
-     * {@code "No pending interaction: …"} 记成 WARN 并返回 false，有时直接把
-     * {@code IllegalArgumentException} 抛到外层（卡片已裁决时就是后者）；会话忙则是
-     * {@code IllegalStateException}。原生端点的调用方都登记过卡，所以碰不到，但 v1 端点面对
-     * 残留卡、跨副本句柄丢失、重复提交都会踩到——不收口的话请求直接变成 400，旧通道
-     * {@code HitlDecisionService} 明明能按 DB 行收尾却永远走不到。
-     * 只捕获这两种「没有待办 / 会话忙」信号，其余异常照抛。</p>
-     */
-    private static boolean frameworkRespond(BooleanSupplier call, String kind, String cardId) {
-        try {
-            return call.getAsBoolean();
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            log.debug("[OPEN-RUN] 框架无 {} 待办，回落旧审批通道: card={} : {}", kind, cardId, e.getMessage());
-            return false;
-        }
     }
 
     /** 卡片必须属于这次 run 的会话，且不能在 run 创建之前（复用会话时别裁到上一轮的卡） */

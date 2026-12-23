@@ -17,13 +17,15 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.wenqu.ai.agent.tool.ToolRegistry;
+import com.wenqu.ai.agentx.FrameworkSessions;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.vo.hitl.HitlAskCardVo;
 
 /**
- * 提问卡超时＝pending（DSH 口径）：前台等待结束后那一行落 LATE 而不是终态，
+ * 提问卡超时＝pending（DSH 口径）：前台等待结束后那一行落 CONTINUED 而不是终态，
  * 卡片仍能取回、仍能作答；作答只收尾这一行，答案由客户端作为新发言送进会话。
  */
 class AskContinuedAnswerLocalTest {
@@ -51,20 +53,22 @@ class AskContinuedAnswerLocalTest {
             SqlSessionTemplate template = new SqlSessionTemplate(
                     sqlSessionFactory(new DriverManagerDataSource(dbUrl, USER, PASSWORD)));
             ToolApprovalMapper mapper = template.getMapper(ToolApprovalMapper.class);
-            HitlDecisionService service = new HitlDecisionService(
-                    mock(ConfigService.class), mapper, mock(com.wenqu.ai.agent.tool.ToolRegistry.class), null, null);
+            HitlCardStore store = new HitlCardStore(
+                    mock(ConfigService.class), mapper, mock(ToolRegistry.class), null, null);
+            HitlCardService service = new HitlCardService(store, mock(FrameworkSessions.class));
 
             insertAsk(mapper, "ask-1");
             insertAsk(mapper, "ask-2");
 
-            HitlAskCardVo before = service.listPendingAsks("s1", "u1").get(0);
+            HitlAskCardVo before = store.listPendingAsks("s1", "u1", id -> true).get(0);
             assertThat(before.continued()).isFalse();
             assertThat(before.remainingMs()).isPositive();
+            assertThat(before.live()).as("框架句柄在则 live").isTrue();
 
-            assertThat(service.markAskContinued("ask-1", "（前台等待已结束…）")).isTrue();
-            assertThat(service.markAskContinued("ask-1", "再来一次")).as("已转 CONTINUED，幂等").isFalse();
+            assertThat(store.markContinued("ask-1", "（前台等待已结束…）")).isTrue();
+            assertThat(store.markContinued("ask-1", "再来一次")).as("已转 CONTINUED，幂等").isFalse();
 
-            List<HitlAskCardVo> after = service.listPendingAsks("s1", "u1");
+            List<HitlAskCardVo> after = store.listPendingAsks("s1", "u1", id -> false);
             HitlAskCardVo continued = after.stream().filter(x -> "ask-1".equals(x.askId())).findFirst().orElseThrow();
             assertThat(continued.continued()).isTrue();
             assertThat(continued.expired()).as("仍可答，不是过期卡").isFalse();
@@ -73,17 +77,22 @@ class AskContinuedAnswerLocalTest {
             assertThat(statusOf(dbUrl, "ask-1")).isEqualTo("CONTINUED");
             assertThat(resolvedAtOf(dbUrl, "ask-1")).as("还没裁决").isNull();
 
-            assertThat(service.closeContinuedAsk("ask-1", "other", List.of("弹窗子表"))).as("越权拒绝").isFalse();
-            assertThat(service.closeContinuedAsk("ask-1", "u1", List.of("弹窗子表"))).isTrue();
+            assertThat(service.resolveAsk("ask-1", HitlCardService.AskDecision.answer(List.of("弹窗子表")), "other"))
+                    .as("越权拒绝").isEqualTo(HitlOutcome.FORBIDDEN);
+            assertThat(service.resolveAsk("ask-1", HitlCardService.AskDecision.ignore(), "u1"))
+                    .as("迟到卡不提供忽略").isEqualTo(HitlOutcome.GONE);
+            assertThat(service.resolveAsk("ask-1", HitlCardService.AskDecision.answer(List.of("弹窗子表")), "u1"))
+                    .as("迟到作答收尾").isEqualTo(HitlOutcome.LATE_ANSWER);
             assertThat(statusOf(dbUrl, "ask-1")).isEqualTo("ANSWERED");
-            assertThat(service.listPendingAsks("s1", "u1"))
+            assertThat(store.listPendingAsks("s1", "u1", id -> true))
                     .extracting(HitlAskCardVo::askId).containsExactly("ask-2");
 
-            service.markAskContinued("ask-2", "（前台等待已结束…）");
+            store.markContinued("ask-2", "（前台等待已结束…）");
             // DSH 没有「忽略」这一档：跳过就是空答案的那一题，仍是一批作答
-            assertThat(service.closeContinuedAsk("ask-2", "u1", List.of(""))).isTrue();
+            assertThat(service.resolveAsk("ask-2", HitlCardService.AskDecision.answer(List.of("")), "u1"))
+                    .isEqualTo(HitlOutcome.LATE_ANSWER);
             assertThat(statusOf(dbUrl, "ask-2")).isEqualTo("ANSWERED");
-            assertThat(service.listPendingAsks("s1", "u1")).isEmpty();
+            assertThat(store.listPendingAsks("s1", "u1", id -> true)).isEmpty();
         } finally {
             try (Connection root = DriverManager.getConnection(BASE_URL, USER, PASSWORD);
                  Statement st = root.createStatement()) {

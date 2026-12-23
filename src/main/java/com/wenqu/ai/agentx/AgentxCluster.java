@@ -24,7 +24,7 @@ import lombok.extern.slf4j.Slf4j;
  *       唤醒句柄在持有实例的那个进程里，所以答复要转投给持有者执行，而不是在本地重建第二个实例。</li>
  * </ul>
  *
- * <p>待办归属本身以 {@code c_ai_tool_approval} 为真相源（{@code HitlDecisionService.findApproval} 能按 id
+ * <p>待办归属本身以 {@code c_ai_tool_approval} 为真相源（{@code HitlCardStore.findApproval} 能按 id
  * 取回 uid/sessionId/turnId），所以这里<b>不再加一份 Redis 归属表</b>：本进程的 {@code pendingOwner}
  * 只是快路径，查不到就问库——多出来的这份真相源依赖是刻意的，重复登记只会漂移。
  *

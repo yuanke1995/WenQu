@@ -13,7 +13,7 @@ import com.alibaba.fastjson2.JSON;
  *
  * <p><b>为什么不能直接 {@code String.valueOf(answers)}</b>：Java 的 {@code List.toString()}
  * 会把中括号连同逗号一起交给模型（用户选「火锅」，模型读到 {@code [火锅]}）。
- * 多题按与问题下标对齐的 JSON 数组送——与 {@link HitlDecisionService} 的合并答案同形，
+ * 多题按与问题下标对齐的 JSON 数组送——与 {@link HitlCardStore} 落库的答案数组同形，
  * 问答记录卡才拆得出每题答复。
  *
  * <p><b>为什么留空要补占位句而不是过滤</b>：数组一旦变短，模型会把第 2 题的答案当成第 1 题的。
@@ -26,6 +26,8 @@ public final class AskAnswerText {
 
     /** 整题未作答时送出的占位句（空提交、留空补位共用） */
     public static final String UNANSWERED = "（用户未回答这一题（点了提交但没有选择答案））";
+    /** 用户点「忽略」：同一占位词根，另附一句让模型带着已有信息自行继续 */
+    public static final String IGNORED = "（用户未回答这一题（点了忽略）。请基于已有信息自行判断，不要替用户假定选择，也不要重复提问。）";
 
     private AskAnswerText() {
     }

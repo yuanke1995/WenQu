@@ -12,12 +12,21 @@ test('提问卡：单问纯文本答案收敛成一条', () => {
 
 test('提问卡：多问按答案数组对齐，未答显示「未作答」', () => {
   const v = askUserView({
-    args: JSON.stringify({ questions: [{ question: 'q1' }, { question: 'q2', multi: 'true' }] }),
+    args: JSON.stringify({ questions: [{ question: 'q1' }, { question: 'q2', options: ['A', 'B'], multi: 'true' }] }),
     result: JSON.stringify(['a1', '（用户未回答这一题，已跳过）']),
   })
   assert.equal(v.questions.length, 2)
   assert.equal(v.questions[1].answer, '未作答')
   assert.equal(v.questions[1].multi, true)
+})
+
+test('提问卡：没有候选时 multi 不成立（历史「可多选没选项」兜底）', () => {
+  const v = askUserView({
+    args: JSON.stringify({ questions: [{ question: '在哪？', options: [], multi: true }] }),
+    result: '在根目录',
+  })
+  assert.deepEqual(v.questions[0].options, [])
+  assert.equal(v.questions[0].multi, false)
 })
 
 test('提问卡：入参截断时只显示答案', () => {

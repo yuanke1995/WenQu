@@ -4,7 +4,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import com.wenqu.ai.agent.hitl.HitlDecisionService;
+import com.wenqu.ai.agent.hitl.HitlCardStore;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import com.wenqu.ai.service.config.ConfigService;
@@ -23,7 +23,7 @@ public class SubAgentBranchExecutor {
 
     private final ConfigService configService;
     private final ChatRunRuntime runtime;
-    private final HitlDecisionService hitl;
+    private final HitlCardStore hitlCards;
     private final SubAgentBranchRegistry registry;
     private final SubAgentBranchLedger ledger;
     private final SubAgentBranchResultSupport resultSupport;
@@ -182,7 +182,7 @@ public class SubAgentBranchExecutor {
         if (!settled) {
             // 有人正在等答复（审批/提问/计划）时不要先杀子轮：它卡在人的手上，
             // 按那一类卡自己的剩余预算再等一段，让引擎先按 TIMEOUT 干净收口。
-            long remain = hitl.pendingInteractionRemainingMs(childSession, req.userId());
+            long remain = hitlCards.pendingInteractionRemainingMs(childSession, req.userId());
             // 没有待交互也给 5s 收尾：子轮可能正在写 Timeout 终态，掐在同一毫秒会把收口截断
             long grace = remain > 0 ? remain + 60_000L : 5_000L;
             if (hardDeadline != Long.MAX_VALUE) {
