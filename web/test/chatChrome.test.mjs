@@ -102,6 +102,10 @@ test('chip 键映射：各类 keyOf 与应有集合（目标 chip 只在三条�
   assert.deepEqual(desiredChipKeys({ goalModeOn: true, goalArmed: true, hasSessionGoal: true }), [])
   assert.deepEqual(desiredChipKeys({ goalModeOn: true, goalArmed: true, hasSessionGoal: false,
                                     files: [{}] }), [GOAL_KEY])
+  assert.deepEqual(desiredChipKeys({ goalModeOn: false, goalArmed: false, hasSessionGoal: false,
+                                    teamEnabled: true }), ['team'])
+  assert.deepEqual(desiredChipKeys({ goalModeOn: true, goalArmed: true, hasSessionGoal: false,
+                                    teamEnabled: true }), [GOAL_KEY, 'team'])
 })
 
 test('chip 描述：目标/附件/图片/@/技能/历史各类型与上传态', () => {
@@ -118,6 +122,12 @@ test('chip 描述：目标/附件/图片/@/技能/历史各类型与上传态', 
   }
   assert.equal(chipDescriptorOf(null, state, deps), null)
   assert.equal(chipDescriptorOf(GOAL_KEY, state, deps).kind, 'goal')
+  const team = chipDescriptorOf('team', state, deps)
+  assert.equal(team.kind, 'team')
+  assert.equal(team.name, '智能体团队')
+  assert.equal(team.head, true)
+  assert.equal(team.icon, 'agent')
+  assert.equal(team.delTitle, '关闭智能体团队')
   const f = chipDescriptorOf('f1', state, deps)
   assert.equal(f.kind, 'file')
   assert.equal(f.sub, '12B')
@@ -145,6 +155,10 @@ test('chip 剪枝判据：只列被删的键，深度执行 chip 被删即退出
   const g = prunedChipKeys(['f1'], ['goal', 'f1'])
   assert.deepEqual(g.removed, ['goal'])
   assert.equal(g.goalOff, true)
+  const t = prunedChipKeys(['f1'], ['team', 'f1'])
+  assert.deepEqual(t.removed, ['team'])
+  assert.equal(t.teamOff, true)
+  assert.equal(prunedChipKeys(['team', 'f1'], ['team', 'f1']).teamOff, false)
   assert.deepEqual(prunedChipKeys([], []).removed, [])
 })
 

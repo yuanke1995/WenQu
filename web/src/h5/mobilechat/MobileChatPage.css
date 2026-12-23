@@ -172,6 +172,7 @@
 /* 计划模式开启态：警示色——它改变的是这一轮要不要先出计划，不是「又一个开关」，
    与底部计划确认栏的「待确认」标同一色源（原来收在工具条药丸上时也是这个色） */
 .m-chip-plan { background: var(--app-warn-weak); border-color: var(--app-warn-border); color: var(--app-warn-text); }
+.m-chip-team { background: var(--app-info-weak); border-color: var(--app-info-border); color: var(--app-accent); }
 .m-chip-img { padding: 0 0 0 0; border: none; background: transparent; position: relative; }
 .m-chip-img img { width: 46px; height: 46px; object-fit: cover; border-radius: 8px; display: block; }
 .m-chip-del {

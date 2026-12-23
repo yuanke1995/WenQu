@@ -10,6 +10,7 @@
 |------|------|
 | `POST /api/ai/chat` | SSE 流式问答（事件见下表） |
 | `POST /api/ai/chat/stop`、`POST /api/ai/chat/steer` | 停止本轮 / 运行中插话 |
+| `GET /api/ai/slash-commands`、`POST /api/ai/slash-commands/execute` | 对话斜杠命令目录 / 执行（如 `/team` 开启会话团队，删除输入框团队 chip 关闭；仅登录态，API Key 不可用） |
 | `GET /api/ai/chat/run`、`GET /api/ai/chat/resume` | 探测是否有轮在跑 / 断线重连接流（SSE） |
 | `GET /api/ai/session/{id}/live` | 会话级长期事件推送（SSE）：snapshot 首帧、轮次起止与团队 / 待确认变更，仅会话拥有者可订阅 |
 | `POST /api/ai/chat/attachment`、`/attachment/live` | 附件上传换 fileId / 批量校验附件是否仍可重发 |

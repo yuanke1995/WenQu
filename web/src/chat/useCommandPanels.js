@@ -8,13 +8,14 @@ import { slashAliasesOf, slashArgPending, slashArgsOf, filterSlashCommands,
          filterAddCommands, filterSkills, histListOf, histChipLabel, moveHi,
          triggerStripRange, panelQueryIntent, addSearchHintOf, addFootHintOf,
          addRefListOf, addListSizeOf, panelKeydownIntent } from './commandPanels.js'
+import { mergeSlashCommands } from './slashCatalog.js'
 
 const createSlashActions = ({
   ctx, message, slashOpen, slashQuery, slashHi, panelTriggerPos, panelTriggerCh,
   addOpen, histOpen, stripTriggerToken, closeAllPanels
 }) => {
   const { CompressOutlined, AimOutlined, FileTextOutlined, PlusOutlined } = ctx.icons || {}
-  const slashCommands = computed(() => [
+  const localCommands = computed(() => [
     { key: 'act-compact', cmd: 'compact', icon: CompressOutlined, name: '压缩上下文',
       desc: '早期对话压缩为摘要，腾出上下文空间',
       run: () => ctx.compactContext() },
@@ -35,6 +36,10 @@ const createSlashActions = ({
       desc: '开一个空白会话（当前会话保留在侧边栏）',
       run: () => ctx.createNewSession() }
   ])
+  /** 服务端目录 + 本地命令合并（serverCommands 由 useSlashCommands 提供，缺省只有本地命令）。 */
+  const serverCommands = () =>
+    (typeof ctx.serverCommands === 'function' ? ctx.serverCommands() : (ctx.serverCommands || []))
+  const slashCommands = computed(() => mergeSlashCommands(serverCommands(), localCommands.value))
   /** 只能逐个关其它面板，不能调 closeAllPanels：调用点刚把触发字符的位置记进
    *  panelTriggerPos/Ch，closeAllPanels 会顺手抹掉它，筛选词通道就断了。 */
   const openSlashPanel = () => {
@@ -132,7 +137,7 @@ const buildAddRootRows = ({ addStore, addOnEdit, switchAddTab, icons }) => compu
       badge: () => s.histPicked().length, run: () => switchAddTab('hist') }
   ]
   if (!edit) rows.push({ key: 'cmd', name: '快捷命令', icon: ThunderboltOutlined, kbd: '/',
-    desc: '压缩上下文、深度执行、导出会话、新建会话', badge: () => 0, run: () => switchAddTab('cmd') })
+    desc: '输入 / 选择命令（如 /team on），选中即执行', badge: () => 0, run: () => switchAddTab('cmd') })
   return rows
 })
 

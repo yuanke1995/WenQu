@@ -17,15 +17,21 @@ const createGoalEntry = (ctx, notify) => {
     if (v && ctx.planModeOn()) ctx.setPlanMode(false)
   }
 
-  /** 发送时兜底解析 /deep、/深度：面板没开或直接敲命令时也能回车即执行。 */
+  /** 发送时兜底解析 /deep、/深度（本地深度入口）与服务端斜杠命令；未命中照常发问。 */
   const inlineSlash = () => {
     const intent = deepCommandIntent(parseDeepCommand(ctx.text()), ctx.goalModeOn(), ctx.goalArmed())
-    if (!intent.matched) return false
-    if (intent.kind === 'unsupported') { notify.info('这个助手没有开启深度执行'); return true }
-    ctx.setText('')
-    if (intent.kind === 'start') ctx.startGoalNow(intent.task)
-    else armGoal(intent.armed)
-    return true
+    if (intent.matched) {
+      if (intent.kind === 'unsupported') { notify.info('这个助手没有开启深度执行'); return true }
+      ctx.setText('')
+      if (intent.kind === 'start') ctx.startGoalNow(intent.task)
+      else armGoal(intent.armed)
+      return true
+    }
+    if (typeof ctx.tryRunInline === 'function' && ctx.tryRunInline(ctx.text())) {
+      ctx.setText('')
+      return true
+    }
+    return false
   }
 
   const sendNow = async () => {

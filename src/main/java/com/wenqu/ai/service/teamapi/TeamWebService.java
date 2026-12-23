@@ -50,7 +50,11 @@ public class TeamWebService {
     }
 
     public ResultJson<TeamToggleVo> setEnabled(String sessionId, boolean enabled) {
-        String uid = RequestUser.uid();
+        return setEnabled(RequestUser.uid(), sessionId, enabled);
+    }
+
+    /** 切换团队开关（身份由调用方带入）：面板按钮与 /team 命令共用同一套归属校验与写路径。 */
+    public ResultJson<TeamToggleVo> setEnabled(String uid, String sessionId, boolean enabled) {
         sessionService.assertOwned(sessionId, uid);
         teamService.setEnabled(uid, sessionId, enabled);
         return ResultJson.ok(new TeamToggleVo(sessionId, enabled));

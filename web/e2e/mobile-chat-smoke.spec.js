@@ -42,13 +42,15 @@ const SSE_FRAMES = [
   }
 ]
 
+let teamOn = false
+
 const ROUTES = [
   { match: (m, p) => m === 'POST' && p === '/chat', reply: () => sse(SSE_FRAMES) },
   { match: (m, p) => p.startsWith('/chat/resume'), reply: () => sse([{ type: 'snapshot', content: JSON.stringify({ running: false }) }]) },
   { match: (m, p) => p.startsWith('/chat/run'), reply: () => json({ running: false }) },
   { match: (m, p) => p === '/auth/me', reply: () => json({ user: 'u-smoke', username: 'smoke', role: 'user', admin: false, menus: [] }) },
   { match: (m, p) => p === '/project/list', reply: () => json([]) },
-  { match: (m, p) => p === '/sessions', reply: () => json({ items: [{ id: SID, title: '冒烟会话' }], nextCursor: '', hasMore: false, total: 1 }) },
+  { match: (m, p) => p === '/sessions', reply: () => json({ items: [{ id: SID, title: '冒烟会话', messageCount: 1 }], nextCursor: '', hasMore: false, total: 1 }) },
   { match: (m, p) => p.startsWith('/session/new'), reply: () => json({ sessionId: SID }) },
   { match: (m, p) => p === `/session/${SID}`, reply: () => json([]) },
   { match: (m, p) => p.endsWith('/model'), reply: () => json({ model: '' }) },
@@ -64,7 +66,25 @@ const ROUTES = [
     match: (m, p) => p === '/provider/available',
     reply: () => json([{ name: 'Mock', icon: '', models: [{ ref: MODEL_REF, displayName: 'Mock 模型', type: 'chat' }] }])
   },
-  { match: (m, p) => p === '/notification/list', reply: () => json({ items: [], unread: 0 }) }
+  { match: (m, p) => p === '/notification/list', reply: () => json({ items: [], unread: 0 }) },
+  {
+    match: (m, p) => m === 'GET' && p === '/slash-commands',
+    reply: () => json([{
+      name: 'team', aliases: ['团队'], title: '智能体团队', description: '开启当前会话的智能体团队（/team off 关闭）',
+      argsHint: '[off]', executor: 'server', requiresSession: true, mutates: true, icon: 'team'
+    }])
+  },
+  {
+    match: (m, p) => m === 'POST' && p === '/slash-commands/execute',
+    reply: () => { teamOn = true; return json({ kind: 'success', text: '已开启智能体团队', effects: { team: true } }) }
+  },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/enabled$/.test(p), reply: () => json({ enabled: teamOn }) },
+  {
+    match: (m, p) => m === 'POST' && /^\/team\/[^/]+\/enabled$/.test(p),
+    reply: () => { teamOn = false; return json({ enabled: false }) }
+  },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/tasks$/.test(p), reply: () => json({ nodes: [], edges: [] }) },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/(members|pending|feed)$/.test(p), reply: () => json([]) }
 ]
 
 const apiReply = (method, path) => {
@@ -75,6 +95,7 @@ const apiReply = (method, path) => {
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
 test.beforeEach(async ({ page }) => {
+  teamOn = false
   await page.addInitScript(() => localStorage.setItem('ai_token', 'smoke-token'))
   await page.route('**/proxy/api/ai/**', route => {
     const req = route.request()
@@ -112,5 +133,39 @@ test('移动壳能开：顶栏 + 输入区 + 发问跑完 + 会话 sheet', async
   await expect(page.getByRole('searchbox')).toBeVisible()
   await page.keyboard.press('Escape')
 
+  expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
+})
+
+test('移动壳斜杠命令：/team 走命令接口，不进入问答流，聊天窗出现团队 chip', async ({ page }) => {
+  const pageErrors = []
+  page.on('pageerror', e => pageErrors.push(e.message))
+  const chatPosts = []
+  page.on('request', req => {
+    if (req.method() === 'POST' && req.url().endsWith('/proxy/api/ai/chat')) chatPosts.push(req.url())
+  })
+
+  const prefLoaded = page.waitForResponse(r => r.url().endsWith('/user/preference'))
+  await page.goto('/m/chat')
+  await prefLoaded
+  const ta = page.locator('.m-ta')
+  await expect(ta).toBeVisible()
+
+  await ta.fill('/team')
+  const execReq = page.waitForRequest(r =>
+    r.method() === 'POST' && r.url().endsWith('/slash-commands/execute'))
+  await page.locator('.m-send').click()
+  const req = await execReq
+  expect(req.postDataJSON()).toMatchObject({ line: '/team' })
+
+  const chip = page.locator('.m-chip-team')
+  await expect(chip).toBeVisible()
+  await expect(ta).toHaveValue('')
+  expect(chatPosts).toEqual([])
+
+  const offReq = page.waitForRequest(r =>
+    r.method() === 'POST' && /\/team\/[^/]+\/enabled\?enabled=false$/.test(r.url()))
+  await chip.locator('.m-chip-del').click()
+  await offReq
+  await expect(chip).toHaveCount(0)
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })

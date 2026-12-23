@@ -3,6 +3,7 @@
 // 全局键盘意图、浮层命中与列表映射。响应式状态与副作用在 useChatChrome.js。
 
 export const GOAL_KEY = 'goal'
+export const TEAM_KEY = 'team'
 export const OVERLAY_ROOT_CLASSES = ['ant-modal-root', 'ant-dropdown']
 export const MENTION_TIP = {
   kb: '本轮检索收窄到该知识库',
@@ -81,9 +82,10 @@ export const globalKeydownIntent = (e, { loading, previewOpen, escArmed, compose
 }
 
 /** 数组里应有的 chip 键集合（集合语义，顺序由编辑区自己保持）。 */
-export const desiredChipKeys = ({ goalModeOn, goalArmed, hasSessionGoal,
+export const desiredChipKeys = ({ goalModeOn, goalArmed, hasSessionGoal, teamEnabled,
                                  files = [], images = [], mentions = [], skills = [], histRefs = [] }) => [
   ...(goalModeOn && goalArmed && !hasSessionGoal ? [GOAL_KEY] : []),
+  ...(teamEnabled ? [TEAM_KEY] : []),
   ...files.map(fileKeyOf),
   ...images.map(imgKeyOf),
   ...mentions.map(menKeyOf),
@@ -95,6 +97,12 @@ const goalChipDescriptor = () => ({
   kind: 'goal', icon: 'aim', name: '深度执行', head: true,
   title: '深度执行：写下任务，回车开始（跨轮自动推进，直到完成）',
   delTitle: '退出深度执行'
+})
+
+const teamChipDescriptor = () => ({
+  kind: 'team', icon: 'agent', name: '智能体团队', head: true,
+  title: '当前会话已开启智能体团队（删除即关闭）',
+  delTitle: '关闭智能体团队'
 })
 
 const fileChipDescriptor = (key, files, { isPastedText, pasteTitle, pasteSub, fmtSize }) => {
@@ -153,6 +161,7 @@ export const chipDescriptorOf = (key, state, deps = {}) => {
   const { files = [], images = [], mentions = [], skills = [], histRefs = [] } = state
   if (!key) return null
   if (key === GOAL_KEY) return goalChipDescriptor()
+  if (key === TEAM_KEY) return teamChipDescriptor()
   if (/^f\d+$/.test(key)) {
     return fileChipDescriptor(key, files, { isPastedText, pasteTitle, pasteSub, fmtSize })
   }
@@ -163,9 +172,9 @@ export const chipDescriptorOf = (key, state, deps = {}) => {
   return null
 }
 
-/** DOM 报回顺序 → 需要剪掉的键；深度执行 chip 被删即退出该模式。 */
+/** DOM 报回顺序 → 需要剪掉的键；深度执行 / 团队 chip 被删即退出对应模式。 */
 export const prunedChipKeys = (keys, inlineKeys) => {
   const keep = new Set(keys)
   const removed = (inlineKeys || []).filter(k => !keep.has(k))
-  return { removed, goalOff: removed.includes(GOAL_KEY) }
+  return { removed, goalOff: removed.includes(GOAL_KEY), teamOff: removed.includes(TEAM_KEY) }
 }

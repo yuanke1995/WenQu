@@ -41,6 +41,9 @@ const HISTORY_ROWS = [
   { role: 'ai', content: ANSWER, messageId: 'm-ai', turnId: 't-1', model: MODEL_REF },
 ]
 
+// 团队开关的假后端状态：/team 命令开启，删输入框里的 chip（POST enabled=false）关闭
+let teamOn = false
+
 // 假后端路由表：match(method, path) → fulfill 参数。用表而不是 if 链，既压住圈复杂度，
 // 也让“这个冒烟依赖哪些端点”一眼可数。
 const ROUTES = [
@@ -76,6 +79,26 @@ const ROUTES = [
     match: (m, p) => p === '/provider/available',
     reply: () => json([{ name: 'Mock', icon: '', models: [{ ref: MODEL_REF, displayName: 'Mock 模型', type: 'chat' }] }]),
   },
+
+  // ---- 斜杠命令：目录 + 执行（/team 不进入问答流）；团队开启后流尾出 chip ----
+  {
+    match: (m, p) => m === 'GET' && p === '/slash-commands',
+    reply: () => json([{
+      name: 'team', aliases: ['团队'], title: '智能体团队', description: '开启当前会话的智能体团队（/team off 关闭）',
+      argsHint: '[off]', executor: 'server', requiresSession: true, mutates: true, icon: 'team',
+    }]),
+  },
+  {
+    match: (m, p) => m === 'POST' && p === '/slash-commands/execute',
+    reply: () => { teamOn = true; return json({ kind: 'success', text: '已开启智能体团队', effects: { team: true } }) },
+  },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/enabled$/.test(p), reply: () => json({ enabled: teamOn }) },
+  {
+    match: (m, p) => m === 'POST' && /^\/team\/[^/]+\/enabled$/.test(p),
+    reply: () => { teamOn = false; return json({ enabled: false }) },
+  },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/tasks$/.test(p), reply: () => json({ nodes: [], edges: [] }) },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/(members|pending|feed)$/.test(p), reply: () => json([]) },
 ]
 
 const apiReply = (method, path) => {
@@ -85,6 +108,7 @@ const apiReply = (method, path) => {
 }
 
 test.beforeEach(async ({ page }) => {
+  teamOn = false
   // 登录态：路由守卫与 api.js 都只认 localStorage 里的令牌
   await page.addInitScript(() => localStorage.setItem('ai_token', 'smoke-token'))
 
@@ -117,4 +141,41 @@ test('发问 → 流式回答 → done；刷新后历史仍在', async ({ page }
   await page.reload()
   await expect(page.getByText(ANSWER, { exact: false }).first()).toBeVisible()
   expect(pageErrors, `刷新后页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
+})
+
+test('斜杠命令：/team 走命令接口，不进入问答流，聊天窗出现团队 chip', async ({ page }) => {
+  const pageErrors = []
+  page.on('pageerror', e => pageErrors.push(e.message))
+  const chatPosts = []
+  page.on('request', req => {
+    if (req.method() === 'POST' && req.url().endsWith('/proxy/api/ai/chat')) chatPosts.push(req.url())
+  })
+
+  const prefLoaded = page.waitForResponse(r => r.url().endsWith('/user/preference'))
+  await page.goto('/chat')
+  await prefLoaded
+  const editor = page.locator('.composer-edit')
+  await expect(editor).toBeVisible()
+
+  await editor.fill('/team')
+  const execReq = page.waitForRequest(r =>
+    r.method() === 'POST' && r.url().endsWith('/slash-commands/execute'))
+  await editor.press('Enter')
+  const req = await execReq
+  expect(req.postDataJSON()).toMatchObject({ line: '/team' })
+
+  await expect(page.locator('.composer-edit .cchip-team')).toBeVisible()
+  const chip = page.locator('.composer-edit .cchip-team')
+  await expect(chip).toBeVisible()
+  await expect(chip).toContainText('智能体团队')
+  await expect(editor).not.toContainText('/team')
+  expect(chatPosts).toEqual([])
+
+  // 删除 chip（×）即关闭团队：走同一个团队开关接口，chip 随之消失
+  const offReq = page.waitForRequest(r =>
+    r.method() === 'POST' && /\/team\/[^/]+\/enabled\?enabled=false$/.test(r.url()))
+  await chip.locator('.cchip-del').click()
+  await offReq
+  await expect(chip).toHaveCount(0)
+  expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })

@@ -140,7 +140,15 @@ public class SecurityConfig implements WebMvcConfigurer {
         // /document/stats 命中统计、/knowledge/list 知识块批量）仍走管理员判定，fail-closed。
         if (isKbOrDocEndpoint(method, path) || isAgentSelfEndpoint(method, path)){ return true; }
         if (isSelfServiceEndpoint(method, path)){ return true; }
+        // 对话斜杠命令（chat:use）：目录/执行只作用于登录用户自己的会话，归属由 Service 层按 uid 校验
+        if (isSlashCommandEndpoint(method, path)){ return true; }
         return isPublicResourceEndpoint(method, path);
+    }
+
+    /** 斜杠命令端点：精确列名（不给前缀通配，新端点自动免 RBAC 的老路不走）。 */
+    private static boolean isSlashCommandEndpoint(String method, String path) {
+        if ("GET".equals(method) && "/api/ai/slash-commands".equals(path)){ return true; }
+        return "POST".equals(method) && "/api/ai/slash-commands/execute".equals(path);
     }
 
     /** 会话管理（含全部方法：GET/DELETE/PUT/POST） */
@@ -315,7 +323,7 @@ public class SecurityConfig implements WebMvcConfigurer {
     }
 
     private static boolean isKeyCapabilityDeniedEndpoint(String path) {
-        // 能力配置面：技能、MCP、内置工具、市场、定时任务、凭据、工作流编排
+        // 能力配置面：技能、MCP、内置工具、市场、定时任务、凭据、工作流编排、对话斜杠命令
         if (matchesPathOrSubtree(path, "/api/ai/skill")){ return true; }
         if (matchesPathOrSubtree(path, "/api/ai/mcp")){ return true; }
         if (matchesPathOrSubtree(path, "/api/ai/market")){ return true; }
@@ -323,6 +331,8 @@ public class SecurityConfig implements WebMvcConfigurer {
         // 智能体评测（跑一轮=两次真实模型调用，批量就是一份账单）：Key 不开放，防一把泄露的 Key
         // 烧光代表账号的额度；界面内评测走登录态且用例数有上限
         if (matchesPathOrSubtree(path, "/api/ai/agent-eval")){ return true; }
+        // 对话斜杠命令（改会话状态/团队开关）：Key 只开放问答链路，不代用户敲命令
+        if (matchesPathOrSubtree(path, "/api/ai/slash-commands")){ return true; }
         if (matchesPathOrSubtree(path, "/api/ai/credential")){ return true; }
         return false;
     }

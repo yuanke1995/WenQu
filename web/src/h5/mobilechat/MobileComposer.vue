@@ -6,6 +6,9 @@
       <!-- 计划模式开启态：工具条上不再有那颗药丸，这一排就是唯一会说「下一轮先出计划」的地方。
            名字与 PC 正文里那颗 chip 同一个词（「计划」），× 即关闭。发送即消费，chip 与这一排
            其它本轮内容一起退场（见引擎 send）。 -->
+      <span v-if="teamEnabled" class="m-chip m-chip-team">
+        智能体团队<button class="m-chip-del" type="button" title="关闭智能体团队" @click="closeTeam()">×</button>
+      </span>
       <span v-if="planModeOn" class="m-chip m-chip-plan">
         计划<button class="m-chip-del" type="button" title="关闭计划模式" @click="setPlanMode(false)">×</button>
       </span>
@@ -271,6 +274,7 @@ import SubagentPill from '../../components/SubagentPill.vue'
 const ctx = inject('mcPageCtx')
 const {
   text, hasChips, goalBarVisible, todoBarVisible, steerQueue,
+  teamEnabled, closeTeam,
   approve, askAnsweredCount, askCustomPicked, askOptionParts, askOptionPicked, askPageNext,
   askPagePrev, askSubmitAll, awaiting, canSend, cancel, commitCustomM,
   continuePlanConversation, curPlanCard, deepThinkOn, deferred, doing, done,

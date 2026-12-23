@@ -498,6 +498,7 @@ const createChipActions = (ctx, tools, base, input) => {
     goalModeOn: !!read(ctx.goalModeOn),
     goalArmed: base.goalArmed.value,
     hasSessionGoal: !!read(ctx.sessionGoal),
+    teamEnabled: !!read(ctx.teamEnabled),
     files: read(ctx.pendingFiles) || [],
     images: read(ctx.pendingImages) || [],
     mentions: read(ctx.pendingMentions) || [],
@@ -516,7 +517,7 @@ const createChipActions = (ctx, tools, base, input) => {
   })
   // 只剪「上一次在 DOM 里、这一次不在了」的：程序化新增的条目 DOM 还没同步，全量比会误剪。
   const onKeys = keys => {
-    const { removed, goalOff } = prunedChipKeys(keys, inlineKeys.value)
+    const { removed, goalOff, teamOff } = prunedChipKeys(keys, inlineKeys.value)
     inlineKeys.value = keys
     if (!removed.length) return
     const gone = new Set(removed)
@@ -530,6 +531,8 @@ const createChipActions = (ctx, tools, base, input) => {
     prune(ctx.pendingHistoryRefs, histKeyOf)
     prune(ctx.pickedSkills, skillKeyOf)
     if (goalOff) base.goalArmed.value = false
+    // 团队 chip 被用户删掉才算关闭；状态驱动移除（服务端已关）时 teamEnabled 已是 false，不重复调接口
+    if (teamOff && read(ctx.teamEnabled)) ctx.closeTeam?.()
   }
   const syncChips = () => {
     const cp = composerRef.value
@@ -566,7 +569,7 @@ const createLifecycle = (ctx, deps) => {
   watch([
     asSource(ctx.pendingFiles), asSource(ctx.pendingImages), asSource(ctx.pendingMentions),
     asSource(ctx.pickedSkills), asSource(ctx.pendingHistoryRefs), asSource(ctx.planModeOn),
-    asSource(ctx.goalModeOn), base.goalArmed, asSource(ctx.goalBarVisible),
+    asSource(ctx.goalModeOn), asSource(ctx.teamEnabled), base.goalArmed, asSource(ctx.goalBarVisible),
     () => read(ctx.sessionGoal)?.status
   ], chips.syncChips, { deep: true })
   onMount(() => env.doc.addEventListener('click', input.onDocClickForMention))

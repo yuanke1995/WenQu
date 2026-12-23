@@ -206,7 +206,10 @@ import MobileTeamBar from './MobileTeamBar.vue'
 import MobileTeamSheet from './MobileTeamSheet.vue'
 import TeamMemberDrawer from '../components/team/TeamMemberDrawer.vue'
 import { useNotifications } from '../chat/useNotifications'
-import { submitFeedback as apiSubmitFeedback, getKnowledgeDetail } from '../api'
+import { submitFeedback as apiSubmitFeedback, getKnowledgeDetail,
+         listSlashCommands, executeSlashCommand } from '../api'
+import { useSlashCommands } from '../chat/useSlashCommands'
+import { loadTeam, teamStateOf, toggleTeam } from '../chat/teamStore'
 import { renderMd, prepKnowledgeContent, enhanceDiagrams } from '../utils/markdown'
 import { fmtTokens } from '../utils/token'
 import { copyText } from '../utils/clipboard'
@@ -576,10 +579,34 @@ const applyRecompact = async () => {
 
 // 工具条那颗模型名不再在 JS 里硬截：过去截到 10 字让药丸宽度恒定，也把 CSS 那颗省略号
 // 变成从不生效的死代码（缩不动的是药丸本身，见 .m-tool 的 min-width）。宽度交给 CSS 收。
-const hasChips = computed(() => planModeOn.value || pendingImages.value.length || pendingFiles.value.length
+const hasChips = computed(() => planModeOn.value || teamEnabled.value || pendingImages.value.length || pendingFiles.value.length
   || pickedSkills.value.length || pendingMentions.value.length || pendingHistoryRefs.value.length)
 
 const ask = q => { text.value = q; nextTick(send) }
+
+// 斜杠命令：发送前拦截（如 /team on）走服务端命令，未命中照常发问；与 PC 同一套实现
+const slash = useSlashCommands({
+  api: { listSlashCommands, executeSlashCommand },
+  sessionId: () => currentSessionId.value,
+  loading: () => loading.value,
+  notify: message,
+  onTeamRefresh: sid => { if (sid) loadTeam(sid, { force: true }) }
+})
+const sendWithSlash = () => {
+  if (slash.tryRunInline(String(text.value || ''))) { text.value = ''; return }
+  return send()
+}
+/** 输入框里的团队 chip：会话团队已开启时显示，删掉 chip 即关闭（与 PC 同一份状态）。 */
+const teamEnabled = computed(() => {
+  const sid = currentSessionId.value
+  const st = sid ? teamStateOf(sid) : null
+  return !!(st && st.ready && st.enabled)
+})
+const closeTeam = () => {
+  const sid = currentSessionId.value
+  if (!sid) return
+  Promise.resolve(toggleTeam(sid, false)).catch(e => message.error((e && e.message) || '关闭智能体团队失败'))
+}
 
 // ==================== 交互细节 ====================
 const activeIdx = ref(null)
@@ -748,7 +775,7 @@ const askPageNext = () => {
 
 const pageCtx = {
   // 引擎态（输入区与覆盖层都要）
-  text, canSend, send, stop, messages, loading, currentSessionId, currentSessionTitle, panelAi,
+  text, canSend, send: sendWithSlash, stop, messages, loading, currentSessionId, currentSessionTitle, panelAi,
   steerQueue, sendSteer, editSteer, dropSteer,
   deepThinkOn, effectiveModelLabel, showRelatedSuggestions, regenerate, switchBranch, variantSwitching,
   resolveApproval, askSubmitAll, createNewSession, pendingImages, pendingFiles, pickedSkills, pendingMentions,
@@ -756,6 +783,7 @@ const pageCtx = {
   askAnsweredCount, askNextUnanswered, askAutoSubmittable, askHintText,
   pendingHistoryRefs, toggleSkill, removePendingImage, removePendingFile, removeMention, removeHistoryRef,
   skillDoc, loadSkills, skillList, takePastedFiles, takePastedText, ignoreAsk,
+  hasChips, teamEnabled, closeTeam,
   planModeOn, setPlanMode, submitPlanApproval, revisePlanInPlace, continuePlanConversation,
   pendingPlan, curPlanCard, planExpired, planCountdownText,
   approvalNow,

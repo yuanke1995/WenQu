@@ -105,7 +105,10 @@ import { LoadingOutlined, DownOutlined, CaretRightOutlined, CheckOutlined, Close
 import { debugRetrieval, deleteMessageGroup, submitFeedback as apiSubmitFeedback,
          addEvalCase, getSessionShare, enableSessionShare, disableSessionShare,
          getSessionWorkspace, getPermissionPresets, setSessionPermission,
-         openProjectFolder, updateProjectItem, createSkill, setUserPreference } from '../api'
+         openProjectFolder, updateProjectItem, createSkill, setUserPreference,
+         listSlashCommands, executeSlashCommand } from '../api'
+import { loadTeam, teamStateOf, toggleTeam } from '../chat/teamStore'
+import { useSlashCommands } from '../chat/useSlashCommands'
 import { renderMd, resolveImg, onImgError } from '../utils/markdown'
 import { loadSessions, sessionStore } from './store'
 import { exportAnswerMd, exportSessionMarkdown } from './exportMd'
@@ -237,6 +240,7 @@ const api = { debugRetrieval, deleteMessageGroup, submitFeedback: apiSubmitFeedb
 const icons = { CompressOutlined, AimOutlined, FileTextOutlined, PlusOutlined,
                 PaperClipOutlined, BookOutlined, HistoryOutlined, ThunderboltOutlined,
                 DatabaseOutlined, RobotOutlined, AppstoreOutlined }
+const slashApi = { listSlashCommands, executeSlashCommand }
 
 // 浏览器能力只读镜像：SSE 事件 browser_snapshot → onBrowserSnapshot 回调（引擎经 hooks 转来）。
 // 同一轮最多保留最近 20 条、最新在前；turn_start / 切会话时清空旧快照。
@@ -455,6 +459,27 @@ const g = {
 /** 执行详情：工具/产物按 stepId 归到步骤上；没有归属数据时卡片只报状态。 */
 const planExecDetailOf = m => planExecDetail(planExecProgressOf(m), m && m.toolCalls, (m && m.artifacts) || [])
 
+// ---- 斜杠命令：服务端目录 + 执行（本地命令仍在 useCommandPanels 的表里，面板合并展示） ----
+const slash = useSlashCommands({
+  api: slashApi,
+  icons,
+  sessionId: () => currentSessionId.value,
+  loading: () => loading.value,
+  notify: message,
+  onTeamRefresh: sid => { if (sid) loadTeam(sid, { force: true }) }
+})
+/** 输入框里的团队 chip：会话团队已开启时显示，删掉 chip 即关闭（与 /team 同一份状态）。 */
+const teamEnabled = computed(() => {
+  const sid = currentSessionId.value
+  const st = sid ? teamStateOf(sid) : null
+  return !!(st && st.ready && st.enabled)
+})
+const closeTeam = () => {
+  const sid = currentSessionId.value
+  if (!sid) return
+  Promise.resolve(toggleTeam(sid, false)).catch(e => message.error((e && e.message) || '关闭智能体团队失败'))
+}
+
 /** 帽体里有没有把某一步摊开在读：有则顶部渐隐要撤——贴顶吸附的行头正落在 24px 渐隐带里，
  *  不撤会被整行抹成透明（见 .tl-cluster-live.reading） */
 const clusterReading = seg => clusterLiveRows(seg).some(r => r.t && r.t._open)
@@ -532,6 +557,7 @@ const {
     pickEditFiles: page.editResend.pickEditFiles,
     focusInput: () => page.chrome?.focusInput?.(),
     pickAttachments: () => page.chrome?.pickAttachments?.(),
+    serverCommands: () => slash.serverCommands.value,
     armGoal: (...a) => page.actions?.armGoal?.(...a),
     startGoalNow: (...a) => page.deepask?.startGoalNow?.(...a),
     goalEntryVisible: () => page.deepask?.goalEntryVisible.value ?? false,
@@ -577,6 +603,8 @@ const {
     text, pendingFiles, pendingImages, pendingMentions, pickedSkills,
     pendingHistoryRefs, histPool, agentPickerOpen,
     goalArmed, goalStarting, mentionQuery,
+    teamEnabled: () => teamEnabled.value,
+    closeTeam,
     slashOpen: page.panels.slashOpen,
     histOpen: page.panels.histOpen,
     addOpen: page.panels.addOpen,
@@ -640,6 +668,7 @@ const {
     setGoalArmed: v => { goalArmed.value = !!v },
     setText: v => { text.value = v },
     startGoalNow: (...a) => page.deepask?.startGoalNow?.(...a),
+    tryRunInline: line => slash.tryRunInline(line),
     foreignWorkspace: () => page.workspace?.foreignWorkspace.value ?? false
   }))
 
