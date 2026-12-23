@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wenqu.ai.service.executor.ExecutorResponses;
 
 /** R18 协议层内部 VO：JSON 键顺序与空值策略必须与原 Map 拼装完全一致。 */
 class OpenProtocolVoShapeTest {
@@ -26,7 +27,8 @@ class OpenProtocolVoShapeTest {
     void openRunTerminalUsesOutputAndIdempotentOnlyWhenPresent() throws Exception {
         String json = om.writeValueAsString(new OpenRunTerminalVo("r1", "succeeded", "s1", "a1",
                 "t0", "t1", null, null, Map.of("k", "v"), "req1", true));
-        assertTrue(json.contains("\"errorMessage\":null,\"output\":{\"k\":\"v\"},\"requestId\":\"req1\",\"idempotent\":true}"));
+        assertTrue(json.contains("\"errorMessage\":null,\"output\":{\"k\":\"v\"},\"requestId\":\"req1\","
+                + "\"idempotent\":true}"));
         assertFalse(json.contains("answer"));
     }
 
@@ -41,6 +43,19 @@ class OpenProtocolVoShapeTest {
                 om.writeValueAsString(new OpenRunSteerVo("r1", true, "m1")));
         assertEquals("{\"runId\":\"r1\",\"stopped\":false,\"status\":\"succeeded\"}",
                 om.writeValueAsString(new OpenRunStopVo("r1", false, "succeeded")));
+    }
+
+    @Test
+    void executorEnvelopeAndDeviceCodeMatchShape() throws Exception {
+        assertEquals("{\"success\":true,\"code\":200,\"msg\":\"ok\",\"data\":true}",
+                om.writeValueAsString(ExecutorResponses.ok(true)));
+        assertEquals("{\"success\":false,\"code\":403,\"msg\":\"denied\",\"data\":null}",
+                om.writeValueAsString(ExecutorResponses.fail(403, "denied")));
+        assertEquals("{\"status\":\"pending\",\"name\":\"mbp\"}",
+                om.writeValueAsString(new ExecutorDeviceCodeVo("pending", "mbp", null, null, null)));
+        assertEquals("{\"status\":\"approved\",\"name\":\"mbp\",\"token\":\"t\","
+                        + "\"executorId\":\"e\",\"uid\":\"u\"}",
+                om.writeValueAsString(new ExecutorDeviceCodeVo("approved", "mbp", "t", "e", "u")));
     }
 
     @Test

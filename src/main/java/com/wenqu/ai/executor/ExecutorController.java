@@ -1,6 +1,5 @@
 package com.wenqu.ai.executor;
 
-import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -17,6 +16,7 @@ import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.executor.ExecutorDeviceProtocolService;
 import com.wenqu.ai.service.executor.ExecutorPairingFacade;
 import com.wenqu.ai.service.executor.ExecutorSelfService;
+import com.wenqu.ai.vo.protocol.ExecutorEnvelopeVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -40,41 +40,41 @@ public class ExecutorController {
 
     @Operation(summary = "执行器申请授权码", description = "匿名；返回 deviceCode（执行器轮询用）与 userCode（用户在浏览器里输的 6 位码）")
     @PostMapping("/device-code")
-    public Map<String, Object> createDeviceCode(@RequestBody(required = false) ExecutorRequest body,
+    public ExecutorEnvelopeVo createDeviceCode(@RequestBody(required = false) ExecutorRequest body,
                                                 HttpServletRequest request) {
         return pairingFacade.createDeviceCode(body, request);
     }
 
     @Operation(summary = "执行器轮询授权结果", description = "deviceCode 自证；用户确认后一次性返回设备令牌")
     @PostMapping("/device-code/token")
-    public Map<String, Object> deviceCodeToken(
+    public ExecutorEnvelopeVo deviceCodeToken(
             @RequestBody(required = false) ExecutorRequest body) {
         return pairingFacade.deviceCodeToken(body);
     }
 
     @Operation(summary = "查看待确认的授权码", description = "登录态；返回这台电脑的名字与系统，供确认页展示")
     @GetMapping("/device-code")
-    public Map<String, Object> readDeviceCode(@RequestParam("code") String code) {
+    public ExecutorEnvelopeVo readDeviceCode(@RequestParam("code") String code) {
         return pairingFacade.readDeviceCode(code);
     }
 
     @Operation(summary = "确认授权这台电脑", description = "登录态；确认后执行器即可取走设备令牌")
     @PostMapping("/device-code/approve")
-    public Map<String, Object> approveDeviceCode(@RequestBody(required = false) ExecutorRequest body) {
+    public ExecutorEnvelopeVo approveDeviceCode(@RequestBody(required = false) ExecutorRequest body) {
         return pairingFacade.approveDeviceCode(body);
     }
 
     @Operation(summary = "已登记的执行器", description = "当前用户的设备清单（不含令牌）")
     @Permission("executor:self")
     @GetMapping("/devices")
-    public Map<String, Object> devices() {
+    public ExecutorEnvelopeVo devices() {
         return selfService.devices();
     }
 
     @Operation(summary = "浏览执行器上的目录", description = "只列目录（单层）。path 为空 = 列出执行器授权的根目录。用于「选择工作区目录」")
     @Permission("executor:self")
     @GetMapping("/browse")
-    public Map<String, Object> browse(@RequestParam("executorId") String executorId,
+    public ExecutorEnvelopeVo browse(@RequestParam("executorId") String executorId,
                                       @RequestParam(value = "path", required = false) String path) {
         return selfService.browse(executorId, path);
     }
@@ -82,14 +82,14 @@ public class ExecutorController {
     @Operation(summary = "在宿主上弹原生目录选择框", description = "远程浏览器够不到宿主桌面时由执行器代弹系统选择框，返回绝对路径")
     @Permission("executor:self")
     @PostMapping("/pick-dir")
-    public Map<String, Object> pickDir(@RequestBody(required = false) ExecutorRequest body) {
+    public ExecutorEnvelopeVo pickDir(@RequestBody(required = false) ExecutorRequest body) {
         return selfService.pickDir(body);
     }
 
     @Operation(summary = "删除执行器", description = "撤销令牌，立即失效")
     @Permission("executor:self")
     @DeleteMapping("/device/{id}")
-    public Map<String, Object> revoke(@PathVariable("id") String id) {
+    public ExecutorEnvelopeVo revoke(@PathVariable("id") String id) {
         return selfService.revoke(id);
     }
 
@@ -126,14 +126,14 @@ public class ExecutorController {
     @Operation(summary = "本机 OpenSSH 别名清单", description = "读那台电脑的 ~/.ssh/config 里的 Host 别名（新工作区选择用）")
     @Permission("executor:self")
     @GetMapping("/ssh-aliases")
-    public Map<String, Object> sshAliases(@RequestParam("executorId") String executorId) {
+    public ExecutorEnvelopeVo sshAliases(@RequestParam("executorId") String executorId) {
         return selfService.sshAliases(executorId);
     }
 
     @Operation(summary = "浏览本机 OpenSSH 别名下的远端目录", description = "经那台电脑的本机 ssh 列远端一层目录（只列目录）")
     @Permission("executor:self")
     @GetMapping("/ssh-alias/browse")
-    public Map<String, Object> sshAliasBrowse(@RequestParam("executorId") String executorId,
+    public ExecutorEnvelopeVo sshAliasBrowse(@RequestParam("executorId") String executorId,
                                               @RequestParam("alias") String alias,
                                               @RequestParam(value = "path", required = false) String path) {
         return selfService.sshAliasBrowse(executorId, alias, path);
@@ -143,7 +143,7 @@ public class ExecutorController {
             + " ssh 跑 user@host/uname/pwd")
     @Permission("executor:self")
     @PostMapping("/ssh-alias/test")
-    public Map<String, Object> sshAliasTest(@RequestBody(required = false) ExecutorRequest body) {
+    public ExecutorEnvelopeVo sshAliasTest(@RequestBody(required = false) ExecutorRequest body) {
         return selfService.sshAliasTest(body);
     }
 }

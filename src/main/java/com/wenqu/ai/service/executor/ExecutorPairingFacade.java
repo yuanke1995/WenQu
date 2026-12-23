@@ -1,12 +1,13 @@
 package com.wenqu.ai.service.executor;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ExecutorRequest;
 import com.wenqu.ai.executor.ExecutorPairingService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.protocol.ExecutorDeviceCodeVo;
+import com.wenqu.ai.vo.protocol.ExecutorDeviceInfoVo;
+import com.wenqu.ai.vo.protocol.ExecutorEnvelopeVo;
 import lombok.RequiredArgsConstructor;
 
 /** 执行器授权码配对：申请、轮询兑换、查看待确认、确认授权。 */
@@ -15,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 public class ExecutorPairingFacade {
     private final ExecutorPairingService pairing;
 
-    public Map<String, Object> createDeviceCode(ExecutorRequest body, HttpServletRequest request) {
+    public ExecutorEnvelopeVo createDeviceCode(ExecutorRequest body, HttpServletRequest request) {
         String name = body == null || body.getName() == null ? "" : body.getName();
         String os = body == null || body.getOs() == null ? "" : body.getOs();
         String ip = request == null ? null : request.getRemoteAddr();
@@ -26,21 +27,15 @@ public class ExecutorPairingFacade {
         }
     }
 
-    public Map<String, Object> deviceCodeToken(ExecutorRequest body) {
+    public ExecutorEnvelopeVo deviceCodeToken(ExecutorRequest body) {
         String deviceCode = body == null || body.getDeviceCode() == null ? "" : body.getDeviceCode();
         ExecutorPairingService.Redeemed redeemed = pairing.redeem(deviceCode);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("status", redeemed.status().name().toLowerCase());
-        data.put("name", redeemed.name());
-        if (redeemed.token() != null) {
-            data.put("token", redeemed.token());
-            data.put("executorId", redeemed.executorId());
-            data.put("uid", redeemed.uid());
-        }
+        ExecutorDeviceCodeVo data = new ExecutorDeviceCodeVo(redeemed.status().name().toLowerCase(),
+                redeemed.name(), redeemed.token(), redeemed.executorId(), redeemed.uid());
         return ExecutorResponses.ok(data);
     }
 
-    public Map<String, Object> readDeviceCode(String code) {
+    public ExecutorEnvelopeVo readDeviceCode(String code) {
         try {
             return ExecutorResponses.ok(infoData(pairing.lookup(code, RequestUser.uid())));
         } catch (ExecutorPairingService.PairingException e) {
@@ -48,7 +43,7 @@ public class ExecutorPairingFacade {
         }
     }
 
-    public Map<String, Object> approveDeviceCode(ExecutorRequest body) {
+    public ExecutorEnvelopeVo approveDeviceCode(ExecutorRequest body) {
         String code = body == null || body.getCode() == null ? "" : body.getCode();
         try {
             return ExecutorResponses.ok(infoData(pairing.approve(code, RequestUser.uid())));
@@ -57,13 +52,8 @@ public class ExecutorPairingFacade {
         }
     }
 
-    private static Map<String, Object> infoData(ExecutorPairingService.Info info) {
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("userCode", info.userCode());
-        data.put("name", info.name());
-        data.put("os", info.os());
-        data.put("expiresAt", info.expiresAt());
-        data.put("status", info.status().name().toLowerCase());
-        return data;
+    private static ExecutorDeviceInfoVo infoData(ExecutorPairingService.Info info) {
+        return new ExecutorDeviceInfoVo(info.userCode(), info.name(), info.os(), info.expiresAt(),
+                info.status().name().toLowerCase());
     }
 }
