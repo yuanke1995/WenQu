@@ -22,6 +22,7 @@
 //    **绝不可**再写 height:calc(100% - var(--kb))，那会把键盘高度扣两次，
 //    消息区在键盘弹起时凭空矮一个键盘的高度。
 import { ref, watch } from 'vue'
+import { EVENTS } from '../utils/events.js'
 import { isNarrow, isCoarse, preferMobileShell } from './mobile'
 
 const vv = window.visualViewport || null
@@ -62,7 +63,7 @@ function apply () {
   root.setProperty('--app-vh', vh + 'px')
   kbOpen.value = effective > 0
   // 供 ChatPage 等需要在键盘态下重测 textarea 高度、维持贴底的消费方使用
-  window.dispatchEvent(new CustomEvent('app:kb', { detail: { open: kbOpen.value, height: effective } }))
+  window.dispatchEvent(new CustomEvent(EVENTS.KEYBOARD, { detail: { open: kbOpen.value, height: effective } }))
 }
 
 function schedule () { if (!raf) raf = requestAnimationFrame(apply) }

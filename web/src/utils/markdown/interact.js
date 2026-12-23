@@ -5,8 +5,10 @@
 // 抽出理由：约 150 行，是「点了按钮之后发生什么」；与渲染管线、图表绘制无关。
 
 import { message } from 'ant-design-vue'
+import { EVENTS } from '../events.js'
 import { sandboxRun } from '../../api.js'
 import { CLOSE_ICON } from './icons'
+import { lockBodyScroll } from '../bodyLock.js'
 
 /**
  * HTML/SVG 代码块预览：弹层里放 sandbox iframe 载入 srcdoc，不给 same-origin（产物代码读不到本页）。
@@ -20,10 +22,10 @@ let previewLayer = null   // { mask, blobUrl, onKey }；同一时刻只开一个
 
 const closePreview = () => {
   if (!previewLayer) return
-  const { mask, blobUrl, onKey } = previewLayer
+  const { mask, blobUrl, onKey, releaseBody } = previewLayer
   previewLayer = null
   document.removeEventListener('keydown', onKey)
-  document.body.classList.remove('md-preview-lock')
+  releaseBody()
   mask.remove()
   // 已经开出去的标签不受影响：revoke 只挡住「再拿这个 URL 去导航」
   if (blobUrl) URL.revokeObjectURL(blobUrl)
@@ -80,9 +82,8 @@ const openPreview = box => {
   mask.appendChild(modal)
   const onKey = e => { if (e.key === 'Escape') closePreview() }
   document.addEventListener('keydown', onKey)
-  document.body.classList.add('md-preview-lock')
   document.body.appendChild(mask)
-  previewLayer = { mask, blobUrl, onKey }
+  previewLayer = { mask, blobUrl, onKey, releaseBody: lockBodyScroll() }
   close.focus()
 }
 
@@ -120,7 +121,7 @@ const runInSandbox = async (box, sessionId) => {
     // 这段代码可能在沙盒里留下不会自己退的进程（跑个 server 试效果就是这种）。发一声，
     // 让对话页把「后台进程」卡揭出来：那张卡默认按「本会话有过沙盒工具调用」判存在，
     // 而只点过这个运行按钮的会话没有工具调用——不揭它就看不见、也停不掉自己起的进程。
-    window.dispatchEvent(new CustomEvent('app:sandbox-ran'))
+    window.dispatchEvent(new CustomEvent(EVENTS.SANDBOX_RAN))
   } catch (e) {
     head.textContent = '运行失败'
     head.className = 'md-run-head err'

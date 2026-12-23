@@ -5,6 +5,7 @@
 // 改一个端点要在五千行里找位置。api.js 保留为汇总出口（export *），调用方无需改动。
 
 import { announce } from '../utils/tabSync.js'
+import { EVENTS } from '../utils/events.js'
 import { clearUnreachable, ensureNetworkWatch, markRequestOutcome } from '../utils/netState.js'
 import { downloadBlob } from '../utils/download.js'
 
@@ -35,7 +36,7 @@ export const authHeaders = (extra, token = authToken()) => {
  */
 export const raiseUnauthorized = token => {
   if (!token || token !== authToken()) return
-  window.dispatchEvent(new CustomEvent('app:unauthorized'))
+  window.dispatchEvent(new CustomEvent(EVENTS.UNAUTHORIZED))
 }
 
 /**
@@ -82,7 +83,7 @@ export async function request(path, { method = 'GET', body, timeout = 30000, sil
     try { data = await res.json() } catch (e) { /* 非 JSON 响应 */ }
     if (!res.ok) {
       if (res.status === 401) raiseUnauthorized(token)
-      if (res.status === 403 && !silentForbidden) window.dispatchEvent(new CustomEvent('app:forbidden', { detail: data?.msg }))
+      if (res.status === 403 && !silentForbidden) window.dispatchEvent(new CustomEvent(EVENTS.FORBIDDEN, { detail: data?.msg }))
       /** @type {HttpError} */
       const err = new Error(data?.msg || `请求失败(${res.status})`)
       err.status = res.status

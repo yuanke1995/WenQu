@@ -9,6 +9,7 @@
 // **人在回路待决**（提问卡、工具审批卡、计划确认卡）、**目标终态**（达成/停住）。
 // 接收人=资源归属人（问答与目标取会话行上的归属人；平台预警=管理员）。
 import { onMounted, onUnmounted, ref } from 'vue'
+import { EVENTS } from '../utils/events.js'
 import { message } from 'ant-design-vue'
 import { BellOutlined, CheckCircleFilled, CloseCircleFilled, ExclamationCircleFilled, TrophyFilled, FlagFilled } from '@ant-design/icons-vue'
 import { notificationList, notificationUnreadCount, notificationMarkRead, notificationMarkAllRead,
@@ -343,7 +344,7 @@ export function groupNotifications (items, { group = true } = {}) {
 /** 跨端角标同步：中心页操作 → 浮层/sheet 角标；浮层操作 → 中心页列表 */
 export function emitNotifChanged (source) {
   try {
-    window.dispatchEvent(new CustomEvent('app:notif-changed', { detail: { source } }))
+    window.dispatchEvent(new CustomEvent(EVENTS.NOTIF_CHANGED, { detail: { source } }))
   } catch { /* 非浏览器环境忽略 */ }
 }
 
@@ -496,15 +497,15 @@ export function useNotifications ({ limit = 50, pollMs = 30000 } = {}) {
     timer = setInterval(refreshUnread, pollMs)
     window.addEventListener('focus', refreshUnread)
     document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('app:push', onAppPush)
-    window.addEventListener('app:notif-changed', onChanged)
+    window.addEventListener(EVENTS.APP_PUSH, onAppPush)
+    window.addEventListener(EVENTS.NOTIF_CHANGED, onChanged)
   })
   onUnmounted(() => {
     clearInterval(timer)
     window.removeEventListener('focus', refreshUnread)
     document.removeEventListener('visibilitychange', onVisible)
-    window.removeEventListener('app:push', onAppPush)
-    window.removeEventListener('app:notif-changed', onChanged)
+    window.removeEventListener(EVENTS.APP_PUSH, onAppPush)
+    window.removeEventListener(EVENTS.NOTIF_CHANGED, onChanged)
   })
 
   return { items, loading, unreadCount, error, refreshUnread, loadList, markRead, markAllRead,

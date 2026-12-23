@@ -7,6 +7,7 @@
 // 会造出两份未读数，角标与列表会各说各话。
 
 import { ref, computed } from 'vue'
+import { EVENTS } from '../../utils/events.js'
 import { useNotifications, notifBucket, notifTarget } from '../../chat/useNotifications'
 
 /**
@@ -48,7 +49,7 @@ export function useSidebarNotif({ router, goChat }) {
   const goNotifCenter = () => {
     notifOpen.value = false
     router.push('/notifications?bucket=all').then(failure => {
-      if (failure) window.dispatchEvent(new CustomEvent('app:notif-goto', { detail: { bucket: 'all' } }))
+      if (failure) window.dispatchEvent(new CustomEvent(EVENTS.NOTIF_GOTO, { detail: { bucket: 'all' } }))
     })
   }
   const goNotifSettings = () => { notifOpen.value = false; router.push('/profile?panel=notify') }

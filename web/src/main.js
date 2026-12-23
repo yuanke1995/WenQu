@@ -1,5 +1,6 @@
 // @ts-check
 import { createApp } from 'vue'
+import { EVENTS } from './utils/events.js'
 import { installDraftFlush } from './h5/composerDraft.js'
 import { installMarkdownThemeSync } from './utils/markdown.js'
 // antd 不再全量注册：模板里的 a-xxx 由 unplugin-vue-components 在编译期按需解析
@@ -132,7 +133,7 @@ window.addEventListener('unhandledrejection', e => {
 // 401 统一处理（api.js 在请求/上传/SSE 检测到 401 时派发）
 // 要点：401 = 登录态失效，除了提示，必须**清令牌 + 强制跳登录页**——
 // 路由守卫只在「发生导航」时检查 isLoggedIn，而 401 事件本身不触发导航，光提示不会回登录页。
-window.addEventListener('app:unauthorized', () => {
+window.addEventListener(EVENTS.UNAUTHORIZED, () => {
   message.error('登录状态已失效，请重新登录')
   clearAuth()
   // 模块级会话/工作区缓存一并复位：401 后重新登录的可能不是同一个用户
@@ -145,7 +146,7 @@ window.addEventListener('app:unauthorized', () => {
 
 // 403 统一处理：优先展示后端具体原因（资源归属如「无权访问该会话」、角色未授权、仅管理员等各有文案）；
 // 未携带具体原因时回落到管理员验证提示（兜底旧端点）
-window.addEventListener('app:forbidden', e => {
+window.addEventListener(EVENTS.FORBIDDEN, e => {
   message.error(e?.detail || '无管理员权限，请先完成管理员验证')
 })
 
@@ -167,7 +168,7 @@ if ('serviceWorker' in navigator) {
         await enablePush()
       } catch (e) { /* 没人开着页面时才走到这里；订不上就等用户下次进设置页手动开 */ }
     }
-    window.dispatchEvent(new CustomEvent('app:push', { detail: d }))
+    window.dispatchEvent(new CustomEvent(EVENTS.APP_PUSH, { detail: d }))
   })
 }
 

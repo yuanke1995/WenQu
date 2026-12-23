@@ -42,6 +42,7 @@
 </template>
 
 <script setup>
+import { EVENTS } from '../utils/events.js'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ApartmentOutlined, CheckOutlined, CloseCircleOutlined, CloseOutlined, LoadingOutlined } from '@ant-design/icons-vue'
 import * as api from '../api'
@@ -74,7 +75,7 @@ async function loadTeam () {
 function onTeamEvent () { loadTeam() }
 function onMountedTeam () {
   loadTeam()
-  window.addEventListener('wq:team-event', onTeamEvent)
+  window.addEventListener(EVENTS.TEAM, onTeamEvent)
 }
 watch(() => props.sessionId, onMountedTeam, { immediate: true })
 // 团队开启且本轮没有派遣在跑 → 名册那颗（团队 · N）已经说完了，这颗不重复
@@ -111,7 +112,7 @@ watch(runningCount, n => {
 }, { immediate: true })
 onBeforeUnmount(() => {
   if (releaseTick) releaseTick()
-  window.removeEventListener('wq:team-event', onTeamEvent)
+  window.removeEventListener(EVENTS.TEAM, onTeamEvent)
   document.removeEventListener('click', onDocClick, true)
 })
 

@@ -2,6 +2,7 @@
 // 智能体团队前端数据层：按会话缓存 enabled/members/tasks/pending/feed，统一加载、轮询、
 // wq:team-event 去抖重拉与成员抽屉状态；团队任务条、右栏指挥台、成员抽屉共用这一份。
 import { reactive, watch, onMounted, onUnmounted, unref } from 'vue'
+import { EVENTS } from '../utils/events.js'
 import * as api from '../api'
 import { uidSync } from '../utils/auth'
 import { setEnabled as cacheEnabled } from './teamPanelCache'
@@ -90,7 +91,7 @@ export async function toggleTeam (sid, enabled) {
     cacheEnabled(uidSync(), sid, enabled)
   }
   await loadTeam(sid, { force: true })
-  try { window.dispatchEvent(new CustomEvent('wq:team-event')) } catch (e) { /* 无 window 时忽略 */ }
+  try { window.dispatchEvent(new CustomEvent(EVENTS.TEAM)) } catch (e) { /* 无 window 时忽略 */ }
 }
 
 /** @param {string} rootId @param {any} member @param {string} text */
@@ -141,7 +142,7 @@ function scheduleReloadAll () {
 function ensureListeners () {
   if (listenersBound || typeof window === 'undefined') return
   listenersBound = true
-  window.addEventListener('wq:team-event', scheduleReloadAll)
+  window.addEventListener(EVENTS.TEAM, scheduleReloadAll)
   window.addEventListener('focus', scheduleReloadAll)
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {

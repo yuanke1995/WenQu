@@ -20,6 +20,7 @@
 </template>
 
 <script setup>
+import { EVENTS } from '../utils/events.js'
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { QuestionCircleOutlined } from '@ant-design/icons-vue'
@@ -32,8 +33,8 @@ const open = ref(false)
 // 用全局事件而非 props：HelpFab 是常驻组件、抽屉开合状态在它内部，
 // 为传一个开关而把状态提到 AppLayout 反而多一层耦合。
 const onOpenHelp = () => { open.value = true }
-onMounted(() => window.addEventListener('app:open-help', onOpenHelp))
-onUnmounted(() => window.removeEventListener('app:open-help', onOpenHelp))
+onMounted(() => window.addEventListener(EVENTS.OPEN_HELP, onOpenHelp))
+onUnmounted(() => window.removeEventListener(EVENTS.OPEN_HELP, onOpenHelp))
 </script>
 
 <style scoped>

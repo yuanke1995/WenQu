@@ -124,6 +124,7 @@
 </template>
 
 <script setup>
+import { EVENTS } from '../utils/events.js'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
@@ -483,13 +484,13 @@ onMounted(async () => {
   // 先拉列表：已处理的待办会在这次请求里自动置已读，随后再取计数才是新口径
   await load()
   await refreshCounts()
-  window.addEventListener('app:notif-changed', onChanged)
-  window.addEventListener('app:notif-goto', onNotifGoto)
+  window.addEventListener(EVENTS.NOTIF_CHANGED, onChanged)
+  window.addEventListener(EVENTS.NOTIF_GOTO, onNotifGoto)
 })
 onUnmounted(() => {
   clearTimeout(searchTimer)
-  window.removeEventListener('app:notif-changed', onChanged)
-  window.removeEventListener('app:notif-goto', onNotifGoto)
+  window.removeEventListener(EVENTS.NOTIF_CHANGED, onChanged)
+  window.removeEventListener(EVENTS.NOTIF_GOTO, onNotifGoto)
 })
 </script>
 

@@ -1,5 +1,6 @@
 // @ts-check
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
+import { EVENTS } from '../utils/events.js'
 import { useRoute, useRouter } from 'vue-router'
 import { isAdminSync, isLoggedIn } from '../utils/auth'
 import { message } from 'ant-design-vue'
@@ -113,7 +114,7 @@ const text = ref('')
 // 团队实时事件的中转：聊天流里收到 team_* 帧（CHAT_EVENT_CB 映射到 onTeam*）后，
 // 用 window 自定义事件通知旁侧的团队面板/胶囊去抖重拉。帧本身不进正文时间线。
 function dispatchTeamEvent () {
-  try { window.dispatchEvent(new CustomEvent('wq:team-event')) } catch (e) { /* 无 window 时忽略 */ }
+  try { window.dispatchEvent(new CustomEvent(EVENTS.TEAM)) } catch (e) { /* 无 window 时忽略 */ }
   // 智能体团队有动作时静默把「团队」页签加入右栏（不抢焦点）
   hooks.onAgentTab?.('team')
 }
@@ -510,7 +511,7 @@ useSessionLive({
   currentSessionId, chatStreams, attachRunningTurn,
   reloadHistory: sid => { if (sid === currentSessionId.value) return switchSession(sid) },
   onTeamEvent: () => dispatchTeamEvent(),
-  onTeamRefresh: () => { try { window.dispatchEvent(new CustomEvent('wq:team-event')) } catch (e) { /* 无 window 时忽略 */ } },
+  onTeamRefresh: () => { try { window.dispatchEvent(new CustomEvent(EVENTS.TEAM)) } catch (e) { /* 无 window 时忽略 */ } },
   // 目标态推送到会话级订阅：直接写面板（替代 2.5s 轮询）；RUNNING 且没接上流时挂占位并探一次接流
   onGoalState: (sid, doc) => {
     if (!doc || sid !== currentSessionId.value) return
@@ -712,9 +713,9 @@ const {
   refreshBadges: refreshProcBadges,
 })
 const onSandboxRan = () => { sandboxRanOnce.value = true; loadSandboxProcs() }
-onMounted(() => window.addEventListener('app:sandbox-ran', onSandboxRan))
+onMounted(() => window.addEventListener(EVENTS.SANDBOX_RAN, onSandboxRan))
 onUnmounted(() => {
-  window.removeEventListener('app:sandbox-ran', onSandboxRan)
+  window.removeEventListener(EVENTS.SANDBOX_RAN, onSandboxRan)
   stopProcTimer()
   // 恢复态轮询的自停条件只看「会话没变」，组件卸载改变不了它——不摘就是离开聊天页后
   // 每 4s 一次 getHistory 最多再打 45 跳

@@ -26,6 +26,7 @@
 </template>
 
 <script setup>
+import { EVENTS } from '../utils/events.js'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { MenuOutlined, SearchOutlined, PlusOutlined, QuestionCircleOutlined, BellOutlined } from '@ant-design/icons-vue'
@@ -53,7 +54,7 @@ const title = computed(() => {
 
 // 帮助抽屉由 HelpFab 持有（它是常驻组件，抽屉开合状态在它内部），
 // 这里用全局事件而不是抽组件：只为传一个开关不值得拆组件，也不会引入父子耦合
-const openHelp = () => window.dispatchEvent(new CustomEvent('app:open-help'))
+const openHelp = () => window.dispatchEvent(new CustomEvent(EVENTS.OPEN_HELP))
 </script>
 
 <style scoped>
