@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
+import com.alibaba.fastjson2.JSONObject;
 
 /**
  * 标准档企业端点闸：{@link EnterpriseOnly} 标到方法或类上，profile=standard 时返回 404。
@@ -13,8 +14,15 @@ import org.springframework.web.servlet.HandlerInterceptor;
  */
 public class EnterpriseOnlyInterceptor implements HandlerInterceptor {
 
-    private static final String BODY =
-            "{\"success\":false,\"code\":404,\"msg\":\"当前部署为标准档，企业级功能未启用\"}";
+    private static final String BODY = buildBody();
+
+    private static String buildBody() {
+        JSONObject o = new JSONObject();
+        o.put("success", false);
+        o.put("code", 404);
+        o.put("msg", "当前部署为标准档，企业级功能未启用");
+        return o.toJSONString();
+    }
 
     private final DeploymentGuard deploymentGuard;
 
