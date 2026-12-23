@@ -243,7 +243,7 @@ const ctxTokens = computed(() => liveTokensPreview.value || lastTokens.value)
 // 这里解构出同名符号，下面所有读写点一行不改。
 const {
   ctxCapData, ctxRingDash, ctxRingLevel,
-  panelAi, sessionArtifacts, sessionRetrieval, sessionTokens, refreshArtifactSigns,
+  panelAi, sessionArtifacts, sessionRetrieval, sessionTokens, refreshArtifactSigns, artifactSignsStale,
 } = useContextPanel({
   ctxTokens, effectiveModel, modelIndex, messages,
   refreshApi: refreshArtifactSignsApi,
@@ -686,7 +686,7 @@ const { ready } = useEngineBootstrap({
   loadSessions, loadAgents, loadSkills, route, switchSession, sessionStore,
   createNewSession, takeNewSessionAgent, autoPick, hooks,
   debugEntryVisible, debugDisplayVisible, showRelatedSuggestions,
-  userDefaultModel, userDefaultModelIssue, modelIndex, refreshArtifactSigns,
+  userDefaultModel, userDefaultModelIssue, modelIndex, refreshArtifactSigns, artifactSignsStale,
   hydrateThinkLevels,
 })
 

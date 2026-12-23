@@ -14,7 +14,7 @@ export const useEngineBootstrap = ({
   loadSessions, loadAgents, loadSkills, route, switchSession, sessionStore,
   createNewSession, takeNewSessionAgent, autoPick, hooks,
   debugEntryVisible, debugDisplayVisible, showRelatedSuggestions,
-  userDefaultModel, userDefaultModelIssue, modelIndex, refreshArtifactSigns,
+  userDefaultModel, userDefaultModelIssue, modelIndex, refreshArtifactSigns, artifactSignsStale,
   hydrateThinkLevels,
 }) => {
   // ==================== 挂载初始化 ====================
@@ -65,22 +65,35 @@ export const useEngineBootstrap = ({
     }
   }
 
-  // 产物签名定时续签：签名有效期 1 小时，切会话/历史恢复时换过一次只覆盖「刚进来」的那批；
-  // 页面连续开着不动超过一小时后，卡片上的 URL 又会全部过期。
-  // 每 30 分钟换一次，留足冗余；无产物时定时器空转（首行 byId 为空直接返回，不发请求）。
-  // 标签页隐藏时跳过——不可见的页面不需要能下载，省掉无谓请求。
+  // 产物签名临期续签：签名有效期 1 小时，仅当距上次换签已超 45 分钟且页面可见时才换发；
+  // 回前台/聚焦也顺手检查一次，不再固定 30 分钟盲刷（无产物的会话 refresh 直接空转、不发请求）。
+  const SIGN_STALE_MS = 45 * 60 * 1000
   let signTimer = null
-  const stopSignTimer = () => { if (signTimer) { window.clearInterval(signTimer); signTimer = null } }
-  if (typeof window !== 'undefined') {
-    signTimer = window.setInterval(() => {
-      if (document.visibilityState === 'hidden') return
-      refreshArtifactSigns()
-    }, 30 * 60 * 1000)
-    // 视图卸载时清掉，避免定时器随会话累积（引擎每进一次聊天页就 new 一个）。
-    // onUnmounted 必须在 setup 的同步执行期注册才有当前实例上下文，所以包一层 try：
-    // 引擎也可能被非组件场景调用，此时退化成由 ready 前的分支自行清理。
-    try { onUnmounted(stopSignTimer) } catch (e) { /* 无当前实例：定时器随页面存活，可接受 */ }
+  const stopSignTimer = () => {
+    if (signTimer) { window.clearTimeout(signTimer); signTimer = null }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('focus', checkSigns)
+      document.removeEventListener('visibilitychange', onVisibleCheck)
+    }
   }
+  const checkSigns = () => {
+    if (document.visibilityState === 'hidden') return
+    if (!artifactSignsStale || artifactSignsStale(SIGN_STALE_MS)) refreshArtifactSigns()
+  }
+  const onVisibleCheck = () => { if (document.visibilityState === 'visible') checkSigns() }
+  const armSignCheck = () => {
+    if (typeof window === 'undefined') return
+    stopSignTimer()
+    signTimer = window.setTimeout(() => {
+      checkSigns()
+      armSignCheck()
+    }, 15 * 60 * 1000)
+    window.addEventListener('focus', checkSigns)
+    document.addEventListener('visibilitychange', onVisibleCheck)
+  }
+  armSignCheck()
+  // 视图卸载时清掉，避免定时器随会话累积（引擎每进一次聊天页就 new 一个）。
+  try { onUnmounted(stopSignTimer) } catch (e) { /* 无当前实例：定时器随页面存活，可接受 */ }
 
   return { ready, stopSignTimer }
 }

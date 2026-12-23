@@ -82,6 +82,10 @@ export const useContextPanel = ({ ctxTokens, effectiveModel, modelIndex, message
   // 就地改写各消息里 artifact 的 url（保持对象引用不变，视图自动更新）。
   // 入参用产物 id 而非 url：服务端只给库里归属自己的产物重签，前端无法构造任意路径。
   let refreshSeq = 0
+  let lastSignRefreshAt = 0
+  /** 产物签名是否已超过 maxAgeMs 未换发（无产物时由 refresh 直接空转，不发请求）。 */
+  const artifactSignsStale = (maxAgeMs = 45 * 60 * 1000) =>
+    !lastSignRefreshAt || Date.now() - lastSignRefreshAt >= maxAgeMs
   const refreshArtifactSigns = async () => {
     const seq = ++refreshSeq
     // 收集本会话全部产物（按 id 去重；无 id 的条目跳过）
@@ -100,6 +104,7 @@ export const useContextPanel = ({ ctxTokens, effectiveModel, modelIndex, message
         const a = byId.get(r?.id)
         if (a && r.url) a.url = r.url
       }
+      lastSignRefreshAt = Date.now()
     } catch (e) { /* 换签失败静默降级：仍可沿用旧签名，不阻断浏览 */ }
   }
   // 会话累计用量（手机「状态与来源」面板的「本会话累计」）：只累加消息里真实记录的用量，
@@ -131,6 +136,6 @@ export const useContextPanel = ({ ctxTokens, effectiveModel, modelIndex, message
 
   return {
     CTX_RING_C, ctxCapData, ctxRingDash, ctxRingLevel,
-    panelAi, sessionArtifacts, sessionRetrieval, sessionTokens, refreshArtifactSigns,
+    panelAi, sessionArtifacts, sessionRetrieval, sessionTokens, refreshArtifactSigns, artifactSignsStale,
   }
 }
