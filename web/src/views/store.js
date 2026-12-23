@@ -16,6 +16,7 @@ import { getToken } from '../utils/auth'
 import { resetTeamPanelCache } from '../chat/teamPanelCache'
 import { resetTeamStore } from '../chat/teamStore'
 import { clearPlanUi } from '../chat/planUiState'
+import { EVENTS } from '../utils/events.js'
 import { projectOnThisComputer } from '../utils/localExecutor'
 import { STORAGE_KEYS } from '../utils/storageKeys.js'
 
@@ -95,12 +96,11 @@ export const chatStreams = shallowReactive(new Map())
 // 视觉直接复用会话行的「生成中」呼吸（同一套语言，不另开第二套），区别写在 hover 提示里。
 export const procSessions = shallowReactive(new Map())
 
-const PROC_POLL_MS = 60000
-let procTimer = null
 let procInFlight = false
+let procListenersBound = false
 
 /** 扫一遍两路来源（活着的沙盒 + 在线执行器），把「谁还背着进程」刷进 procSessions。
- *  后端没有活容器时一次网络都不发；本机侧只问在线执行器，所以这条可以按分钟级放心轮询。 */
+ *  前端聚焦/回前台/沙盒运行事件触发刷新，不再定时轮询。 */
 export async function refreshProcBadges() {
   if (procInFlight) return
   procInFlight = true
@@ -123,17 +123,24 @@ export async function refreshProcBadges() {
 }
 
 const onProcVisibility = () => { if (!document.hidden) refreshProcBadges() }
+const onProcFocus = () => refreshProcBadges()
+const onProcSandboxRan = () => refreshProcBadges()
 
 export function startProcBadgePoll() {
-  if (procTimer) return
-  procTimer = setInterval(() => { if (!document.hidden) refreshProcBadges() }, PROC_POLL_MS)
+  if (procListenersBound) return
+  procListenersBound = true
   document.addEventListener('visibilitychange', onProcVisibility)
+  window.addEventListener('focus', onProcFocus)
+  window.addEventListener(EVENTS.SANDBOX_RAN, onProcSandboxRan)
   refreshProcBadges()
 }
 
 export function stopProcBadgePoll() {
-  if (procTimer) { clearInterval(procTimer); procTimer = null }
+  if (!procListenersBound) return
+  procListenersBound = false
   document.removeEventListener('visibilitychange', onProcVisibility)
+  window.removeEventListener('focus', onProcFocus)
+  window.removeEventListener(EVENTS.SANDBOX_RAN, onProcSandboxRan)
 }
 
 // ==================== 任务清单快照（模块级单例，跨路由存活） ====================

@@ -302,6 +302,7 @@
 
 <script setup>
 import { STORAGE_KEYS } from '../utils/storageKeys.js'
+import { EVENTS } from '../utils/events.js'
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
@@ -598,9 +599,8 @@ const doLogout = async () => {
   router.replace('/login')
 }
 
-// 侧栏「租户与开通」待审角标：只对平台级拉取；60s 一轮，处理完回到列表页也会被下一轮纠正
+// 侧栏「租户与开通」待审角标：只对平台级拉取；聚焦/回前台/路由变化时纠正，不再定时轮询
 const tenantPending = ref(0)
-let tenantPendingTimer = null
 async function refreshTenantPending () {
   // 标准档没有租户面：企业端点直接 404，轮询只会每页刷一条 console 错误
   if (!isSuperadminSync() || profileSync() === 'standard') return
@@ -609,7 +609,15 @@ async function refreshTenantPending () {
     if (r && r.success) tenantPending.value = (r.data && r.data.count) || 0
   } catch (e) { /* 角标失败不影响导航 */ }
 }
-onUnmounted(() => { if (tenantPendingTimer) clearInterval(tenantPendingTimer) })
+const onTenantVisible = () => { if (document.visibilityState === 'visible') refreshTenantPending() }
+onMounted(() => {
+  window.addEventListener('focus', refreshTenantPending)
+  document.addEventListener('visibilitychange', onTenantVisible)
+})
+onUnmounted(() => {
+  window.removeEventListener('focus', refreshTenantPending)
+  document.removeEventListener('visibilitychange', onTenantVisible)
+})
 
 // ==================== 子树上下文（模板已拆成 SidebarTree / SidebarFoot） ====================
 provide('sideTreeCtx', {
@@ -672,13 +680,12 @@ onMounted(async () => {
   // 侧栏只渲染 sidebar + group；tab 由宿主页（AgentsHubPage 等）按 parentId 取用，hidden 纯权限容器
   navMenus.value = sidebarMenusOf(info && info.menus)
   refreshTenantPending()
-  tenantPendingTimer = setInterval(refreshTenantPending, 60_000)
   refreshMarketUpdates()
   loadSessions()
   loadTasks(true)  // 「任务」分区 + 会话行时钟标记（与工作区取数并行，不互相阻塞）
   startProcBadgePoll()  // 会话行的「还背着沙盒进程」标记：60s 一轮，没有活容器时后端一次网络都不发
   refreshSetupGuide(true)  // 登录即可见的配置引导首拉（此时菜单树已就绪，tag/入口立即可判）
-  // 通知未读轮询与 focus/visibility 刷新由 useNotifications 自持（首拉 + 30s 定时 + 卸载清理）
+  // 通知未读由 focus/visibility 与推送事件刷新（useNotifications 自持，无定时轮询）
 })
 // 从智能体工作台（定时任务）回来时任务区要跟着变。节流 5s：切会话、切页不重复打这个接口，
 // 但在定时任务页新建/停用后回到对话页，回来这一次一定是新的。
@@ -687,6 +694,7 @@ watch(() => route.fullPath, () => {
   if (Date.now() - tasksRefreshedAt < 5000) return
   tasksRefreshedAt = Date.now()
   loadTasks(true)
+  refreshTenantPending()
 })
 </script>
 

@@ -378,12 +378,11 @@ export const notifTime = v => {
  * PC 由 AppLayout 调用（铃铛 popover 与侧栏未读共用），移动壳由 MobileChatPage 调用后
  * 经 provide('wqNotif') 给通知 sheet——各调一次会造出两份未读数，红点与列表会各说各话。
  */
-export function useNotifications ({ limit = 50, pollMs = 30000 } = {}) {
+export function useNotifications ({ limit = 50 } = {}) {
   const items = ref([])
   const loading = ref(false)
   const unreadCount = ref(0)
   const error = ref('')
-  let timer = null
 
   // 未读数轮询：失败静默（登录态失效由 app:unauthorized 全局接管，轮询自身不弹错）
   const refreshUnread = async () => {
@@ -494,14 +493,12 @@ export function useNotifications ({ limit = 50, pollMs = 30000 } = {}) {
   const onChanged = () => refreshUnread()
   onMounted(() => {
     refreshUnread()
-    timer = setInterval(refreshUnread, pollMs)
     window.addEventListener('focus', refreshUnread)
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener(EVENTS.APP_PUSH, onAppPush)
     window.addEventListener(EVENTS.NOTIF_CHANGED, onChanged)
   })
   onUnmounted(() => {
-    clearInterval(timer)
     window.removeEventListener('focus', refreshUnread)
     document.removeEventListener('visibilitychange', onVisible)
     window.removeEventListener(EVENTS.APP_PUSH, onAppPush)
