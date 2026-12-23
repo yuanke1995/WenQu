@@ -4,8 +4,8 @@
 // 从 src/api.js 按资源域拆出（2026-12）：原来 1629 个有效行、567 个导出挤在一个文件里，
 // 改一个端点要在五千行里找位置。api.js 保留为汇总出口（export *），调用方无需改动。
 
-import { announce } from '../utils/tabSync'
-import { clearUnreachable, ensureNetworkWatch, markRequestOutcome } from '../utils/netState'
+import { announce } from '../utils/tabSync.js'
+import { clearUnreachable, ensureNetworkWatch, markRequestOutcome } from '../utils/netState.js'
 import { downloadBlob } from '../utils/download.js'
 
 /**
@@ -15,7 +15,7 @@ import { downloadBlob } from '../utils/download.js'
  */
 export const saveBlob = downloadBlob
 
-export const BASE = import.meta.env.VITE_API_BASE || '/proxy/api/ai'
+export const BASE = (import.meta.env && import.meta.env.VITE_API_BASE) || '/proxy/api/ai'
 
 // 登录令牌（本地登录后写入 localStorage('ai_token')；请求头 Authorization: Bearer <token>）
 export const authToken = () => {

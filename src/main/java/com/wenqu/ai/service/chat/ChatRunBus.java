@@ -635,6 +635,8 @@ public class ChatRunBus {
         try {
             long now = System.currentTimeMillis();
             long grace = graceMs();
+            // 回收宿主副本已消失的跨副本轮登记：与启动清理同一判据，避免残留登记一直误判「在跑」
+            cluster.reapStaleRuns();
             for (Run run : runs.values()) {
                 if (run.closed) {
                     runs.remove(run.sessionId, run);
@@ -730,8 +732,8 @@ public class ChatRunBus {
     /** 本副本没有这一轮、但别的副本有：向宿主要快照并把这条通道代管起来 */
     public Map<String, Object> attachRemote(String sessionId, String userId, SseEmitter emitter) {
         if (!enabled() || sessionId == null){ return null; }
-        if (!cluster.hostedElsewhere(sessionId)){ return null; }
-        Map<String, String> host = cluster.lookupRun(sessionId);
+        Map<String, String> host = cluster.remoteRun(sessionId);
+        if (host == null){ return null; }
         Map<String, Object> snapshot = cluster.requestSnapshot(sessionId);
         if (snapshot == null || !Boolean.TRUE.equals(snapshot.get("running"))){ return null; }
         if (userId == null || !userId.equals(String.valueOf(snapshot.get("uid")))) {
@@ -754,9 +756,9 @@ public class ChatRunBus {
         }
     }
 
-    /** 跨副本探测：本副本没有这一轮时，问注册表 */
+    /** 跨副本探测：本副本没有这一轮时，问注册表（宿主已不在的陈旧登记不算） */
     public Map<String, String> remoteRunInfo(String sessionId) {
-        return cluster.hostedElsewhere(sessionId) ? cluster.lookupRun(sessionId) : null;
+        return cluster.remoteRun(sessionId);
     }
 
     /** 把叫停转给宿主副本执行 */

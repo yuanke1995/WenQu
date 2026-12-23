@@ -56,6 +56,20 @@ export function sendQuestion (sessionId, question, images = [], opts = {}) {
 }
 
 /**
+ * 接流协议的终态帧：首帧 snapshot 说这一轮不在跑（running!==true）时，服务端发完即关流，
+ * 这是「没有可接续的轮」的正常收场，不是断线（传输层据此安静结束，不触发断线重挂）。
+ */
+const isResumeNoneSnapshot = d => {
+  if (!d || d.type !== 'snapshot') return false
+  try {
+    const snap = typeof d.content === 'string' ? JSON.parse(d.content) : d.content
+    return !!snap && snap.running !== true
+  } catch (e) {
+    return false
+  }
+}
+
+/**
  * 断线重连接流：把这条新通道挂到该会话<b>正在跑的那一轮</b>上（后端 ChatRunBus 扇出）。
  * 第一帧是 snapshot（本轮已产出的正文/过程独白/思考/工具卡片/时间线/引用/产物/计划/任务清单，
  * 外加阶段文案这类状态事件的最后一份），此后只送快照之后的增量事件，收尾照常规走 done/error。
@@ -66,7 +80,7 @@ export function resumeChat (sessionId, opts = {}) {
   return streamChatSse(signal => fetch(
     `${BASE}/chat/resume?sessionId=${encodeURIComponent(sessionId)}`,
     { method: 'GET', headers: authHeaders(), signal }
-  ), opts)
+  ), { ...opts, isTerminalEvent: isResumeNoneSnapshot })
 }
 
 /** 探测：该会话是否还有一轮在跑（有才值得开一条接流通道，省一次「什么都没有」的流） */

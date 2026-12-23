@@ -120,25 +120,40 @@ public class RunBusCluster {
      */
     private void clearStaleRunsOnStartup() {
         try {
-            Collection<String> keys = redisUtil.keys(RUN_KEY + "*");
-            if (keys == null || keys.isEmpty()){ return; }
-            int removed = 0;
-            for (String key : keys) {
-                // 观众格 wenqu:run:views:{会话} 也是 RUN_KEY 前缀；它按副本分格、20 秒 TTL 自愈，
-                // 不需要在这里动，只清宿主登记（Hash 形态）。
-                if (key.startsWith(VIEWS_KEY)){ continue; }
-                Map<String, String> entry = redisUtil.hashEntries(key);
-                String host = entry == null ? null : entry.get("replica");
-                if (host != null && coord.held(ReplicaCoordination.REPLICA_KEY + host)){ continue; }// 宿主还活着// 宿主还活着
-                redisUtil.deleteObject(key);
-                removed++;
-            }
+            int removed = reapStaleRuns();
             if (removed > 0) {
                 log.warn("[BUS] 启动清理已死宿主的轮登记 {} 个（存活宿主的不动）", removed);
             }
         } catch (Exception e) {
             log.warn("[BUS] 启动清理遗留轮登记失败（不影响启动）: {}", e.toString());
         }
+    }
+
+    /**
+     * 回收宿主副本已不在的轮登记（与启动清理同一判据：宿主存活租约）。
+     *
+     * <p>启动清理与「旧进程刚死、旧租约还没过期」可能撞车，漏下来的登记会一直占着
+     * {@link #RUN_TTL}（30 分钟）。这里挂到总线巡检节拍上持续回收，读路径只按租约判活、不做清理。
+     *
+     * @return 本次摘掉的登记数
+     */
+    public int reapStaleRuns() {
+        Collection<String> keys = redisUtil.keys(RUN_KEY + "*");
+        if (keys == null || keys.isEmpty()){ return 0; }
+        int removed = 0;
+        for (String key : keys) {
+            // 观众格 wenqu:run:views:{会话} 也是 RUN_KEY 前缀；它按副本分格、20 秒 TTL 自愈，不由这里动
+            if (key.startsWith(VIEWS_KEY)){ continue; }
+            String sessionId = key.substring(RUN_KEY.length());
+            Map<String, String> run = lookupRun(sessionId);
+            if (run == null){ continue; }
+            String host = run.get("replica");
+            if (coord.ownerAlive(host)){ continue; }
+            log.warn("[BUS] 摘除陈旧轮登记（宿主副本已不在）: session={} host={}", sessionId, host);
+            unregisterRun(sessionId);
+            removed++;
+        }
+        return removed;
     }
 
     /** 装配宿主侧能力（由 ChatRunBus 在自己的初始化里调，避免两个 bean 构造期成环） */
@@ -205,10 +220,30 @@ public class RunBusCluster {
         }
     }
 
-    /** 该轮是否由<b>别的</b>副本主持（本副本自己跑的走本地路径，不经这一层） */
-    public boolean hostedElsewhere(String sessionId) {
+    /**
+     * 取这一轮登记，且要求宿主副本仍存活（存活租约还在）。
+     *
+     * <p>宿主进程崩溃/重启后，它登记的轮会一直留到 {@link #RUN_TTL}（30 分钟）；按租约判活后，
+     * 探测/接流不会再把这条残留当成「在跑」而向不存在的宿主要快照。实际摘除由
+     * {@link #reapStaleRuns()} 在巡检节拍里统一做。
+     *
+     * @return 宿主仍存活的登记；宿主已不在或无登记返回 null
+     */
+    public Map<String, String> liveRun(String sessionId) {
         Map<String, String> run = lookupRun(sessionId);
-        return run != null && !replicaId().equals(run.get("replica"));
+        if (run == null || !coord.ownerAlive(run.get("replica"))){ return null; }
+        return run;
+    }
+
+    /** 这一轮是否由<b>别的</b>副本主持且宿主仍存活（本副本自己跑的走本地路径，不经这一层） */
+    public boolean hostedElsewhere(String sessionId) {
+        return remoteRun(sessionId) != null;
+    }
+
+    /** 别的副本主持且宿主仍存活的登记；没有或宿主已死返回 null */
+    public Map<String, String> remoteRun(String sessionId) {
+        Map<String, String> run = liveRun(sessionId);
+        return run != null && !replicaId().equals(run.get("replica")) ? run : null;
     }
 
     /**
@@ -222,7 +257,7 @@ public class RunBusCluster {
      * Redis 不可用时返回 {@code false}（退回调用方原有的本副本判据，不因此把轮当成活的而漏接）。
      */
     public boolean runAliveAnywhere(String sessionId) {
-        return lookupRun(sessionId) != null;
+        return liveRun(sessionId) != null;
     }
 
     // ==================== 观众存在性 ====================

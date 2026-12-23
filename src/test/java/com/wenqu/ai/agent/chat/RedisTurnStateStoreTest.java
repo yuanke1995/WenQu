@@ -42,7 +42,7 @@ class RedisTurnStateStoreTest {
         when(redisUtil.keys("wenqu:turn:in-flight:*")).thenReturn(ordered("k1", "k2"));
         when(redisUtil.getString("k1")).thenReturn("dead-node#aaa");
         when(redisUtil.getString("k2")).thenReturn(null);
-        when(coordination.held("wenqu:replica:dead-node#aaa")).thenReturn(false);
+        when(coordination.ownerAlive("dead-node#aaa")).thenReturn(false);
         RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
 
         store.clearStaleOnStartup();
@@ -55,12 +55,34 @@ class RedisTurnStateStoreTest {
     void startupKeepsLocksHeldByLiveReplica() {
         when(redisUtil.keys("wenqu:turn:in-flight:*")).thenReturn(ordered("live"));
         when(redisUtil.getString("live")).thenReturn("node-b#bbb");
-        when(coordination.held("wenqu:replica:node-b#bbb")).thenReturn(true);
+        when(coordination.ownerAlive("node-b#bbb")).thenReturn(true);
         RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
 
         store.clearStaleOnStartup();
 
         verify(redisUtil, never()).deleteObject("live");
+    }
+
+    @Test
+    void acquireReclaimsLockWhoseHolderIsGone() {
+        when(coordination.acquireOrThrow(eq("wenqu:turn:in-flight:s1"), any(Duration.class))).thenReturn(false, true);
+        when(redisUtil.getString("wenqu:turn:in-flight:s1")).thenReturn("gone-node#aaa");
+        when(coordination.ownerAlive("gone-node#aaa")).thenReturn(false);
+        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
+
+        assertTrue(store.tryAcquire("s1"));
+        verify(redisUtil).deleteObject("wenqu:turn:in-flight:s1");
+    }
+
+    @Test
+    void acquireKeepsLockHeldByLiveReplica() {
+        when(coordination.acquireOrThrow(eq("wenqu:turn:in-flight:s1"), any(Duration.class))).thenReturn(false);
+        when(redisUtil.getString("wenqu:turn:in-flight:s1")).thenReturn("node-b#bbb");
+        when(coordination.ownerAlive("node-b#bbb")).thenReturn(true);
+        RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
+
+        assertFalse(store.tryAcquire("s1"));
+        verify(redisUtil, never()).deleteObject("wenqu:turn:in-flight:s1");
     }
 
     @Test

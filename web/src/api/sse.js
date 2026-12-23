@@ -116,6 +116,15 @@ export function streamChatSse (start, opts) {
   // 终态闸门：整条流最多收尾一次，所有终态路径统一走这里。
   let ended = false
   let donePayload = null
+  // 协议终态帧：某些通道（如 /chat/resume）没有可接续的轮时，以一条约定帧宣告结束并立即关流。
+  // 由通道适配层用 opts.isTerminalEvent(frame) 声明；派发完这条帧即安静收尾，不按断线上报。
+  const isTerminalEvent = d => typeof opts.isTerminalEvent === 'function' && opts.isTerminalEvent(d)
+  const finishQuietly = () => {
+    ended = true
+    stopIdle()
+    document.removeEventListener('visibilitychange', onVisibility)
+    try { inner.abort() } catch (e) { /* 已结束 */ }
+  }
   // kind 区分失败性质，供 UI 决定文案与「重试」语义：
   //   'spoken'      —— 服务端 error 帧里那句人话（额度／限流／无响应／没启动都由后端说过一遍）。
   //                    再按文本分类一遍会把它落进兜底那句「生成失败，可重试或更换模型」，
@@ -155,7 +164,9 @@ export function streamChatSse (start, opts) {
       reader.read().then(({ done, value }) => {
         // 流关闭但从未收到 done/error 事件：连接被中间层/服务端提前掐断，
         // 按失败上报（fail-loud），不能假装正常结束把半截回答留在屏上
-        if (done) { end(donePayload !== null ? undefined : '连接被提前关闭，回答未正常结束，请重试', 'interrupted'); return }
+        if (done) {
+          end(donePayload !== null ? undefined : '连接被提前关闭，回答未正常结束，请重试', 'interrupted'); return
+        }
         armIdle() // 收到数据（任意字节）即视为存活
         buffer += decoder.decode(value, { stream: true })
         const lines = buffer.split('\n')
@@ -168,6 +179,7 @@ export function streamChatSse (start, opts) {
           if (d.type === 'error') { end(d.content || '回答失败', 'spoken'); return }
           if (!seqOk(d)) continue              // 快照已含过这条事件，重复应用会多出一行
           dispatchChatEvent(d, opts)
+          if (isTerminalEvent(d)) { finishQuietly(); return }
         }
         read()
       }).catch(e => {

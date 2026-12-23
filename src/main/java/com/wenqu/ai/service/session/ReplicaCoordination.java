@@ -223,6 +223,15 @@ public class ReplicaCoordination {
         return replicaId.equals(holder(key));
     }
 
+    /**
+     * 某个副本是否仍存活：本副本恒为真，其余以存活租约（{@code wenqu:replica:{id}}）为准。
+     * 启动清理、轮登记判活、失效轮锁接管共用这一条判据，不再各自拼「持有者 + 租约键」。
+     */
+    public boolean ownerAlive(String replicaId) {
+        if (replicaId == null || replicaId.isBlank()){ return false; }
+        return this.replicaId.equals(replicaId) || held(REPLICA_KEY + replicaId);
+    }
+
     // ==================== 广播 ====================
 
     /**

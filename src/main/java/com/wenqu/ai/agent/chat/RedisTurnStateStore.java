@@ -47,8 +47,7 @@ public class RedisTurnStateStore implements TurnStateStore {
             int removed = 0;
             for (String key : keys) {
                 String holder = redisUtil.getString(key);
-                if (holder != null && !holder.isBlank()
-                        && coordination.held(ReplicaCoordination.REPLICA_KEY + holder)) {
+                if (coordination.ownerAlive(holder)) {
                     continue;   // 持有者副本仍存活：这是正在跑的轮，不能动
                 }
                 // 值为空（刚过期）或持有者已消失（进程死过）：残留，清掉
@@ -64,7 +63,14 @@ public class RedisTurnStateStore implements TurnStateStore {
 
     @Override
     public boolean tryAcquire(String sessionId) {
-        return coordination.acquireOrThrow(PREFIX + sessionId, TTL);
+        String key = PREFIX + sessionId;
+        if (coordination.acquireOrThrow(key, TTL)){ return true; }
+        // 租约接管：锁的持有者是某个副本，持有者存活租约已消失即属失效锁，摘掉后重抢。
+        // 启动清理与「旧进程刚死、租约未过期」之间有一个窗口，这里按同一判据在运行期接手。
+        String holder = redisUtil.getString(key);
+        if (coordination.ownerAlive(holder)){ return false; }
+        redisUtil.deleteObject(key);
+        return coordination.acquireOrThrow(key, TTL);
     }
 
     @Override

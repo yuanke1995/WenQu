@@ -18,6 +18,8 @@ const FALLBACK_KEY = 'wenqu-session-announce'
 export const TAB_ID = Math.random().toString(36).slice(2) + Date.now().toString(36)
 
 const channel = (() => {
+  // 页签同步只在浏览器里有意义；Node（单测）里的 BroadcastChannel 会吊住事件循环不退
+  if (typeof window === 'undefined') return null
   try { return typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL_NAME) : null } catch (e) { return null }
 })()
 
