@@ -267,6 +267,7 @@
 </template>
 
 <script setup>
+import { lockBodyScroll } from '../utils/bodyLock.js'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { CloseOutlined } from '@ant-design/icons-vue'
 import { renderMd } from '../utils/markdown'
@@ -486,14 +487,13 @@ function submitSupersede () {
   opinionOpen.value = false
 }
 
-// 遮罩打开时锁背景滚动；关闭 / Esc 一并还原
-let prevOverflow = ''
+// 遮罩打开时锁背景滚动（统一走引用计数锁）；关闭 / Esc 一并还原
+let releaseBody = null
 watch(() => props.open, open => {
   if (open) {
-    prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-  } else {
-    document.body.style.overflow = prevOverflow || ''
+    if (!releaseBody) releaseBody = lockBodyScroll()
+  } else if (releaseBody) {
+    releaseBody(); releaseBody = null
   }
 }, { immediate: true })
 
@@ -508,7 +508,7 @@ function onKey (e) {
 window.addEventListener('keydown', onKey, true)
 onUnmounted(() => {
   window.removeEventListener('keydown', onKey, true)
-  document.body.style.overflow = prevOverflow || ''
+  if (releaseBody) { releaseBody(); releaseBody = null }
 })
 </script>
 

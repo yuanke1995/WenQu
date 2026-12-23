@@ -17,6 +17,7 @@
  * 真签名地址，所以 Ctrl/中键点击仍开真标签，右键「链接另存为」也还灵。
  */
 import { artifactContent, projectFileContent, turnChangesDiff } from '../api'
+import { lockBodyScroll } from './bodyLock.js'
 import { PV, artifactExt, hasViewportTiers } from './artifactView'
 import { copyCode, enhanceDiagrams, renderMd } from './markdown'
 
@@ -48,11 +49,11 @@ const fmtSize = bytes => {
 
 const closePreview = () => {
   if (!layer) return
-  const { mask, onKey, onResize } = layer
+  const { mask, onKey, onResize, releaseBody } = layer
   layer = null
   document.removeEventListener('keydown', onKey)
   window.removeEventListener('resize', onResize)
-  document.body.classList.remove('ps-lock')
+  releaseBody()
   // 直接摘掉整棵子树：iframe 随之销毁，长会话里不会攒下一堆还在跑脚本的活文档
   mask.remove()
 }
@@ -377,7 +378,7 @@ const openStage = (anchor, src, kind) => {
   widthInput.title = '自定义视口宽度（像素）'
   widthInput.placeholder = '宽'
 
-  layer = { mask, modal, body: null, canvas: null, frame: null, tier: '自适应', zoom: 'fit', reqSeq: 0, onKey: () => {}, onResize: () => {} }
+  layer = { mask, modal, body: null, canvas: null, frame: null, tier: '自适应', zoom: 'fit', reqSeq: 0, onKey: () => {}, onResize: () => {}, releaseBody: lockBodyScroll() }
 
   const setTier = t => {
     layer.tier = t
@@ -512,7 +513,6 @@ const openStage = (anchor, src, kind) => {
   window.addEventListener('resize', onResize)
 
   document.body.appendChild(mask)
-  document.body.classList.add('ps-lock')
   setTier('自适应')
   close.focus?.()
 }

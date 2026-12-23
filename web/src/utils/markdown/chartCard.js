@@ -6,6 +6,7 @@
 // 预览弹层、沙盒运行无关。
 
 import { message } from 'ant-design-vue'
+import { lockBodyScroll } from '../bodyLock.js'
 import { sanitizeFileName } from '../fileName'
 import {
   EXPAND_ICON, DOWNLOAD_ICON, TABLE_ICON
@@ -105,7 +106,7 @@ const closeChartLayer = () => {
   if (!chartLayer) return
   chartLayer.mask.remove()
   document.removeEventListener('keydown', chartLayer.onKey)
-  document.body.classList.remove('md-preview-lock')
+  chartLayer.releaseBody()
   chartLayer = null
 }
 const openChartLayer = (titleText, bodyEl) => {
@@ -131,9 +132,8 @@ const openChartLayer = (titleText, bodyEl) => {
   mask.addEventListener('click', e => { if (e.target === mask) closeChartLayer() })
   const onKey = e => { if (e.key === 'Escape') closeChartLayer() }
   document.addEventListener('keydown', onKey)
-  document.body.classList.add('md-preview-lock')
   document.body.appendChild(mask)
-  chartLayer = { mask, onKey }
+  chartLayer = { mask, onKey, releaseBody: lockBodyScroll() }
 }
 
 const downloadChart = async card => {
