@@ -1,4 +1,6 @@
 // @ts-check
+
+import { PLAN_STATUS } from './statusCodes.js'
 // 计划卡的构建与血缘补齐（纯函数，从 useChatEngine 抽出）。
 // planCardFromRecord：把一条落库的计划记录重建为前端用的 planCard 对象（历史恢复/接流快照都读它）；
 // linkPlanLineage：历史计划血缘——新卡记 planBaseId、旧卡无反向字段，载入后按 id 双向补齐。
@@ -17,7 +19,7 @@ export const planCardFromRecord = (rec, statusOverride, sid = '') => {
   }
   fillBody(card, rec, all)
   // 本机「重新计划」标记：新计划落库前刷新，旧卡也保持「已重新规划」而不是退回「已批准」
-  if (sid && card.id && card.status === 'approved') {
+  if (sid && card.id && card.status === PLAN_STATUS.APPROVED) {
     const at = planReplannedAtOf(sid, card.id)
     if (at) card.replannedAt = at
   }
@@ -26,7 +28,7 @@ export const planCardFromRecord = (rec, statusOverride, sid = '') => {
 
 /** 状态：记录是 rejected/superseded 才取它，其余一律按 approved（历史回显）。 */
 function defaultStatus (rec) {
-  return rec && (rec.status === 'rejected' || rec.status === 'superseded') ? rec.status : 'approved'
+  return rec && (rec.status === PLAN_STATUS.REJECTED || rec.status === PLAN_STATUS.SUPERSEDED) ? rec.status : PLAN_STATUS.APPROVED
 }
 
 /** 血缘：旧记录没有 planBaseId → null（界面按无血缘处理）。 */

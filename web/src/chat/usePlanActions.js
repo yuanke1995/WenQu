@@ -1,4 +1,6 @@
 // @ts-check
+
+import { PLAN_STATUS } from './statusCodes.js'
 // 计划模式动作（从 useChatEngine 抽出）：计划裁决（批准/取消/改稿）、旧轮收尾等待、
 // 「继续对话」重做计划、批准后调整（插话/停止并重新计划）。依赖全部经入参注入，
 // streamAnswer 以函数包装传入（它在本模块装配点之后才定义，惰性调用不触发 TDZ）。
@@ -43,7 +45,7 @@ export const usePlanActions = ({
    */
   async function continuePlanConversation (m, text) {
     const c = m && m.planCard
-    if (!c || c.busy || c.status !== 'pending') return
+    if (!c || c.busy || c.status !== PLAN_STATUS.PENDING) return
     const q = String(text || '').trim()
     if (!q) { notify.warning('先写下要改什么，再点「继续对话」'); return }
     c.busy = true

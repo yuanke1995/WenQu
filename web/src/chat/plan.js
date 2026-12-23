@@ -1,4 +1,6 @@
 // @ts-check
+
+import { PLAN_STATUS, STEP_STATUS } from './statusCodes.js'
 /**
  * 执行计划的结构化投影（纯函数，无 UI 依赖）。
  *
@@ -144,11 +146,11 @@ export const planTodosOfTurn = (todos, msg, list) => {
  * 清单状态 → 卡上状态：本轮<b>没在跑</b>时，doing 不能继续冒充「进行中」。
  * 暂停/中断之后没有人接着跑那一步，转圈的读数就是假话；清单本身作为「计划状态」仍保留（等恢复后继续）。
  */
-const stepStatusOf = (status, live) => status === 'done' ? 'done'
-  : (status === 'failed' ? 'failed' : (status === 'doing' && live ? 'doing' : 'wait'))
+const stepStatusOf = (status, live) => status === STEP_STATUS.DONE ? STEP_STATUS.DONE
+  : (status === STEP_STATUS.FAILED ? STEP_STATUS.FAILED : (status === STEP_STATUS.DOING && live ? STEP_STATUS.DOING : STEP_STATUS.WAIT))
 
 export function planExecProgress (card, todos, turnId, running, snapshot = null) {
-  if (!card || card.status !== 'approved') return null
+  if (!card || card.status !== PLAN_STATUS.APPROVED) return null
   const items = (todos && Array.isArray(todos.items)) ? todos.items : []
   const matched = items.length && (!!running || !(todos.turnId && turnId && todos.turnId !== turnId))
   if (matched) {
@@ -158,8 +160,8 @@ export function planExecProgress (card, todos, turnId, running, snapshot = null)
     }))
     return {
       items: mapped,
-      done: mapped.filter(x => x.status === 'done').length,
-      failed: mapped.filter(x => x.status === 'failed').length,
+      done: mapped.filter(x => x.status === STEP_STATUS.DONE).length,
+      failed: mapped.filter(x => x.status === STEP_STATUS.FAILED).length,
       total: mapped.length,
       running: !!running
     }
@@ -184,7 +186,7 @@ export function planExecProgress (card, todos, turnId, running, snapshot = null)
  * 传进来的 rows 通常就是 turnSteerRows(msg) 的结果（它本身只含 kind='steer'）。
  */
 export const planAdjustsOf = (card, rows) =>
-  (card && card.status === 'approved' && Array.isArray(rows)) ? rows : []
+  (card && card.status === PLAN_STATUS.APPROVED && Array.isArray(rows)) ? rows : []
 
 /** 计划卡当前是第几版（1 基）：版本链 = 已归档各版 + 当前版 */
 export const planVersionOf = card =>

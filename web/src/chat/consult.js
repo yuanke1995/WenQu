@@ -1,4 +1,6 @@
 // @ts-check
+
+import { TURN_STATUS } from './statusCodes.js'
 // 委派/咨询另一位助手的展示口径：子对话视图、任务原文、定位锚、顶栏子智能体一行。
 // 数据来自后端随工具卡落库的 subChat，刷新/换设备/历史回看与实时同构。
 import { toolDuration } from './tools.js'
@@ -30,7 +32,7 @@ export const consultNameOf = t => {
 export const consultChatView = t => {
   const s = t?.subChat
   if (!s || typeof s !== 'object') return null
-  const status = s.status || 'done'
+  const status = s.status || TURN_STATUS.DONE
   return {
     id: s.agentId || '',
     name: s.agentName || consultNameOf(t),
@@ -43,7 +45,7 @@ export const consultChatView = t => {
       label: String(x.l || ''),
       ms: Number(x.ms) || 0,
       denied: !!x.d,
-      st: x.s === 'error' ? 'error' : 'done'
+      st: x.s === TURN_STATUS.ERROR ? TURN_STATUS.ERROR : TURN_STATUS.DONE
     } : null).filter(Boolean),
     dur: toolDuration(Number(s.elapsedMs) || 0),
     sources: (Array.isArray(s.sources) ? s.sources : []).filter(x => x && x.ref),
@@ -52,7 +54,7 @@ export const consultChatView = t => {
       name: String(a.f || ''), url: a.u ? String(a.u) : '', size: Number(a.s) || 0, ext: String(a.e || '')
     })),
     status,
-    failed: status !== 'done',
+    failed: status !== TURN_STATUS.DONE,
     timeout: status === 'timeout',
     error: s.error || ''
   }
@@ -87,7 +89,7 @@ export const subagentRunsOf = m => {
     name: consultNameOf(t) || '另一位助手',
     task: dispatchTaskOf(t),
     running: t.status === 'start',
-    failed: t.status === 'error' || !!(t.subChat && t.subChat.status && t.subChat.status !== 'done'),
+    failed: t.status === TURN_STATUS.ERROR || !!(t.subChat && t.subChat.status && t.subChat.status !== TURN_STATUS.DONE),
     live: t.status === 'start' ? String(t._live || '') : '',
     liveStart: Number(t._liveStart) || 0,
     elapsedMs: Number((t.subChat && t.subChat.elapsedMs) || t.elapsedMs) || 0

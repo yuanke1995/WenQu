@@ -1,4 +1,6 @@
 // @ts-check
+
+import { TURN_STATUS } from './statusCodes.js'
 // 收口口径（纯函数）：中断时定格还在跑的工具卡、把「已停止本轮」补到正文尾部。
 import { TURN_STOP_SUFFIX } from './turnStatus.js'
 
@@ -14,7 +16,7 @@ export const closeRunningTools = (msg, why) => {
   for (const t of msg.toolCalls) {
     if (t.status !== 'start') continue
     const ask = t.name === 'askUser'
-    t.status = ask ? 'done' : 'error'
+    t.status = ask ? TURN_STATUS.DONE : TURN_STATUS.ERROR
     t.result = ask ? `（用户未回答这一题（${why}））` : `${why}，这一步的结果没有取到`
   }
 }
