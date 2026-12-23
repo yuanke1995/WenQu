@@ -52,12 +52,14 @@ public class SessionMessageWriter {
         try {
             return appendToMysql(write);
         } catch (Exception first) {
-            log.warn("[MSG] MySQL 追加消息失败，300ms 后重试 session={}: {}", sessionId, first.getMessage());
-        }
-        try {
-            Thread.sleep(300);
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
+            // 有界抖动退避（100~300ms）：避免固定节拍重试在故障下形成同步风暴
+            long backoffMs = 100L + Math.floorMod(System.nanoTime(), 200L);
+            log.warn("[MSG] MySQL 追加消息失败，{}ms 后重试 session={}: {}", backoffMs, sessionId, first.getMessage());
+            try {
+                Thread.sleep(backoffMs);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
         }
         try {
             return appendToMysql(write);
