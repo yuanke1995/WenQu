@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -535,9 +536,9 @@ public class KeywordIndexService {
             Long n = JSON.parseObject(resp).getLong("numberOfDocuments");
             return n == null ? -1 : n;
         } catch (Exception e) {
-            // 索引尚未创建（404 index_not_found）= 0 文档，不是服务故障：不触发冷却，
+            // 索引尚未创建（HTTP 404）= 0 文档，不是服务故障：不触发冷却，
             // 由 ensureIndex/reindexAll 自动创建索引后重建
-            if (e.getMessage() != null && e.getMessage().contains("index_not_found")) {
+            if (e instanceof RestClientResponseException rr && rr.getStatusCode().value() == 404) {
                 return 0;
             }
             markFailed("查询索引统计", e);
