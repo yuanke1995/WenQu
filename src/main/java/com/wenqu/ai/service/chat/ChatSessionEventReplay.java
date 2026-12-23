@@ -30,11 +30,14 @@ public class ChatSessionEventReplay {
      * 事件账本里适合带上小对象的卡片类事件：产物、提问、审批、计划、派遣路由。
      * 只在载荷不超过 1500 字时解析——大计划不整段塞进回放响应。
      */
+    /** 历史账本遗留事件名（已不再实时发出，仅回放旧记录时保留对象解析）。 */
+    private static final String LEGACY_SUBAGENT_ROUTE = "subagent_route";
+
     private static final Set<String> LEDGER_OBJECT_EVENT_TYPES = Set.of(
             RunEventType.ARTIFACT.sseName(), RunEventType.ASK_USER.sseName(),
             RunEventType.APPROVAL_REQUIRED.sseName(), RunEventType.PLAN.sseName(),
             RunEventType.DEEP_PLAN_APPROVAL.sseName(), RunEventType.AGENT_DELEGATED.sseName(),
-            RunEventType.AGENT_CONSULTED.sseName(), "subagent_route");
+            RunEventType.AGENT_CONSULTED.sseName(), LEGACY_SUBAGENT_ROUTE);
 
     private final SessionEventService sessionEventService;
 

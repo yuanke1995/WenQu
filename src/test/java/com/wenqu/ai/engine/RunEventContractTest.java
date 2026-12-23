@@ -107,9 +107,8 @@ class RunEventContractTest {
         }
 
         assertThat(literals).as("服务端确有按字面量发的事件").isNotEmpty();
-        // 两条采集腿都得活着：snapshot 只由 sendFrame 发，runcode_progress 只由 SseEmitter 构造器发
-        assertThat(literals).as("字面量采集腿覆盖 sendFrame 与 SseEmitter.event().name")
-                .contains("snapshot", "runcode_progress");
+        // 字面量采集腿至少要能抓到仍在用的 sendFrame 字面量（snapshot 由 ChatRunRuntime 发）
+        assertThat(literals).as("字面量采集腿覆盖 sendFrame").contains("snapshot");
         assertThat(offenders).as("未在 RunEventType 里声明的字面量事件名").isEmpty();
     }
 
