@@ -3,7 +3,6 @@ package com.wenqu.ai.service.openrun;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,6 +15,11 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.model.Artifact;
 import com.wenqu.ai.model.OpenRun;
+import com.wenqu.ai.vo.protocol.OpenRunApprovalVo;
+import com.wenqu.ai.vo.protocol.OpenRunArtifactVo;
+import com.wenqu.ai.vo.protocol.OpenRunArtifactsVo;
+import com.wenqu.ai.vo.protocol.OpenRunSteerVo;
+import com.wenqu.ai.vo.protocol.OpenRunStopVo;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.service.agents.ArtifactService;
 import com.wenqu.ai.service.retrieval.ImageUrlSigner;
@@ -60,7 +64,7 @@ public class RunControlService {
      * 提交一张审批卡。请求体：{@code approvalId}（来自 approval.required 事件）、
      * {@code decision}、按类型可选的 {@code reason / scope / plan / answers[]}。
      */
-    public Map<String, Object> approve(String uid, String runId, Map<String, Object> body) {
+    public OpenRunApprovalVo approve(String uid, String runId, Map<String, Object> body) {
         Map<String, Object> b = body == null ? Map.of() : body;
         OpenRun row = openRunService.mustOwn(uid, runId);
         String approvalId = str(b.get("approvalId"));
@@ -87,16 +91,11 @@ public class RunControlService {
         String kind = kindOf(plan, ask);
         log.info("[OPEN-RUN] 审批 run={} card={} kind={} decision={}", runId, approvalId,
                 kind, decision);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("runId", runId);
-        out.put("approvalId", approvalId);
-        out.put("kind", kind);
-        out.put("decision", decision);
-        out.put("accepted", true);
+        List<String> autoResolved = null;
         if (!ask && !plan && "approve".equals(decision) && "session".equals(str(b.get("scope")))) {
-            out.put("autoResolved", frameworkSessions.resolveSiblingsAfterSessionGrant(approvalId));
+            autoResolved = frameworkSessions.resolveSiblingsAfterSessionGrant(approvalId);
         }
-        return out;
+        return new OpenRunApprovalVo(runId, approvalId, kind, decision, true, autoResolved);
     }
 
     private static void validateDecision(String decision, boolean plan, boolean ask) {
@@ -213,37 +212,28 @@ public class RunControlService {
     // ==================== 产物 ====================
 
     /** 只回本次 run 之后、归属本会话的可下载产物；签名 URL 当场换发（1 小时） */
-    public Map<String, Object> artifacts(String uid, String runId) {
+    public OpenRunArtifactsVo artifacts(String uid, String runId) {
         OpenRun row = openRunService.mustOwn(uid, runId);
         List<Artifact> list = artifactService.listBySession(uid, row.getSessionId(), row.getCreateTime());
-        List<Map<String, Object>> items = new ArrayList<>();
+        List<OpenRunArtifactVo> items = new ArrayList<>();
         for (Artifact a : list) {
             if (a.getObjectKey() == null || a.getObjectKey().isBlank()){ continue; }
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", a.getId());
-            m.put("name", a.getDisplayName() == null || a.getDisplayName().isBlank()
-                    ? a.getFilename() : a.getDisplayName());
-            m.put("filename", a.getFilename());
-            m.put("kind", PreviewTypes.artifactKindOf(a.getExt()));
-            m.put("preview", PreviewTypes.kindOf(a.getExt()));
-            m.put("ext", a.getExt());
-            m.put("size", a.getSize());
-            m.put("createdAt", a.getCreateTime() == null ? null : a.getCreateTime().toString());
-            m.put("downloadUrl", imageUrlSigner.signUrl("/ai/" + a.getObjectKey()));
-            m.put("expiresInSeconds", ConfigDefaults.IMAGES_AUTH_EXPIRE_SECONDS);
-            items.add(m);
+            items.add(new OpenRunArtifactVo(a.getId(),
+                    a.getDisplayName() == null || a.getDisplayName().isBlank()
+                            ? a.getFilename() : a.getDisplayName(),
+                    a.getFilename(), PreviewTypes.artifactKindOf(a.getExt()),
+                    PreviewTypes.kindOf(a.getExt()), a.getExt(), a.getSize(),
+                    a.getCreateTime() == null ? null : a.getCreateTime().toString(),
+                    imageUrlSigner.signUrl("/ai/" + a.getObjectKey()),
+                    ConfigDefaults.IMAGES_AUTH_EXPIRE_SECONDS));
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("runId", runId);
-        out.put("count", items.size());
-        out.put("artifacts", items);
-        return out;
+        return new OpenRunArtifactsVo(runId, items.size(), items);
     }
 
     // ==================== 插话 / 停止 ====================
 
     /** 运行中插话；v1 只接纯文本（图片/附件走内容形态，不在 run 契约里） */
-    public Map<String, Object> steer(String uid, String runId, String text) {
+    public OpenRunSteerVo steer(String uid, String runId, String text) {
         OpenRun row = openRunService.mustOwn(uid, runId);
         if (text == null || text.isBlank()){ throw new BizException(400, "text 必填"); }
         if (text.length() > STEER_MAX_CHARS) {
@@ -252,27 +242,19 @@ public class RunControlService {
         // 收集型通道不登记运行总线，steerActor 会回落 TurnRegistry.handle——ChatService 对它同样注册了把手
         String messageId = chatRunRuntime.steerTurn(row.getSessionId(), uid, text,
                 Collections.emptyList(), Collections.emptyList());
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("runId", runId);
-        out.put("accepted", messageId != null);
-        out.put("messageId", messageId == null ? "" : messageId);
-        return out;
+        return new OpenRunSteerVo(runId, messageId != null, messageId == null ? "" : messageId);
     }
 
     /**
      * 停止：幂等（无在跑轮返回 stopped=false）。原生 stopTurn 不发 SSE 帧，这里打一个短标记，
      * 让投影层在随后到达的 done 上把终态收成 stopped 而不是 succeeded。
      */
-    public Map<String, Object> stop(String uid, String runId) {
+    public OpenRunStopVo stop(String uid, String runId) {
         OpenRun row = openRunService.mustOwn(uid, runId);
         boolean stopped = chatRunRuntime.stopTurn(row.getSessionId(), uid);
         if (stopped){ replay.markStopped(runId); }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("runId", runId);
-        out.put("stopped", stopped);
         // 即时状态：终态要等引擎的 done 帧，由 events / GET /runs/{id} 反映
-        out.put("status", openRunService.mustOwn(uid, runId).getStatus());
-        return out;
+        return new OpenRunStopVo(runId, stopped, openRunService.mustOwn(uid, runId).getStatus());
     }
 
     private static String str(Object v) {

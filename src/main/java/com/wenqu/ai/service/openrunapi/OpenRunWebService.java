@@ -1,6 +1,5 @@
 package com.wenqu.ai.service.openrunapi;
 
-import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -14,6 +13,11 @@ import com.wenqu.ai.service.auth.ApiKeyService;
 import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.service.openrun.OpenRunService;
 import com.wenqu.ai.service.openrun.RunControlService;
+import com.wenqu.ai.vo.protocol.OpenRunApprovalVo;
+import com.wenqu.ai.vo.protocol.OpenRunArtifactsVo;
+import com.wenqu.ai.vo.protocol.OpenRunSteerVo;
+import com.wenqu.ai.vo.protocol.OpenRunStopVo;
+import com.wenqu.ai.vo.protocol.OpenRunView;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
 
@@ -27,7 +31,7 @@ public class OpenRunWebService {
     private final RateLimitService rateLimitService;
     private final RunControlService runControlService;
 
-    public Map<String, Object> create(String agentId, OpenRunCreateRequest body, HttpServletRequest request) {
+    public OpenRunView create(String agentId, OpenRunCreateRequest body, HttpServletRequest request) {
         String uid = RequestUser.uid();
         String keyId = (String) request.getAttribute(SecurityConfig.ATTR_API_KEY_ID);
         apiKeyService.requireScope(keyId, OpenApiScopes.RUNS_WRITE);
@@ -40,7 +44,7 @@ public class OpenRunWebService {
                 request.getHeader("Idempotency-Key"), requestId));
     }
 
-    public Map<String, Object> detail(String id, HttpServletRequest request) {
+    public OpenRunView detail(String id, HttpServletRequest request) {
         String keyId = (String) request.getAttribute(SecurityConfig.ATTR_API_KEY_ID);
         apiKeyService.requireScope(keyId, OpenApiScopes.RUNS_READ);
         return openRunService.detail(openRunService.mustOwn(RequestUser.uid(), id), RequestIdFilter.current());
@@ -57,26 +61,26 @@ public class OpenRunWebService {
         return emitter;
     }
 
-    public Map<String, Object> approve(String id, OpenRunApprovalRequest body, HttpServletRequest request) {
+    public OpenRunApprovalVo approve(String id, OpenRunApprovalRequest body, HttpServletRequest request) {
         String keyId = (String) request.getAttribute(SecurityConfig.ATTR_API_KEY_ID);
         apiKeyService.requireScope(keyId, OpenApiScopes.RUNS_WRITE);
         return runControlService.approve(RequestUser.uid(), id, body == null ? null : body.toMap());
     }
 
-    public Map<String, Object> artifacts(String id, HttpServletRequest request) {
+    public OpenRunArtifactsVo artifacts(String id, HttpServletRequest request) {
         String keyId = (String) request.getAttribute(SecurityConfig.ATTR_API_KEY_ID);
         apiKeyService.requireScope(keyId, OpenApiScopes.RUNS_READ);
         return runControlService.artifacts(RequestUser.uid(), id);
     }
 
-    public Map<String, Object> steer(String id, OpenRunSteerRequest body, HttpServletRequest request) {
+    public OpenRunSteerVo steer(String id, OpenRunSteerRequest body, HttpServletRequest request) {
         String keyId = (String) request.getAttribute(SecurityConfig.ATTR_API_KEY_ID);
         apiKeyService.requireScope(keyId, OpenApiScopes.RUNS_WRITE);
         String text = body == null || body.getText() == null ? null : String.valueOf(body.getText());
         return runControlService.steer(RequestUser.uid(), id, text);
     }
 
-    public Map<String, Object> stop(String id, HttpServletRequest request) {
+    public OpenRunStopVo stop(String id, HttpServletRequest request) {
         String keyId = (String) request.getAttribute(SecurityConfig.ATTR_API_KEY_ID);
         apiKeyService.requireScope(keyId, OpenApiScopes.RUNS_WRITE);
         return runControlService.stop(RequestUser.uid(), id);

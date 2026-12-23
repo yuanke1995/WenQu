@@ -1,7 +1,6 @@
 package com.wenqu.ai.service.openapime;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,6 +13,9 @@ import com.wenqu.ai.model.ApiKey;
 import com.wenqu.ai.openapi.OpenApiRegistry;
 import com.wenqu.ai.service.auth.ApiKeyService;
 import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.vo.protocol.OpenApiMeLimitsVo;
+import com.wenqu.ai.vo.protocol.OpenApiMeUsageVo;
+import com.wenqu.ai.vo.protocol.OpenApiMeVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -29,7 +31,7 @@ public class OpenApiMeWebService {
     private final UsageLogMapper usageLogMapper;
     private final ConfigService configService;
 
-    public Map<String, Object> me(HttpServletRequest request) {
+    public OpenApiMeVo me(HttpServletRequest request) {
         String keyId = (String) request.getAttribute(SecurityConfig.ATTR_API_KEY_ID);
         if (keyId == null || keyId.isBlank()) {
             throw new BizException(401, "此端点只接受 API Key 凭据（X-Api-Key 或 Authorization: Bearer sk-…）；"
@@ -40,44 +42,33 @@ public class OpenApiMeWebService {
             throw new BizException(401, "API Key 记录已不存在，请在「个人设置 → API 密钥」重新签发");
         }
         List<String> scopes = ApiKeyService.parseScopes(key.getScopes());
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("key", key.getName());
-        out.put("keyPrefix", key.getKeyPrefix());
-        out.put("scopes", scopes);
-        out.put("actAs", key.getActAsUid() == null ? key.getCreatedBy() : key.getActAsUid());
-        out.put("actAsBinding", "issuer");
-        out.put("actAsNote", "Key 恒以签发人本人身份发问，不支持指定其他代表账号");
-        out.put("expiresAt", key.getExpireAt() == null ? null : key.getExpireAt().toString());
-        out.put("limits", limits());
-        out.put("usage30d", usage30d(keyId));
-        out.put("contract", OpenApiRegistry.PREFIX + "openapi.json");
-        return out;
+        return new OpenApiMeVo(key.getName(), key.getKeyPrefix(), scopes,
+                key.getActAsUid() == null ? key.getCreatedBy() : key.getActAsUid(),
+                "issuer", "Key 恒以签发人本人身份发问，不支持指定其他代表账号",
+                key.getExpireAt() == null ? null : key.getExpireAt().toString(),
+                limits(), usage30d(keyId), OpenApiRegistry.PREFIX + "openapi.json");
     }
 
-    private Map<String, Object> limits() {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("enabled", configService.getBoolean("ratelimit.enabled", false));
-        m.put("windowSeconds", configService.getInt("ratelimit.windowSeconds", 60));
-        m.put("chatPerMinute", configService.getInt("ratelimit.chatPerMinute", 10));
-        m.put("embeddingPerMinute", configService.getInt("ratelimit.embeddingPerMinute", 60));
-        m.put("note", "限流按「桶 + 租户 + 账号/IP」分桶，不是单把 Key 独占额度；0 表示该桶不限流");
-        return m;
+    private OpenApiMeLimitsVo limits() {
+        return new OpenApiMeLimitsVo(
+                configService.getBoolean("ratelimit.enabled", false),
+                configService.getInt("ratelimit.windowSeconds", 60),
+                configService.getInt("ratelimit.chatPerMinute", 10),
+                configService.getInt("ratelimit.embeddingPerMinute", 60),
+                "限流按「桶 + 租户 + 账号/IP」分桶，不是单把 Key 独占额度；0 表示该桶不限流");
     }
 
-    private Map<String, Object> usage30d(String keyId) {
-        Map<String, Object> m = new LinkedHashMap<>();
+    private OpenApiMeUsageVo usage30d(String keyId) {
         try {
             Map<String, Object> row = usageLogMapper.statOneApiKeyUsage(
                     keyId, LocalDateTime.now().minusDays(USAGE_WINDOW_DAYS));
-            m.put("available", true);
-            m.put("calls", row == null ? 0L : number(row.get("c")));
-            m.put("tokens", row == null ? 0L : number(row.get("t")));
+            return new OpenApiMeUsageVo(true,
+                    row == null ? 0L : number(row.get("c")),
+                    row == null ? 0L : number(row.get("t")), null);
         } catch (Exception e) {
             log.warn("[API-KEY] /v1/me 用量聚合失败 key={}: {}", keyId, e.getMessage());
-            m.put("available", false);
-            m.put("reason", "用量台账暂不可查，本次自检不代表 0 次调用");
+            return new OpenApiMeUsageVo(false, null, null, "用量台账暂不可查，本次自检不代表 0 次调用");
         }
-        return m;
     }
 
     private static long number(Object o) {

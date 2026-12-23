@@ -1,6 +1,5 @@
 package com.wenqu.ai.service.openrun;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -10,6 +9,9 @@ import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.mapper.OpenRunMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.OpenRun;
+import com.wenqu.ai.vo.protocol.OpenRunDetailVo;
+import com.wenqu.ai.vo.protocol.OpenRunTerminalVo;
+import com.wenqu.ai.vo.protocol.OpenRunView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -38,7 +40,7 @@ public class OpenRunService {
     }
 
     /** 建一次运行；Idempotency-Key 命中时直接回同一 runId，不新起轮 */
-    public Map<String, Object> create(CreateCmd cmd) {
+    public OpenRunView create(CreateCmd cmd) {
         String uid = cmd.uid();
         String apiKeyId = cmd.apiKeyId();
         String agentId = cmd.agentId();
@@ -53,9 +55,7 @@ public class OpenRunService {
         if (idem != null) {
             OpenRun hit = starter.findIdempotent(uid, idem);
             if (hit != null) {
-                Map<String, Object> out = detail(hit, requestId);
-                out.put("idempotent", true);
-                return out;
+                return detail(hit, requestId, true);
             }
         }
         validateAgent(agentId);
@@ -86,29 +86,30 @@ public class OpenRunService {
     }
 
     /** GET /runs/{id} 与 run.done 同口径 */
-    public Map<String, Object> detail(OpenRun row, String requestId) {
+    public OpenRunView detail(OpenRun row, String requestId) {
+        return detail(row, requestId, null);
+    }
+
+    private OpenRunView detail(OpenRun row, String requestId, Boolean idempotent) {
         row = eventStream.reapIfAbandoned(row);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("runId", row.getRunId());
-        out.put("status", row.getStatus());
-        out.put("sessionId", row.getSessionId());
-        out.put("agentId", row.getAgentId());
-        out.put("createdAt", row.getCreateTime() == null ? null : row.getCreateTime().toString());
-        out.put("finishedAt", row.getFinishTime() == null ? null : row.getFinishTime().toString());
-        out.put("errorCode", row.getErrorCode());
-        out.put("errorMessage", row.getErrorMessage());
+        String rid = requestId == null ? "" : requestId;
+        String createdAt = row.getCreateTime() == null ? null : row.getCreateTime().toString();
+        String finishedAt = row.getFinishTime() == null ? null : row.getFinishTime().toString();
         String terminal = replay.terminalData(row.getRunId());
         if (terminal != null) {
+            Object output;
             try {
-                out.put("output", JSON.parseObject(terminal, Map.class));
+                output = JSON.parseObject(terminal, Map.class);
             } catch (Exception e) {
-                out.put("output", terminal);
+                output = terminal;
             }
-        } else {
-            out.put("answer", row.getAnswer());
+            return new OpenRunTerminalVo(row.getRunId(), row.getStatus(), row.getSessionId(),
+                    row.getAgentId(), createdAt, finishedAt, row.getErrorCode(), row.getErrorMessage(),
+                    output, rid, idempotent);
         }
-        out.put("requestId", requestId == null ? "" : requestId);
-        return out;
+        return new OpenRunDetailVo(row.getRunId(), row.getStatus(), row.getSessionId(),
+                row.getAgentId(), createdAt, finishedAt, row.getErrorCode(), row.getErrorMessage(),
+                row.getAnswer(), rid, idempotent);
     }
 
     /**

@@ -1,0 +1,5 @@
+package com.wenqu.ai.vo.protocol;
+
+/** GET /v1/runs/{id} 与建轮响应：终态带 output，否则带 answer（协议 JSON 形状不变）。 */
+public sealed interface OpenRunView permits OpenRunDetailVo, OpenRunTerminalVo {
+}

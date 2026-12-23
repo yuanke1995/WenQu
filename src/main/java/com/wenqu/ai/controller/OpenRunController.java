@@ -1,6 +1,5 @@
 package com.wenqu.ai.controller;
 
-import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +15,11 @@ import com.wenqu.ai.dto.OpenRunSteerRequest;
 import com.wenqu.ai.openapi.OpenApi;
 import com.wenqu.ai.openapi.OpenApiScopes;
 import com.wenqu.ai.service.openrunapi.OpenRunWebService;
+import com.wenqu.ai.vo.protocol.OpenRunApprovalVo;
+import com.wenqu.ai.vo.protocol.OpenRunArtifactsVo;
+import com.wenqu.ai.vo.protocol.OpenRunSteerVo;
+import com.wenqu.ai.vo.protocol.OpenRunStopVo;
+import com.wenqu.ai.vo.protocol.OpenRunView;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -30,7 +34,7 @@ public class OpenRunController {
 
     @OpenApi(scope = OpenApiScopes.RUNS_WRITE, summary = "创建一次智能体运行（run）")
     @PostMapping("/api/ai/v1/agents/{agentId}/runs")
-    public Map<String, Object> create(@PathVariable("agentId") String agentId,
+    public OpenRunView create(@PathVariable("agentId") String agentId,
                                       @RequestBody(required = false) OpenRunCreateRequest body,
                                       HttpServletRequest request) {
         return webService.create(agentId, body, request);
@@ -38,7 +42,7 @@ public class OpenRunController {
 
     @OpenApi(scope = OpenApiScopes.RUNS_READ, summary = "查询运行状态与输出（与 run.done 同口径）")
     @GetMapping("/api/ai/v1/runs/{id}")
-    public Map<String, Object> detail(@PathVariable("id") String id, HttpServletRequest request) {
+    public OpenRunView detail(@PathVariable("id") String id, HttpServletRequest request) {
         return webService.detail(id, request);
     }
 
@@ -53,7 +57,7 @@ public class OpenRunController {
     /** 审批：请求体带 approvalId（见 approval.required 事件）+ 统一 decision */
     @OpenApi(scope = OpenApiScopes.RUNS_WRITE, summary = "提交审批卡（approve/reject/revise/supersede/answer/ignore）")
     @PostMapping("/api/ai/v1/runs/{id}/approvals")
-    public Map<String, Object> approve(@PathVariable("id") String id,
+    public OpenRunApprovalVo approve(@PathVariable("id") String id,
                                        @RequestBody(required = false) OpenRunApprovalRequest body,
                                        HttpServletRequest request) {
         return webService.approve(id, body, request);
@@ -62,14 +66,14 @@ public class OpenRunController {
     /** 产物：只回本次 run 的可下载项，签名 URL 当场换发（1 小时） */
     @OpenApi(scope = OpenApiScopes.RUNS_READ, summary = "列出本次运行的可下载产物（含签名 URL）")
     @GetMapping("/api/ai/v1/runs/{id}/artifacts")
-    public Map<String, Object> artifacts(@PathVariable("id") String id, HttpServletRequest request) {
+    public OpenRunArtifactsVo artifacts(@PathVariable("id") String id, HttpServletRequest request) {
         return webService.artifacts(id, request);
     }
 
     /** 插话：v1 只接纯文本，框架收下才落库 */
     @OpenApi(scope = OpenApiScopes.RUNS_WRITE, summary = "运行中插话（纯文本，框架收下才落库）")
     @PostMapping("/api/ai/v1/runs/{id}/steer")
-    public Map<String, Object> steer(@PathVariable("id") String id,
+    public OpenRunSteerVo steer(@PathVariable("id") String id,
                                      @RequestBody(required = false) OpenRunSteerRequest body,
                                      HttpServletRequest request) {
         return webService.steer(id, body, request);
@@ -78,7 +82,7 @@ public class OpenRunController {
     /** 停止：幂等；终态由随后到达的 done 收成 stopped */
     @OpenApi(scope = OpenApiScopes.RUNS_WRITE, summary = "停止运行（幂等，终态收成 stopped）")
     @PostMapping("/api/ai/v1/runs/{id}/stop")
-    public Map<String, Object> stop(@PathVariable("id") String id, HttpServletRequest request) {
+    public OpenRunStopVo stop(@PathVariable("id") String id, HttpServletRequest request) {
         return webService.stop(id, request);
     }
 }
