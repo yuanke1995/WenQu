@@ -1,6 +1,7 @@
 package com.wenqu.ai.agent.goal;
 
 import java.util.Locale;
+import com.wenqu.ai.service.model.ModelFailureSignals;
 import com.wenqu.ai.service.model.ModelQuotaGuard;
 
 /**
@@ -32,8 +33,9 @@ public enum GoalErrorClass {
         String s = failure.toLowerCase(Locale.ROOT);
         if (ModelQuotaGuard.isQuotaText(failure)){ return CONFIG; }
         if (ModelQuotaGuard.isRateLimitedText(failure)
-                || containsAny(s, "429", "timeout", "timed out", "502", "503", "504",
-                "connection reset", "connection refused", "temporarily unavailable", "overloaded")) {
+                || ModelFailureSignals.isTimeoutText(failure)
+                || ModelFailureSignals.isUnreachableText(failure)
+                || containsAny(s, "429")) {
             return TRANSIENT;
         }
         if (containsAny(s, "401", "403", "invalid api key", "unauthorized", "model not found", "no route")) {

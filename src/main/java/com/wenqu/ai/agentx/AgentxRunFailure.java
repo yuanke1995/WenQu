@@ -2,6 +2,7 @@ package com.wenqu.ai.agentx;
 
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
+import com.wenqu.ai.service.model.ModelFailureSignals;
 import com.wenqu.ai.service.model.ModelQuotaGuard;
 import lombok.extern.slf4j.Slf4j;
 
@@ -39,9 +40,7 @@ public final class AgentxRunFailure {
         // 重试烧完再包成「Retries exhausted: 2/2」）必须单独说一句：通用那句「请稍后重试」不知道重试
         // 也是白重试——上游已经按设置的时长判死过两轮。指出的动作是「等一会再问」或「换个响应快的
         // 模型」，不是原地反复按发送。只认 timeout 这个词的话，Retries exhausted 那一支照样落进通用文案。
-        String lower = raw.toLowerCase(java.util.Locale.ROOT);
-        if (!quota && !limited && (lower.contains("timeout") || lower.contains("timed out")
-                || lower.contains("retries exhausted"))) {
+        if (!quota && !limited && ModelFailureSignals.isTimeoutText(raw)) {
             String msg = "模型服务没有响应：上游长时间不回内容，已按「模型无响应上限」判死并重试过仍无结果。"
                     + "稍后再问，或在「智能体 → 模型供应商」换一个响应快的模型";
             pool.registrar().degrade("modelUnresponsive", msg);
@@ -49,8 +48,7 @@ public final class AgentxRunFailure {
             log.info("[agentx] 本轮上游无响应收束: 原文={}", raw.length() > 200 ? raw.substring(0, 200) : raw);
             return msg;
         }
-        boolean unreachable = !quota && !limited
-                && raw.toLowerCase(java.util.Locale.ROOT).contains("connect");
+        boolean unreachable = !quota && !limited && ModelFailureSignals.isUnreachableText(raw);
         String msg = quota ? "模型服务额度不足：请到「模型供应商」充值，或改用其他模型"
                 : limited ? "模型服务限流，请稍后重试"
                 : unreachable ? "无法连接 AI 服务，请检查网络或 API 地址"
