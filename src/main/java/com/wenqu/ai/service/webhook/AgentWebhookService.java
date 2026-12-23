@@ -295,7 +295,12 @@ public class AgentWebhookService {
         row.setStatus(WebhookDelivery.STATUS_PENDING);
         row.setAttempts(0);
         row.setCreateTime(LocalDateTime.now());
-        deliveryMapper.insert(row);
+        try {
+            deliveryMapper.insert(row);
+        } catch (org.springframework.dao.DuplicateKeyException dup) {
+            log.debug("[WEBHOOK] turn.finished 幂等命中，跳过重复投递: turn={}", turnId);
+            return;
+        }
         attempt(row, secret);
     }
 
@@ -390,7 +395,11 @@ public class AgentWebhookService {
             row.setAttempts(0);
             row.setNextRetryAt(LocalDateTime.now());
             row.setCreateTime(LocalDateTime.now());
-            deliveryMapper.insert(row);
+            try {
+                deliveryMapper.insert(row);
+            } catch (org.springframework.dao.DuplicateKeyException dup) {
+                log.debug("[WEBHOOK] 拒投兜底幂等命中，跳过重复投递: turn={}", turnId);
+            }
         } catch (Exception e) {
             log.warn("[WEBHOOK] 拒投兜底落行失败（尽力而为）: session={} : {}", sessionId, e.getMessage());
         }
