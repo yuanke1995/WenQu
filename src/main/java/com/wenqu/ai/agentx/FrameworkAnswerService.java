@@ -200,7 +200,7 @@ class FrameworkAnswerService {
         // 框架自己找回待办所属的原任务与工具调用并安排接续执行，这里不拼工具 ID、也不再调 resume
         AgentSession.Task resumed;
         try {
-            resumed = respondWhenIdle(() -> h.session().respond(approvalId,
+            resumed = respondWhenIdle(h.session(), () -> h.session().respond(approvalId,
                     approved ? SessionAnswer.approve() : SessionAnswer.reject(reason)));
         } catch (IllegalStateException busy) {
             log.warn("[agentx] 裁决未投递：会话仍在执行上一步，卡片保留可重试 id={} session={}: {}",
@@ -220,39 +220,53 @@ class FrameworkAnswerService {
     }
 
     /**
-     * SDK 当前只在「会话仍有执行在跑」时抛带该文案的 {@link IllegalStateException}，没有结构化忙状态码；
-     * 这里收敛为唯一适配点，SDK 若提供状态码/异常子类，只改这一处。
+     * 等会话空闲再投递一次裁决：忙闲直接读 SDK 的会话租约头（与 SDK requireIdle 同一判据），
+     * 不再从异常文案反推；超时仍忙如实抛错让卡片保留可重试。
      */
-    private static final String BUSY_EXECUTION_MARKER = "current execution to stop";
-
-    /**
-     * 等会话空闲再投递一次裁决。
-     */
-    private static AgentSession.Task respondWhenIdle(Supplier<AgentSession.Task> call) {
+    private static AgentSession.Task respondWhenIdle(AgentSession session, Supplier<AgentSession.Task> call) {
         long deadline = System.currentTimeMillis() + 8_000L;
         long waitMs = 100L;
         while (true) {
-            try {
-                return call.get();
-            } catch (IllegalStateException busy) {
-                if (!isBusyGuard(busy) || System.currentTimeMillis() >= deadline) {
-                    throw busy;
-                }
+            if (isIdle(session)) {
                 try {
-                    Thread.sleep(waitMs);
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
+                    return call.get();
+                } catch (IllegalStateException busy) {
+                    // 抢在会话状态落定前调用会撞同一忙拒绝：仍忙就继续等，已空闲说明是其它拒绝，直接抛
+                    if (!isIdle(session) && System.currentTimeMillis() < deadline) {
+                        waitBriefly(waitMs, busy);
+                        waitMs = Math.min(400L, waitMs * 2);
+                        continue;
+                    }
                     throw busy;
                 }
-                waitMs = Math.min(400L, waitMs * 2);
             }
+            if (System.currentTimeMillis() >= deadline) {
+                throw new IllegalStateException("会话仍在执行上一步，请稍后重试");
+            }
+            waitBriefly(waitMs, null);
+            waitMs = Math.min(400L, waitMs * 2);
         }
     }
 
-    /** 判断 SDK 异常是否表示「上一步执行尚未停下」。 */
-    static boolean isBusyGuard(IllegalStateException busy) {
-        String m = busy == null ? null : busy.getMessage();
-        return m != null && m.contains(BUSY_EXECUTION_MARKER);
+    /** 会话是否空闲：租约头无持有者或持有者租约已到期（与 SDK 内部 requireIdle 同一判据）。 */
+    static boolean isIdle(AgentSession session) {
+        try {
+            var head = session.log().head();
+            return head == null || head.owner() == null
+                    || head.leaseUntil() <= System.currentTimeMillis();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void waitBriefly(long ms, RuntimeException toThrow) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            if (toThrow != null){ throw toThrow; }
+            throw new IllegalStateException("等待会话空闲被中断", ie);
+        }
     }
 
     /**
@@ -275,7 +289,8 @@ class FrameworkAnswerService {
         }
         AgentSession.Task resumed;
         try {
-            resumed = respondWhenIdle(() -> h.session().respond(askId, SessionAnswer.text(answerText)));
+            resumed = respondWhenIdle(h.session(),
+                    () -> h.session().respond(askId, SessionAnswer.text(answerText)));
         } catch (IllegalStateException busy) {
             log.warn("[agentx] 提问答复未投递：会话仍在执行上一步，卡片保留可重试 askId={} session={}: {}",
                     askId, sessionKey, busy.getMessage());
@@ -318,7 +333,7 @@ class FrameworkAnswerService {
         }
         var h = live;
         try {
-            respondWhenIdle(() -> h.session().respond(planApprovalId, approved
+            respondWhenIdle(h.session(), () -> h.session().respond(planApprovalId, approved
                     ? SessionAnswer.approve()
                     : SessionAnswer.reject(why)));
         } catch (IllegalStateException busy) {
