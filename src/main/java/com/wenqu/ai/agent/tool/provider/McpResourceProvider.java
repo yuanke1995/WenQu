@@ -18,8 +18,8 @@ import lombok.extern.slf4j.Slf4j;
  * <p>与 {@link McpToolProvider} 分属两族而不是塞进 MCP 族：MCP 族的工具名由外部 server 自定、
  * 无静态清单；资源面这三把是平台自己的固定工具，有静态描述符、能被档位与开关精确裁剪。
  * 合成一族就会出现「动态工具 + 静态工具」两种装配口径挤在同一个 {@code callbacks()} 里。
- * <p>不新增平台开关：本轮没有登记任何 MCP 服务时整族自动不挂（并给一条可见降级），
- * 要精确关某一族里的某把就用停用名单。
+ * <p>不新增平台开关：本轮没有登记任何 MCP 服务时整族自动不挂；不预先告警，
+ * 模型看不到资源工具也就不会去用。要精确关某一族里的某把就用停用名单。
  *
  * @author yuanke
  */
@@ -67,9 +67,8 @@ public class McpResourceProvider implements ToolFamilyProvider {
         if (mc == null || !mc.masterOn()){ return List.of(); }
         if (mc.guestMode()){ return List.of(); }// 资源属个人资产，游客不挂// 资源属个人资产，游客不挂
         try {
+            // 没有登记任何 MCP 服务时整族不挂：工具不在工具表里，模型用不到，无需提前告警
             if (mcpClientService.serverNames(mc.userId()).isEmpty()) {
-                // 没有登记任何 MCP 服务时挂上去只会让模型反复调空；如实说一句为什么没挂
-                mc.degrade("mcpResourceNoServer", "你还没有登记任何 MCP 服务，MCP 资源工具本轮未启用");
                 return List.of();
             }
         } catch (Exception e) {

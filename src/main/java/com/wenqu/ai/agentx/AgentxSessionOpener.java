@@ -3,7 +3,6 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.engine.RunChannel;
-import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.project.EffectiveWorkspace;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.sandbox.SandboxService;
@@ -63,12 +62,10 @@ public class AgentxSessionOpener {
         WenquAgentxTools.TurnHooks hooks = spec.hooks();
         AgentxTurnSlot slot = spec.slot();
         String turnId = spec.turnId();
-        WenquSourcePool pool = spec.pool();
-        RunChannel channel = spec.channel();
         BuildAgentFn buildAgent = spec.buildAgent();
         boolean sandboxWanted = sandboxIntent.wants(cmd, policy);
         slot.noteProfile(sandboxWanted ? "workspace" : "chat");
-        warnWorkspaceFallback(cmd, sandboxWanted, pool, channel);
+        noteWorkspaceFallback(cmd, sandboxWanted, slot);
         AgentBinding binding = agentBinding.build(cmd, policy, ref);
         EffectiveWorkspace ew = (sandboxWanted && sandboxService != null)
                 ? sandboxService.resolveWorkspace(cmd.getSessionId(), cmd.getUserId(), true) : null;
@@ -93,16 +90,15 @@ public class AgentxSessionOpener {
         return new Opened(session, binding, sandboxWanted, ew);
     }
 
-    /** 本机执行器离线时的兜底必须让用户看见：这一轮文件在服务器上，不在他的电脑上。 */
-    private void warnWorkspaceFallback(ChatCommand cmd, boolean sandboxWanted,
-                                       WenquSourcePool pool, RunChannel channel) {
+    /**
+     * 本机执行器离线时的兜底提示先记在轮上：这一轮文件在服务器上、不在用户的电脑上。
+     * 提示不在开轮时无条件发出，等收尾确认本轮真用过文件/命令能力再提示（纯聊天轮不告警）。
+     */
+    private void noteWorkspaceFallback(ChatCommand cmd, boolean sandboxWanted, AgentxTurnSlot slot) {
         if (!sandboxWanted || sandboxService == null){ return; }
         try {
             String wsNotice = sandboxService.sessionWorkspaceNotice(cmd.getSessionId(), cmd.getUserId());
-            if (wsNotice != null) {
-                pool.registrar().degrade("workspaceFallback", wsNotice);
-                channel.emit(RunEventType.WARN, wsNotice);
-            }
+            if (wsNotice != null){ slot.noteWorkspaceFallback(wsNotice); }
         } catch (RuntimeException e) {
             log.warn("[PROFILE] 工作区后端提示解析失败 session={}: {}", cmd.getSessionId(), e.toString());
         }

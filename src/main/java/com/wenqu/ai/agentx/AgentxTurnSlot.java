@@ -84,6 +84,17 @@ public final class AgentxTurnSlot {
         return profile;
     }
 
+    /** 本轮因本机执行器离线退回云端的提示：开轮时记下，收尾确认真用过文件/命令能力再发出。 */
+    private volatile String workspaceFallbackNotice;
+
+    public void noteWorkspaceFallback(String notice) {
+        this.workspaceFallbackNotice = notice;
+    }
+
+    public String workspaceFallbackNotice() {
+        return workspaceFallbackNotice;
+    }
+
     /** 本轮是否有活跃目标（用户插话轮也会置真）；目标工具只在此时下发，普通问答不常驻。 */
     private volatile boolean goalActive;
 
@@ -134,6 +145,7 @@ public final class AgentxTurnSlot {
         this.current = turn;
         this.profile = null;
         this.goalActive = false;
+        this.workspaceFallbackNotice = null;
     }
 
     /**

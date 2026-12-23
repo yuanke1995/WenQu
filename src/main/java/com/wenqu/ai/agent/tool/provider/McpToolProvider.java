@@ -60,10 +60,6 @@ public class McpToolProvider implements ToolFamilyProvider {
     @Override
     public List<ToolCallback> callbacks(ToolMountContext mc) {
         if (mc == null || !mc.masterOn()){ return List.of(); }
-        if (!mc.approvalPolicyAllows(ToolFamily.MCP)) {
-            reportApprovalBlocked(mc);
-            return List.of();
-        }
         // 游客白名单：未授权（空名单）整族照旧不挂；授权后与智能体自己的具体项选择取交集——
         // 两道独立的闸，交集为空=没有任何 server 同时满足两者，等于不挂
         java.util.Set<String> guestAllow = mc.guestMode() ? mc.guestMcpServers() : null;
@@ -79,8 +75,25 @@ public class McpToolProvider implements ToolFamilyProvider {
         ResourceRefs.Scope scope = ResourceRefs.resolve(refs, mc.userId());
         NarrowResult narrowed = narrowForGuest(mc, guestAllow, scope.names());
         if (narrowed.aborted()){ return List.of(); }
+        if (!mc.approvalPolicyAllows(ToolFamily.MCP)) {
+            // 本轮本来就没有可挂的服务时静默不挂：用户没配 MCP，不该每轮提示「MCP 本轮不挂载」
+            if (hasMountableServers(mc, narrowed)){ reportApprovalBlocked(mc); }
+            return List.of();
+        }
         reportSelectionIssues(mc, refs, scope, narrowed.servers());
         return loadCallbacks(mc, narrowed.servers());
+    }
+
+    /** 本轮是否真的存在可挂的 MCP 服务（用于决定「审批档导致未挂载」的提示要不要发）。 */
+    private boolean hasMountableServers(ToolMountContext mc, NarrowResult narrowed) {
+        java.util.Set<String> servers = narrowed.servers();
+        if (servers != null){ return !servers.isEmpty(); }
+        try {
+            return !mcpClientService.serverNames(mc.userId()).isEmpty();
+        } catch (Exception e) {
+            log.warn("[MCP] 核对已登记服务失败（按有服务处理）: {}", e.getMessage());
+            return true;
+        }
     }
 
     private void reportApprovalBlocked(ToolMountContext mc) {

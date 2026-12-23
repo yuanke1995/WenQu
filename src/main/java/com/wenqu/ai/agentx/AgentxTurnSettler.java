@@ -1,9 +1,11 @@
 package com.wenqu.ai.agentx;
 
 import java.util.Map;
+import java.util.Set;
 import com.wenqu.ai.agent.chat.TurnRecorder;
 import com.wenqu.ai.agentx.output.ModelOutputParser;
 import com.wenqu.ai.engine.RunEventType;
+import com.wenqu.ai.service.sandbox.SandboxTools;
 import com.wenqu.ai.agentx.turn.TurnFollowLoop;
 import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
 import com.wenqu.ai.service.goal.GoalRoundSettler;
@@ -34,9 +36,41 @@ public class AgentxTurnSettler {
     private final AgentxPendingAbandoner pendingAbandoner;
 
     public void settle(AgentxFollowCtx c) {
+        settleWorkspaceFallback(c);
         settleFailure(c);
         settleMaxIters(c);
         settleGoalRound(c);
+    }
+
+    /** 会落到工作目录的文件/命令类工具：本轮用过其中之一，云端兜底才需要向用户交代。 */
+    private static final Set<String> WORKSPACE_FILE_TOOLS = Set.of(
+            FrameworkToolLabels.FilesystemToolNames.READ_FILE,
+            FrameworkToolLabels.FilesystemToolNames.WRITE_FILE,
+            FrameworkToolLabels.FilesystemToolNames.EDIT_FILE,
+            FrameworkToolLabels.FilesystemToolNames.GREP_FILES,
+            FrameworkToolLabels.FilesystemToolNames.GLOB_FILES,
+            FrameworkToolLabels.FilesystemToolNames.LIST_FILES,
+            FrameworkToolLabels.FilesystemToolNames.EXECUTE,
+            SandboxTools.RUN_CODE_TOOL_NAME,
+            "officeConvert", "officeRecalculate", "officeRender");
+
+    /**
+     * 本机执行器离线退回云端的提示只在真用了文件/命令能力时才发：
+     * 纯聊天轮没有任何文件落在云端，不该为没发生的事预先告警。
+     */
+    private void settleWorkspaceFallback(AgentxFollowCtx c) {
+        String notice = sessions.turnSlot(c.cmd).workspaceFallbackNotice();
+        if (notice == null || notice.isBlank() || !usedWorkspaceTools(c.recording)){ return; }
+        c.pool.registrar().degrade("workspaceFallback", notice);
+        c.channel.emit(RunEventType.WARN, notice);
+    }
+
+    static boolean usedWorkspaceTools(AgentxTurnRecording recording) {
+        for (Map<String, Object> call : recording.toolCallList()) {
+            Object name = call.get("name");
+            if (name != null && WORKSPACE_FILE_TOOLS.contains(String.valueOf(name))){ return true; }
+        }
+        return false;
     }
 
     private void settleFailure(AgentxFollowCtx c) {
