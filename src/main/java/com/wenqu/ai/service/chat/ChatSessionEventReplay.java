@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Component;
+import com.wenqu.ai.engine.RunEventType;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.model.SessionEvent;
@@ -30,8 +31,10 @@ public class ChatSessionEventReplay {
      * 只在载荷不超过 1500 字时解析——大计划不整段塞进回放响应。
      */
     private static final Set<String> LEDGER_OBJECT_EVENT_TYPES = Set.of(
-            "artifact", "ask_user", "approval_required", "plan", "deep_plan_approval",
-            "agent_delegated", "agent_consulted", "subagent_route");
+            RunEventType.ARTIFACT.sseName(), RunEventType.ASK_USER.sseName(),
+            RunEventType.APPROVAL_REQUIRED.sseName(), RunEventType.PLAN.sseName(),
+            RunEventType.DEEP_PLAN_APPROVAL.sseName(), RunEventType.AGENT_DELEGATED.sseName(),
+            RunEventType.AGENT_CONSULTED.sseName(), "subagent_route");
 
     private final SessionEventService sessionEventService;
 

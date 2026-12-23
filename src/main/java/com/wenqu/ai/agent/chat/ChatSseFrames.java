@@ -28,7 +28,7 @@ final class ChatSseFrames {
     private static final Set<String> LEDGER_SSE_TYPES = RunEventType.sseLedgerNames();
 
     /** 工具终态帧的 SSE 类型；落账本时统一记成 {@code tool}，前端不必认识两个名字。 */
-    private static final String TOOL_STATUS_SSE_TYPE = "tool_status";
+    private static final String TOOL_STATUS_SSE_TYPE = RunEventType.TOOL_STATUS.sseName();
 
     /** 一条待落账本的记录：账本类型 + 载荷。 */
     record Row(String type, String payload) {
@@ -292,7 +292,7 @@ final class ChatSseFrames {
             log.warn("[FAIL-LOUD] 本轮问答超时截断: session={} 机器耗时 {}ms / 预算 {}ms（人工等待 {}ms 不计入）",
                     sessionId, machineMs, d.budgetMs, d.humanWaitMs.get());
             try {
-                runtime.sendSseEvent(emitter, "warn", TurnRecorder.TURN_BUDGET_NOTE, sessionId);
+                runtime.sendSseEvent(emitter, RunEventType.WARN.sseName(), TurnRecorder.TURN_BUDGET_NOTE, sessionId);
                 // 与用户点停止同一条口径：warn 先到，done 由引擎收口那一侧发（半程正文/blocks/notice
                 // 都在 done 上），这里只排兜底关流。当场 complete 的后果是客户端只有一句 warn、
                 // 半个终态都没有。

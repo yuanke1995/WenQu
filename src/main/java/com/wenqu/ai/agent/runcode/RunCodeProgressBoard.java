@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.sandbox.SandboxTools;
@@ -156,7 +157,8 @@ class RunCodeProgressBoard {
         String json = JSON.toJSONString(payload);
         boolean sent = false;
         try {
-            sent = chatRunBus.publishRaw(turn.emitter(), "runcode_progress", json, turn.sessionId());
+            sent = chatRunBus.publishRaw(turn.emitter(), RunEventType.RUNCODE_PROGRESS.sseName(), json,
+                    turn.sessionId());
         } catch (Exception e) {
             log.debug("[P3B] 进度帧走总线失败，改直发: {}", e.getMessage());
         }
@@ -165,7 +167,7 @@ class RunCodeProgressBoard {
         }
         try {
             turn.emitter().send(SseEmitter.event().name("runcode_progress")
-                    .data(ChatRunBus.rawFrame("runcode_progress", json, turn.sessionId())));
+                    .data(ChatRunBus.rawFrame(RunEventType.RUNCODE_PROGRESS.sseName(), json, turn.sessionId())));
         } catch (Exception e) {
             log.debug("[P3B] 进度帧下发失败（客户端可能已断开）: {}", e.getMessage());
         }

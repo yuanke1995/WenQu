@@ -9,6 +9,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
+import com.wenqu.ai.engine.RunEventType;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -35,6 +36,13 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 public class CollectingSseEmitter extends SseEmitter {
+
+    /** 运行视角转发白名单：分支关键帧上翻父轮（token/thinking/正文增量不在此列）。 */
+    private static final java.util.Set<String> FORWARDED_TYPES = java.util.Set.of(
+            RunEventType.TOOL_STATUS.sseName(), RunEventType.TOOL_OUTPUT.sseName(),
+            RunEventType.APPROVAL_REQUIRED.sseName(), RunEventType.RETRIEVED.sseName(),
+            RunEventType.ARTIFACT.sseName(), RunEventType.WARN.sseName(),
+            RunEventType.ASK_USER.sseName());
 
     /** 原始事件帧（保留 SSE 文本，便于排查"定时任务为何没输出"） */
     private final List<String> frames = Collections.synchronizedList(new ArrayList<>());
@@ -122,45 +130,34 @@ public class CollectingSseEmitter extends SseEmitter {
                     log.warn("[COLLECT] 全帧投影失败 type={}: {}", type, e.getMessage());
                 }
             }
-            switch (type) {
-                case "token" -> {
-                    String c = nullToEmpty(o.getString("content"));
-                    answer.append(c);
-                    java.util.function.Consumer<String> f = tokenForwarder;
-                    if (f != null) {
-                        try {
-                            f.accept(c);
-                        } catch (Exception ignored) {
-                            // 客户端已断开：本轮仍按后台续跑/落库口径收尾
-                        }
+            if (RunEventType.TOKEN.sseName().equals(type)) {
+                String c = nullToEmpty(o.getString("content"));
+                answer.append(c);
+                java.util.function.Consumer<String> f = tokenForwarder;
+                if (f != null) {
+                    try {
+                        f.accept(c);
+                    } catch (Exception ignored) {
+                        // 客户端已断开：本轮仍按后台续跑/落库口径收尾
                     }
                 }
-                case "thinking" -> thinking.append(nullToEmpty(o.getString("content")));
-                case "error" -> {
-                    lastError = nullToEmpty(o.getString("content"));
-                    settle();
-                }
-                case "done" -> {
-                    Object c = o.get("content");
-                    donePayload = c == null ? null : JSON.toJSONString(c);
-                    settle();
-                }
-                case "tool_status", "tool_output", "approval_required",
-                     // 运行视角：分支的关键帧一并转发，父轮卡上的「完整过程」
-                     // 才能直播到检索/产物/降级提醒/待裁决——token/thinking/正文增量仍不在此列
-                     "retrieved", "artifact", "warn", "ask_user" -> {
-                    java.util.function.BiConsumer<String, String> f = forwarder;
-                    if (f != null) {
-                        try {
-                            f.accept(type, o.getString("content"));
-                        } catch (Exception ignored) {
-                            // 转发失败不影响分支自己那一轮（父轮通道可能已被观众关掉）
-                        }
+            } else if (RunEventType.THINKING.sseName().equals(type)) {
+                thinking.append(nullToEmpty(o.getString("content")));
+            } else if (RunEventType.ERROR.sseName().equals(type)) {
+                lastError = nullToEmpty(o.getString("content"));
+                settle();
+            } else if (RunEventType.DONE.sseName().equals(type)) {
+                Object c = o.get("content");
+                donePayload = c == null ? null : JSON.toJSONString(c);
+                settle();
+            } else if (FORWARDED_TYPES.contains(type)) {
+                java.util.function.BiConsumer<String, String> f = forwarder;
+                if (f != null) {
+                    try {
+                        f.accept(type, o.getString("content"));
+                    } catch (Exception ignored) {
+                        // 转发失败不影响分支自己那一轮（父轮通道可能已被观众关掉）
                     }
-                }
-                default -> {
-                    // retrieved / image / artifact / subagent / warn 等过程事件：
-                    // 对"跑完一轮并落会话"没有额外用途（产物已落库、来源已写在消息里），只留在 frames
                 }
             }
         } catch (Exception e) {

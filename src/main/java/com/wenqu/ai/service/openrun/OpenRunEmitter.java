@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.engine.RunEventType;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
@@ -26,16 +27,16 @@ public class OpenRunEmitter extends CollectingSseEmitter {
 
     /** native → v1 事件映射（方案 §3 的冻结子集；turn_start 由 Service 手写 run.started，见下） */
     private static final Map<String, String> EVENTS = Map.of(
-            "token", "token",
-            "tool_status", "tool.status",
-            "plan", "plan.updated",
-            "approval_required", "approval.required",
-            "ask_user", "approval.required",
-            "deep_plan_approval", "approval.required",
-            "artifact", "artifact.created",
-            "warn", "approval.timed_out",
-            "done", "run.done",
-            "error", "run.error");
+            RunEventType.TOKEN.sseName(), "token",
+            RunEventType.TOOL_STATUS.sseName(), "tool.status",
+            RunEventType.PLAN.sseName(), "plan.updated",
+            RunEventType.APPROVAL_REQUIRED.sseName(), "approval.required",
+            RunEventType.ASK_USER.sseName(), "approval.required",
+            RunEventType.DEEP_PLAN_APPROVAL.sseName(), "approval.required",
+            RunEventType.ARTIFACT.sseName(), "artifact.created",
+            RunEventType.WARN.sseName(), "approval.timed_out",
+            RunEventType.DONE.sseName(), "run.done",
+            RunEventType.ERROR.sseName(), "run.error");
 
     /** 终态回填（由 OpenRunService 更新 c_ai_open_run） */
     public record Terminal(String status, String code, String message, String answer) {

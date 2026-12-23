@@ -19,6 +19,7 @@ import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.session.RunBusCluster;
 import lombok.RequiredArgsConstructor;
@@ -126,11 +127,11 @@ public class ChatRunBus {
         void observe(String type, String content) {
             if (type == null || content == null){ return; }
             try {
-                if ("tool_output".equals(type)) {
+                if (RunEventType.TOOL_OUTPUT.sseName().equals(type)) {
                     observeToolOutput(content);
-                } else if ("tool_status".equals(type)) {
+                } else if (RunEventType.TOOL_STATUS.sseName().equals(type)) {
                     observeToolStatus(content);
-                } else if ("subagent_step".equals(type)) {
+                } else if (RunEventType.SUBAGENT_STEP.sseName().equals(type)) {
                     observeSubagentStep(content);
                 }
             } catch (Exception e) {
@@ -170,7 +171,7 @@ public class ChatRunBus {
                 }
             }
             if (RUN_CODE_TOOL.equals(name) && isToolTerminalStatus(status)) {
-                mirror.remove("runcode_progress");
+                mirror.remove(RunEventType.RUNCODE_PROGRESS.sseName());
             }
         }
 

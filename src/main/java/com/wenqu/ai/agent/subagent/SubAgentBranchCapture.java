@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -22,7 +23,9 @@ class SubAgentBranchCapture {
 
     /** 运行视角：随账本落库的关键帧类型。tool_output 只直播不落库——终态工具卡已带 result。 */
     private static final Set<String> RUN_FRAME_TYPES = Set.of(
-            "tool_status", "retrieved", "artifact", "warn", "approval_required", "ask_user");
+            RunEventType.TOOL_STATUS.sseName(), RunEventType.RETRIEVED.sseName(),
+            RunEventType.ARTIFACT.sseName(), RunEventType.WARN.sseName(),
+            RunEventType.APPROVAL_REQUIRED.sseName(), RunEventType.ASK_USER.sseName());
     /**
      * 帧缓冲上限（条数）：回放要的是「哪一步干了什么」，不是流水账全文。帧内容<b>不设上限</b>——
      * 帧与直播同源（toolCard 那份，result 在源头已按平台口径截到 2000 字符），这里若再按字符砍一刀，
@@ -71,10 +74,10 @@ class SubAgentBranchCapture {
         recordRunFrame(type, content);
         // 审批卡上翻：子轮没有观众，这张卡只有转给父轮才有人批。
         // 载荷原样保留（approvalId/tool/args/timeoutMs），只补来源与提示；前端卡片读这些字段。
-        if ("approval_required".equals(type)) {
+        if (RunEventType.APPROVAL_REQUIRED.sseName().equals(type)) {
             String enriched = enrichApprovalCard(content, req.childAgentName());
-            boolean sentToParent = runtime.sendSseEvent(parentEmitter, "approval_required", enriched,
-                    parentSessionId);
+            boolean sentToParent = runtime.sendSseEvent(parentEmitter,
+                    RunEventType.APPROVAL_REQUIRED.sseName(), enriched, parentSessionId);
             log.info("[SUBAGENT] 分支审批卡已上翻：branch={} agent={} 父轮接收={} session={}",
                     branchIndex, req.childAgentName(), sentToParent, parentSessionId);
             return;
@@ -102,7 +105,7 @@ class SubAgentBranchCapture {
         step.put("agent", req.childAgentName());
         step.put("type", type);
         step.put("content", content == null ? "" : content);
-        boolean sent = runtime.sendSseEvent(parentEmitter, "subagent_step",
+        boolean sent = runtime.sendSseEvent(parentEmitter, RunEventType.SUBAGENT_STEP.sseName(),
                 com.alibaba.fastjson2.JSON.toJSONString(step), parentSessionId);
         if (!firstFrame) {
             // 只在首帧留一行：接通与否是"这一支有没有实时过程"的分水岭，而静默失败最难查
@@ -117,7 +120,7 @@ class SubAgentBranchCapture {
         // toolCard 现在带 denied 第三态，时间线据此区分「被挡下」与「跑完了」。
         // 同一次调用的帧可能经两条路各到一遍（SSE 直发 + 总线扇出）——
         // 按 name+startedAtMs 去重，同一把工具只进时间线一次
-        if (!"tool_status".equals(type) || workSteps.size() >= BranchReport.MAX_STEPS) {
+        if (!RunEventType.TOOL_STATUS.sseName().equals(type) || workSteps.size() >= BranchReport.MAX_STEPS) {
             return;
         }
         try {
