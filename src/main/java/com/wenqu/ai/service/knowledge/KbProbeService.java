@@ -235,7 +235,9 @@ public class KbProbeService {
         int n = def;
         if (v instanceof Number num){ n = num.intValue(); }
         else if (v != null) {
-            try { n = Integer.parseInt(String.valueOf(v)); } catch (Exception ignored) { }
+            try { n = Integer.parseInt(String.valueOf(v)); } catch (Exception e) {
+                log.debug("[KbProbe] 数值解析失败按默认值 {} 处理: {}", def, v);
+            }
         }
         return Math.max(min, Math.min(n, max));
     }
