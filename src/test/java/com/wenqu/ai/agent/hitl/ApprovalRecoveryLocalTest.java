@@ -65,7 +65,7 @@ class ApprovalRecoveryLocalTest {
             mapper.insert(row);
 
             HitlDecisionService service = new HitlDecisionService(
-                    mock(ConfigService.class), mapper, mock(com.wenqu.ai.agent.tool.ToolRegistry.class));
+                    mock(ConfigService.class), mapper, mock(com.wenqu.ai.agent.tool.ToolRegistry.class), null, null);
 
             assertThat(service.getApproval("ap-1", "u1")).isNotNull();
             assertThat(service.getApproval("ap-1", "other")).as("非本人不可见").isNull();

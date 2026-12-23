@@ -10,6 +10,7 @@ import java.util.Set;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
 import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.vo.team.TeamTaskEdgeVo;
 import com.wenqu.ai.vo.team.TeamTaskVo;
 import com.wenqu.ai.vo.team.TeamTasksVo;
@@ -31,6 +32,7 @@ class TeamTaskBoard {
     private final TeamClient client;
     private final TeamTaskEventService taskEvents;
     private final ChatRunBus chatRunBus;
+    private final SessionLiveHub sessionLiveHub;
 
     /** 任务图 DTO（{nodes,edges}，形状对齐原 TeamTaskService.graph，前端 TeamPanel 无需改）。 */
     TeamTasksVo tasks(String rootSessionId) {
@@ -130,6 +132,7 @@ class TeamTaskBoard {
             frame.put("state", to.state());
             frame.put("owner", to.owner());
             chatRunBus.publishToSession(rootSessionId, "team_task", JSON.toJSONString(frame));
+            sessionLiveHub.publish(rootSessionId, "team_task", JSON.toJSONString(frame));
         } catch (Exception ignored) {
             // 时间线/实时失败不影响依赖本身
         }

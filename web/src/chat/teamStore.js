@@ -147,10 +147,6 @@ function ensureListeners () {
       if (document.visibilityState === 'visible') scheduleReloadAll()
     })
   }
-  setInterval(() => {
-    if (!watchers.size) return
-    for (const sid of watchers.keys()) loadTeam(sid, { force: true })
-  }, 15000)
 }
 
 /**

@@ -2,6 +2,8 @@ package com.wenqu.ai.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -51,5 +53,29 @@ public class ChatReconnectController {
             @RequestParam("sessionId") String sessionId,
             HttpServletRequest httpRequest) {
         return webService.resumeChatTurn(sessionId, httpRequest);
+    }
+
+    @Operation(summary = "会话事件订阅（长期 SSE）", description = "页面打开期间保持一条会话级连接："
+            + "首帧 snapshot（当前 seq、是否有轮在跑、是否需全量对账），之后推送轮次起止与团队/待确认变更，"
+            + "断线重连带 afterSeq（或 Last-Event-ID）——与服务端 seq 不一致时 snapshot.resync=true。"
+            + "只允许会话拥有者订阅。")
+    @ApiResponse(responseCode = "200", description = "SSE 流式响应",
+            content = @Content(mediaType = "text/event-stream"))
+    @Permission("chat:use")
+    @GetMapping("/session/{sessionId}/live")
+    public SseEmitter sessionLive(
+            @Parameter(description = "会话 ID") @PathVariable("sessionId") String sessionId,
+            @Parameter(description = "客户端已收到的最后事件序号（可选）")
+            @RequestParam(value = "afterSeq", required = false) Long afterSeq,
+            @RequestHeader(value = "Last-Event-ID", required = false) String lastEventId) {
+        Long after = afterSeq;
+        if (after == null && lastEventId != null && !lastEventId.isBlank()) {
+            try {
+                after = Long.parseLong(lastEventId.trim());
+            } catch (NumberFormatException ignored) {
+                after = null;
+            }
+        }
+        return webService.sessionLive(sessionId, after);
     }
 }

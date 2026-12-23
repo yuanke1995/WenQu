@@ -6,6 +6,7 @@ import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
 import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.chat.SessionLiveHub;
 import io.agentscope.harness.agent.team.TeamClient;
 import io.agentscope.harness.agent.team.TeamCreateSpec;
 import io.agentscope.harness.agent.team.TeamInfo;
@@ -34,6 +35,8 @@ public class WenquTeamClient implements TeamClient {
     private final TeamTaskEventService events;
     private final ChatRunBus bus;
     private final MemberController members;
+    /** 会话级事件流：没有活动轮时也能把团队任务/消息推给页面（与 bus 的活跃轮推送并行）。 */
+    private final SessionLiveHub live;
 
     /** 成员生命周期回调：由网关实现（建/停/唤醒 问渠 kind=team 会话）。 */
     public interface MemberController {
@@ -46,15 +49,21 @@ public class WenquTeamClient implements TeamClient {
     }
 
     public WenquTeamClient(TeamClient delegate, TeamTaskEventService events, ChatRunBus bus) {
-        this(delegate, events, bus, null);
+        this(delegate, events, bus, null, null);
     }
 
     public WenquTeamClient(TeamClient delegate, TeamTaskEventService events, ChatRunBus bus,
                            MemberController members) {
+        this(delegate, events, bus, members, null);
+    }
+
+    public WenquTeamClient(TeamClient delegate, TeamTaskEventService events, ChatRunBus bus,
+                           MemberController members, SessionLiveHub live) {
         this.delegate = delegate;
         this.events = events;
         this.bus = bus;
         this.members = members;
+        this.live = live;
     }
 
     // ---- 旁路：事件账本 + 实时事件 ----
@@ -75,11 +84,21 @@ public class WenquTeamClient implements TeamClient {
     }
 
     private void publish(String root, String type, Map<String, Object> payload) {
-        if (bus == null || root == null || root.isBlank()){ return; }
-        try {
-            bus.publishToSession(root, type, JSON.toJSONString(payload));
-        } catch (Exception ignored) {
-            // 实时推送失败不影响任务/消息本身
+        if (root == null || root.isBlank()){ return; }
+        String json = JSON.toJSONString(payload);
+        if (bus != null) {
+            try {
+                bus.publishToSession(root, type, json);
+            } catch (Exception ignored) {
+                // 活跃轮推送失败不影响任务/消息本身
+            }
+        }
+        if (live != null) {
+            try {
+                live.publish(root, type, json);
+            } catch (Exception ignored) {
+                // 会话事件流推送失败不影响任务/消息本身
+            }
         }
     }
 

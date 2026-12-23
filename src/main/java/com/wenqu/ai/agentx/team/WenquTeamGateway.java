@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.user.UserIdentityService;
 import com.wenqu.ai.util.TenantContext;
@@ -40,13 +41,14 @@ public class WenquTeamGateway {
                             TeamTaskEventService taskEvents, ChatRunBus chatRunBus,
                             AgentService agentService,
                             TeamWakeService teamWakeService,
-                            UserIdentityService userIdentityService) {
+                            UserIdentityService userIdentityService,
+                            SessionLiveHub sessionLiveHub) {
         // LocalTeamClient 的消息序号是实例内 AtomicLong：必须全应用单实例，否则消息 id 撞车。
         // 外层 WenquTeamClient：旁听任务/消息变更（账本 + 实时事件）+ 承接框架 spawnMember 的成员生命周期。
-        this.client = TeamGatewayClientFactory.create(this, store, taskEvents, chatRunBus);
+        this.client = TeamGatewayClientFactory.create(this, store, taskEvents, chatRunBus, sessionLiveHub);
         this.memberOps = new TeamMemberOperations(store, sessionService, agentService, teamWakeService,
                 userIdentityService, client);
-        this.taskBoard = new TeamTaskBoard(store, client, taskEvents, chatRunBus);
+        this.taskBoard = new TeamTaskBoard(store, client, taskEvents, chatRunBus, sessionLiveHub);
         this.messaging = new TeamMessagingOperations(client, store);
     }
 

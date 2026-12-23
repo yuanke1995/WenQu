@@ -11,9 +11,11 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.engine.RunEvent;
+import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.engine.RunEventType;
 import lombok.extern.slf4j.Slf4j;
 
@@ -127,9 +129,23 @@ public class TeamMemberLiveFeed {
         return t;
     });
 
+    /** 会话级事件流：根会话唤醒轮起止也经这里转发（成员轮仍走本类的逐帧直播台）。 */
+    private final SessionLiveHub sessionLiveHub;
+
     public TeamMemberLiveFeed() {
+        this(null);
+    }
+
+    @Autowired
+    public TeamMemberLiveFeed(SessionLiveHub sessionLiveHub) {
+        this.sessionLiveHub = sessionLiveHub;
         // 回收：结束后过保留期就整条摘掉；观众各自已收到 done，不会被掐
         timer.scheduleWithFixedDelay(this::evict, 30_000L, 30_000L, TimeUnit.MILLISECONDS);
+    }
+
+    /** 团队根会话唤醒轮起止事件：通知根会话的长期订阅者（前端立即接流/对账）。 */
+    void publishRootTurn(String rootSessionId, String type, String turnId) {
+        if (sessionLiveHub != null) { sessionLiveHub.publishTeamTurn(rootSessionId, type, turnId); }
     }
 
     // ==================== 生产者：成员轮每发一帧 ====================

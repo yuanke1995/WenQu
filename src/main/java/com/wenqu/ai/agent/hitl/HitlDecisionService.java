@@ -9,7 +9,9 @@ import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.tool.ToolRegistry;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.ToolApproval;
+import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.vo.hitl.HitlApprovalRecordVo;
 import com.wenqu.ai.vo.hitl.HitlAskCardVo;
 import com.wenqu.ai.vo.hitl.HitlAskQuestionVo;
@@ -60,10 +62,13 @@ public class HitlDecisionService {
 
     public HitlDecisionService(ConfigService configService,
                                ToolApprovalMapper toolApprovalMapper,
-                               ToolRegistry toolRegistry) {
+                               ToolRegistry toolRegistry,
+                               SessionLiveHub sessionLiveHub,
+                               SessionService sessionService) {
         this.timeouts = new HitlTimeouts(configService);
         HitlPendingRegistry registry = new HitlPendingRegistry();
-        this.approvalStore = new HitlApprovalStore(toolApprovalMapper, toolRegistry, registry, timeouts);
+        this.approvalStore = new HitlApprovalStore(toolApprovalMapper, toolRegistry, registry, timeouts,
+                sessionLiveHub, sessionService);
         this.askService = new HitlAskService(toolApprovalMapper, registry, timeouts);
         this.planService = new HitlPlanService(toolApprovalMapper, registry, timeouts, approvalStore);
     }

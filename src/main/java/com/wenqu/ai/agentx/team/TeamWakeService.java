@@ -101,14 +101,26 @@ public class TeamWakeService {
         if (member) { markMemberRunning(ownerUid, sessionId); }
         CollectingSseEmitter sink = new CollectingSseEmitter();
         String ending = "这一轮已结束";
+        String turnId = null;
+        boolean started = false;
         try {
             r.accept(cmd, sink);
+            started = true;
+            if (!member) {
+                // 根会话唤醒轮：先发轮次开始，前端长期订阅据此立即 /chat/resume 接流（不靠定时探测）
+                turnId = runtime.turnIdOf(sessionId);
+                liveFeed.publishRootTurn(sessionId, "turn_started", turnId);
+            }
             // 上限取整轮预算的同量级：成员轮最长就跑这么久，超过就是异常残留，如实收台而不是挂着
             sink.awaitDone(60L * 60_000L);
         } catch (Exception e) {
             ending = "这一轮没跑成：" + e.getClass().getSimpleName();
             log.warn("[TEAM] 唤醒失败 session={}: {}", sessionId, e.toString());
         } finally {
+            if (!member && started) {
+                if (turnId == null){ turnId = runtime.turnIdOf(sessionId); }
+                liveFeed.publishRootTurn(sessionId, "turn_finished", turnId);
+            }
             inFlight.release();
             waking.remove(sessionId);
             liveFeed.finish(sessionId, ending);

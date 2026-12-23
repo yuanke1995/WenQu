@@ -52,7 +52,7 @@ class AskContinuedAnswerLocalTest {
                     sqlSessionFactory(new DriverManagerDataSource(dbUrl, USER, PASSWORD)));
             ToolApprovalMapper mapper = template.getMapper(ToolApprovalMapper.class);
             HitlDecisionService service = new HitlDecisionService(
-                    mock(ConfigService.class), mapper, mock(com.wenqu.ai.agent.tool.ToolRegistry.class));
+                    mock(ConfigService.class), mapper, mock(com.wenqu.ai.agent.tool.ToolRegistry.class), null, null);
 
             insertAsk(mapper, "ask-1");
             insertAsk(mapper, "ask-2");

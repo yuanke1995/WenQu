@@ -14,7 +14,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.agent.tool.ToolRegistry;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
+import com.wenqu.ai.model.Session;
 import com.wenqu.ai.model.ToolApproval;
+import com.wenqu.ai.service.chat.SessionLiveHub;
+import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.vo.hitl.HitlApprovalRecordVo;
 import com.wenqu.ai.vo.hitl.HitlToolApprovalVo;
 import lombok.extern.slf4j.Slf4j;
@@ -30,13 +33,18 @@ class HitlApprovalStore {
     private final ToolRegistry toolRegistry;
     private final HitlPendingRegistry registry;
     private final HitlTimeouts timeouts;
+    private final SessionLiveHub sessionLiveHub;
+    private final SessionService sessionService;
 
     HitlApprovalStore(ToolApprovalMapper toolApprovalMapper, ToolRegistry toolRegistry,
-                      HitlPendingRegistry registry, HitlTimeouts timeouts) {
+                      HitlPendingRegistry registry, HitlTimeouts timeouts,
+                      SessionLiveHub sessionLiveHub, SessionService sessionService) {
         this.toolApprovalMapper = toolApprovalMapper;
         this.toolRegistry = toolRegistry;
         this.registry = registry;
         this.timeouts = timeouts;
+        this.sessionLiveHub = sessionLiveHub;
+        this.sessionService = sessionService;
     }
 
     long approvalTimeoutMs() {
@@ -74,6 +82,7 @@ class HitlApprovalStore {
         }
         registry.pendingApprovals.put(approvalId,
                 new HitlPendingRegistry.PendingApproval(sessionId, userId, toolName, future));
+        notifyPendingChanged(sessionId, approvalId, "opened");
         return new HitlDecisionService.WaitHandle<>(registry.pendingApprovals, approvalId, future);
     }
 
@@ -123,6 +132,7 @@ class HitlApprovalStore {
             rec.setRequestArgs(stored);
             rec.setCreatedAt(LocalDateTime.now());
             toolApprovalMapper.insert(rec);
+            notifyPendingChanged(sessionId, id, "opened");
             return true;
         } catch (DuplicateKeyException dup) {
             // 并发两个跟随者同时宣布同一张卡：先落库的那个负责发帧，这里明确回「已存在」
@@ -202,7 +212,9 @@ class HitlApprovalStore {
             rec.setStatus(status);
             if (answer != null && !answer.isBlank()){ rec.setAnswer(answer); }
             rec.setResolvedAt(LocalDateTime.now());
-            toolApprovalMapper.updateById(rec);
+            if (toolApprovalMapper.updateById(rec) > 0) {
+                notifyPendingChanged(rec.getSessionId(), id, "resolved");
+            }
         } catch (Exception e) {
             log.warn("[AGENTX] 框架待办终态回写失败: {}", e.getMessage());
         }
@@ -303,11 +315,15 @@ class HitlApprovalStore {
                 return false;
             }
             if (!"PENDING".equals(rec.getStatus())){ return false; }// 已裁决，幂等// 已裁决，幂等
-            toolApprovalMapper.update(null, new LambdaUpdateWrapper<ToolApproval>()
+            int updated = toolApprovalMapper.update(null, new LambdaUpdateWrapper<ToolApproval>()
                     .eq(ToolApproval::getId, approvalId)
                     .set(ToolApproval::getStatus, status)
                     .set(ToolApproval::getResolvedAt, LocalDateTime.now()));
-            return true;
+            if (updated > 0) {
+                notifyPendingChanged(rec.getSessionId(), approvalId, "resolved");
+                return true;
+            }
+            return false;
         } catch (Exception e) {
             log.warn("[TOOL] 审批裁决落库失败: {}", e.getMessage());
             return false;
@@ -471,5 +487,29 @@ class HitlApprovalStore {
         registry.pendingApprovals.entrySet().stream()
                 .filter(e -> sessionId.equals(e.getValue().sessionId()))
                 .forEach(e -> e.getValue().future().complete(false));
+    }
+
+    /**
+     * 待确认变更推给根会话的长期订阅（团队任务面板/待确认横幅据此刷新，不再轮询）。
+     * 只对团队成员会话或已开启团队的根会话发；普通会话不发，避免无意义流量。
+     */
+    private void notifyPendingChanged(String sessionId, String approvalId, String action) {
+        if (sessionLiveHub == null || sessionService == null || sessionId == null || sessionId.isBlank()){ return; }
+        try {
+            Session s = sessionService.sessionById(sessionId);
+            if (s == null){ return; }
+            String root = s.getRootSessionId() == null || s.getRootSessionId().isBlank()
+                    ? s.getId() : s.getRootSessionId();
+            boolean teamSession = SessionService.KIND_TEAM.equals(s.getKind());
+            if (!teamSession && !sessionService.isTeamEnabled(root)){ return; }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("approvalId", approvalId);
+            m.put("sessionId", sessionId);
+            m.put("rootSessionId", root);
+            m.put("action", action);
+            sessionLiveHub.publish(root, "team_pending", JSON.toJSONString(m));
+        } catch (Exception e) {
+            log.debug("[TEAM] 待确认事件推送失败 session={}: {}", sessionId, e.toString());
+        }
     }
 }

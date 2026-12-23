@@ -60,6 +60,7 @@ import { useSteerDispatch } from './useSteerDispatch.js'
 import { usePlanActions } from './usePlanActions.js'
 import { useGoalEntry } from './useGoalEntry.js'
 import { useTurnReconnect } from './useTurnReconnect.js'
+import { useSessionLive } from './useSessionLive.js'
 import { useChatRouting } from './useChatRouting.js'
 import { useSessionLifecycle } from './useSessionLifecycle.js'
 import { useEngineBootstrap } from './useEngineBootstrap.js'
@@ -501,6 +502,15 @@ const {
 const { finishResumedShell, streamLifecycle, attachRunningTurn, turnReconnect, cancelReconnect } = useTurnReconnect({
   chatStreams, currentSessionId, switchSession, getChatRun, reconnectingSids,
   ensureGoalPlaceholder, takeGoalPlaceholder, streamAnswer: (...a) => streamAnswer(...a),
+})
+
+// 会话级长期订阅：后台轮次/团队事件由服务端推送（替代定时探测）。turn_started 立即接流，
+// turn_finished 未接上流时重拉历史；团队事件触发现有 wq:team-event 刷新面板。
+useSessionLive({
+  currentSessionId, chatStreams, attachRunningTurn,
+  reloadHistory: sid => { if (sid === currentSessionId.value) return switchSession(sid) },
+  onTeamEvent: () => dispatchTeamEvent(),
+  onTeamRefresh: () => { try { window.dispatchEvent(new CustomEvent('wq:team-event')) } catch (e) { /* 无 window 时忽略 */ } }
 })
 
 // 接流快照 reducer 在 ./streamReducer.js（reducer 层），引擎只注入状态与派生函数。

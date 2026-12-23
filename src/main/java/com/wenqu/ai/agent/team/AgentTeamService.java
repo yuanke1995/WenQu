@@ -10,6 +10,7 @@ import com.wenqu.ai.agentx.FrameworkSessions;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.service.chat.SessionLiveHub;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -38,15 +39,18 @@ public class AgentTeamService {
     private final FrameworkSessions frameworkSessions;
     private final ChatRunBus chatRunBus;
     private final ChatRunRuntime chatRunRuntime;
+    private final SessionLiveHub sessionLiveHub;
 
     public AgentTeamService(SessionService sessionService,
                             FrameworkSessions frameworkSessions,
                             ChatRunBus chatRunBus,
-                            ChatRunRuntime chatRunRuntime) {
+                            ChatRunRuntime chatRunRuntime,
+                            SessionLiveHub sessionLiveHub) {
         this.sessionService = sessionService;
         this.frameworkSessions = frameworkSessions;
         this.chatRunBus = chatRunBus;
         this.chatRunRuntime = chatRunRuntime;
+        this.sessionLiveHub = sessionLiveHub;
     }
 
     /** 根会话是否开启团队。 */
@@ -166,6 +170,7 @@ public class AgentTeamService {
                             "name", s.getMemberName() == null ? "" : s.getMemberName(),
                             "state", state));
             chatRunBus.publishToSession(s.getRootSessionId(), "team_member", json);
+            sessionLiveHub.publish(s.getRootSessionId(), "team_member", json);
         } catch (Exception e) {
             log.debug("[TEAM] 成员状态事件推送失败 session={}: {}", memberSessionId, e.toString());
         }
