@@ -16,4 +16,4 @@ CREATE TABLE IF NOT EXISTS `c_ai_doc_indexed_outbox` (
     PRIMARY KEY (`id`),
     KEY `idx_doc_outbox_due` (`status`,`next_retry_at`),
     KEY `idx_doc_outbox_doc` (`doc_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='文档解析事件出站表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='文档解析事件出站队列';
