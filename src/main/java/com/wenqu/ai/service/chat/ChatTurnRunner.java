@@ -120,19 +120,31 @@ public class ChatTurnRunner {
         return false;
     }
 
+    /**
+     * 本轮是否挂运行总线。普通有响应通道一律挂；收集型通道默认不挂（定时任务/MCP/工作流节点没有真实响应），
+     * 但团队根会话的唤醒轮（成员完成叫醒 lead 汇总）例外：用户首轮问答结束后浏览器已没有打开的流，
+     * 只有把这一轮登记到总线，前端才能靠 /chat/run 探到并用 /chat/resume 实时接回 lead 汇总。
+     * 成员轮仍走成员直播台，不挂根会话总线。
+     */
+    static boolean busAttachable(ChatCommand cmd, SseEmitter emitter) {
+        if (!(emitter instanceof CollectingSseEmitter)){ return true; }
+        if (cmd == null || !TurnSource.TEAM.equalsIgnoreCase(cmd.getSource())){ return false; }
+        return cmd.getMemberSessionId() == null || cmd.getMemberSessionId().isBlank();
+    }
+
     /** 运行总线登记：本轮的执行不再绑死在发起时那条通道上，刷新/换设备能接回来看它。 */
     private void openRunBus(ChatCommand cmd, SseEmitter emitter, String sessionId, String userId,
                             String turnId) {
         // 运行总线登记：本轮的执行不再绑死在发起时那条通道上——刷新/换设备能接回来看它
         // 继续长出来，观众走光也只是「暂时没人看」，宽限（chat.detachGraceMs）到点才由总线回调按中断收束，
-        // 走的还是既有半程截断落库那条路。刻意不登记：收集型通道（定时任务/MCP/工作流节点没有真实响应）、
-        // 开关关闭（行为回到「断开即中止」）。
+        // 走的还是既有半程截断落库那条路。默认不登记：收集型通道（定时任务/MCP/工作流节点没有真实响应）、
+        // 开关关闭（行为回到「断开即中止」）；团队根会话唤醒轮的例外见 {@link #busAttachable}。
         // 游客分享会话<b>也登记</b>：归属用的是访客自己的身份（share-visitor:{随机}）
         // 而不是发布者——用发布者的 uid 挂归属，等于任何拿到分享链接的人都能接走别人会话的流。
         // 访客身份缺失（老链接没带 visitorId）就退回不登记，照旧按历史回显，绝不退成「按发布者放行」。
         final String runOwner = cmd.isGuestMode() ? cmd.getGuestUid() : userId;
         if (chatRunBus.enabled() && runOwner != null && !runOwner.isBlank()
-                && !(emitter instanceof CollectingSseEmitter)) {
+                && busAttachable(cmd, emitter)) {
             chatRunBus.open(new ChatRunBus.OpenSpec(sessionId, turnId, runOwner, emitter,
                     () -> resumeSnapshot(sessionId, turnId, cmd.getReceivedAtMs()),
                     () -> runtime.abortTurnWithoutViewer(sessionId),
