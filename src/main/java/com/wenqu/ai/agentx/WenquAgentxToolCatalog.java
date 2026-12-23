@@ -49,7 +49,7 @@ class WenquAgentxToolCatalog {
         var mc = toolAssembly.mountContext(new com.wenqu.ai.service.agents.ToolAssemblyService.MountRequest(
                 policyService.agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
                 cmd.branchTurn(), cmd.getWfDepth(), onDegrade, policy, cmd.getGuestMcpServers(),
-                approvalCanAsk));
+                approvalCanAsk, com.wenqu.ai.agent.tool.TurnProvenance.isDirectHuman(cmd) && !cmd.isPlanMode()));
         // 根会话级放行：子轮/团队成员读到的是用户在父轮那张卡上点的「本次会话都允许」。
         // 在装配期取一次（根 id 在开轮前已落库），工具判定时现读 Redis——中途放行也能立刻生效。
         String grantScope = bindings.toolGrantScope(cmd);
@@ -114,13 +114,27 @@ class WenquAgentxToolCatalog {
                 continue;
             }
             mounter.mountFrom(new WenquAgentxToolMounter.MountSpec(provider, mc, holders, cmd, slot,
-                    rawCallbacks, mcpToolNames, policy, approvalCanAsk, grantScope, name -> Map.of()));
+                    rawCallbacks, mcpToolNames, policy, approvalCanAsk, grantScope,
+                    name -> contextForFamily(family, cmd)));
         }
         boolean runCodeMounted = rawCallbacks.stream().anyMatch(cb -> cb.getToolDefinition() != null
                 && com.wenqu.ai.service.sandbox.SandboxTools.RUN_CODE_TOOL_NAME.equals(cb.getToolDefinition().name()));
         slot.bindSurface(new AgentxTurnSlot.Surface(List.copyOf(rawCallbacks), Set.copyOf(mcpToolNames),
                 runCodeMounted));
         return holders;
+    }
+
+    /** 目标模式工具族的调用期上下文：直接人类轮证明 + 本轮智能体 id；其余族空表。 */
+    private static Map<String, Object> contextForFamily(ToolFamily family, ChatCommand cmd) {
+        if (family != ToolFamily.GOAL || cmd == null) {
+            return Map.of();
+        }
+        Map<String, Object> ctx = new HashMap<>(2);
+        ctx.put(com.wenqu.ai.agent.tool.provider.GoalToolProvider.CTX_DIRECT_HUMAN,
+                com.wenqu.ai.agent.tool.TurnProvenance.isDirectHuman(cmd) && !cmd.isPlanMode() && !cmd.isPlanMode());
+        ctx.put(com.wenqu.ai.agent.tool.provider.GoalToolProvider.CTX_AGENT_ID,
+                cmd.getAgentId() == null ? "" : cmd.getAgentId());
+        return ctx;
     }
 
     /**

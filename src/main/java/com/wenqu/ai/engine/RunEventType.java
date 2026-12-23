@@ -61,6 +61,8 @@ public enum RunEventType {
     TEAM_MESSAGE("team_message", "onTeamMessage", "成员消息", "sub", true, true),
     /** 团队任务板节点状态变化（任务图卡实时刷新）。 */
     TEAM_TASK("team_task", "onTeamTask", "团队任务", "sub", true, true),
+    /** 本轮开轮前门自动开启了团队模式：仅即时通知前端重拉团队状态（持久在会话行，不进账本/镜像）。 */
+    TEAM_STATE("team_state", "onTeamState", "团队模式", "sub", false, false),
     /** 本轮服务端起表基准：开流第一帧下发，前端据此锚定秒表。 */
     TURN_START("turn_start", "onTurnStart", null, null, false, false),
     SNAPSHOT("snapshot", "onSnapshot", null, null, false, false),

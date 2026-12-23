@@ -43,11 +43,13 @@ public class ChatTurnRunner {
     private final ChatTurnPipeline pipeline;
     private final ChatIdentityLoader identityLoader;
     private final ChatRejectionRecorder rejectionRecorder;
+    private final ChatTurnModeGate modeGate;
 
     public ChatTurnRunner(SessionService sessionService, ChatRunBus chatRunBus, ChatRunRuntime runtime,
                           ChatEngineFactory chatEngines, GoalService goalService,
                           SubAgentBranchRuntime branchRuntime, ChatTurnPipeline pipeline,
-                          ChatIdentityLoader identityLoader, ChatRejectionRecorder rejectionRecorder) {
+                          ChatIdentityLoader identityLoader, ChatRejectionRecorder rejectionRecorder,
+                          ChatTurnModeGate modeGate) {
         this.sessionService = sessionService;
         this.chatRunBus = chatRunBus;
         this.runtime = runtime;
@@ -57,6 +59,7 @@ public class ChatTurnRunner {
         this.pipeline = pipeline;
         this.identityLoader = identityLoader;
         this.rejectionRecorder = rejectionRecorder;
+        this.modeGate = modeGate;
     }
 
     /**
@@ -92,11 +95,13 @@ public class ChatTurnRunner {
         runtime.trackChannel(emitter);
         openRunBus(cmd, emitter, sessionId, userId, turnId);
         sendTurnStartFrame(cmd, emitter, sessionId);
+        // 开轮前模式门（轮锁内、引擎建本轮实例之前）：团队/计划要本轮即刻生效只能在这里定
+        ChatCommand effectiveCmd = modeGate.apply(cmd, emitter, sessionId);
         TurnDeadline deadline = attachDeadline(emitter, sessionId, turnId);
         emitter.onCompletion(() -> runtime.releaseSseChannel(emitter, deadline, sessionId));
         emitter.onTimeout(() -> runtime.releaseSseChannel(emitter, deadline, sessionId));
         emitter.onError(t -> runtime.releaseSseChannel(emitter, deadline, sessionId));
-        submitTurn(new TurnJob(cmd, emitter, sessionId, userId, agentId, turnId));
+        submitTurn(new TurnJob(effectiveCmd, emitter, sessionId, userId, effectiveCmd.getAgentId(), turnId));
     }
 
     /**

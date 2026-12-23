@@ -64,7 +64,10 @@ public class ToolAssemblyService {
     public record MountRequest(Agent agent, String userId, boolean guestMode, boolean branchTurn,
                                int wfDepth, BiConsumer<String, String> degradationSink,
                                ExecutionPolicy turnPolicy, Set<String> guestMcpServers,
-                               boolean approvalCapable) {
+                               boolean approvalCapable, boolean directHumanTurn) {
+        public boolean goalEnabledOf(Agent a) {
+            return a == null || a.getGoalEnabled() == null || a.getGoalEnabled() == 1;
+        }
     }
 
     /**
@@ -101,6 +104,10 @@ public class ToolAssemblyService {
             public boolean branchTurn() {
                 return request.branchTurn();
             }
+
+            @Override public boolean directHumanTurn() { return request.directHumanTurn(); }
+
+            @Override public boolean goalEnabled() { return request.goalEnabledOf(request.agent()); }
 
             @Override
             public int turnWfDepth() {

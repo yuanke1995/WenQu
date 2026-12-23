@@ -34,6 +34,7 @@ export const CHAT_EVENT_CB = Object.freeze({
   team_member: 'onTeamMember',
   team_message: 'onTeamMessage',
   team_task: 'onTeamTask',
+  team_state: 'onTeamState',
   turn_start: 'onTurnStart',
   snapshot: 'onSnapshot',
 })
@@ -62,6 +63,7 @@ export const SSE_LABELS = Object.freeze({
   team_member: '团队成员',
   team_message: '成员消息',
   team_task: '团队任务',
+  team_state: '团队模式',
   done: '本轮结束',
   error: '失败',
 })
@@ -85,6 +87,7 @@ export const SSE_TONES = Object.freeze({
   team_member: 'sub',
   team_message: 'sub',
   team_task: 'sub',
+  team_state: 'sub',
   done: 'done',
   error: 'err',
 })
@@ -122,6 +125,7 @@ export const RUN_EVENT_TYPES = Object.freeze([
   'team_member',
   'team_message',
   'team_task',
+  'team_state',
   'turn_start',
   'snapshot',
   'done',

@@ -28,6 +28,11 @@ public interface ToolTurnContext {
     /** 本轮 id（工具步要按轮写进事件账本，见 SessionEvent） */
     String turnId();
 
+    /** 本轮是否为顶层真人用户轮（模型工具建目标等写状态动作的宿主证明，fail-closed 默认 false）。 */
+    default boolean directHumanTurn() {
+        return false;
+    }
+
     // ==================== 预算与终止 ====================
 
     /** 用户是否已叫停本轮（叫停后一步工具都不该再执行，副作用工具尤其不能放行） */

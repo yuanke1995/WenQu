@@ -148,4 +148,7 @@ public class ChatRequest {
             + "注入本轮用户消息的「调用方上下文」段（数据身份，经信封消毒）。"
             + "≤32 项、键 [A-Za-z0-9_]≤64 字符、单值 ≤4096 字符、总量 ≤32KB；不进系统提示词（系统提示词按会话常驻缓存）")
     private Map<String, String> variables;
+
+    @Schema(description = "本轮请求开启团队模式（可选；网页自然语言由服务端规则识别，显式客户端可直接传 true）")
+    private Boolean teamMode;
 }

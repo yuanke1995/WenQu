@@ -147,6 +147,7 @@ public class ChatTurnLauncher {
                 .deepThink(request.isDeepThink()).agentId(prepared.effectiveAgentId())
                 .modelOverride(request.getModel())
                 .teamMode(teamMemberTurn)
+                .teamModeRequested(Boolean.TRUE.equals(request.getTeamMode()))
                 .memberSessionId(teamMemberTurn ? sessionId : null)
                 .memberName(teamMemberTurn ? teamSess.getMemberName() : null)
                 .teamRootSessionId(teamMemberTurn ? teamSess.getRootSessionId() : null)

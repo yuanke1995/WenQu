@@ -37,6 +37,7 @@ final class AgentxToolSurface {
             ToolFamily.WEBSEARCH,
             ToolFamily.ARTIFACT,
             ToolFamily.TODO,
+            ToolFamily.GOAL,
             ToolFamily.TEAM,
             // 沙盒族（run_code）：档位裁剪与审批档都已在 exposes 里，进组后
             // 「只读档不给脚本」才真的做到「模型看不见」，而不是调了被拒
@@ -157,7 +158,8 @@ final class AgentxToolSurface {
         var registeredNames = spec.registeredNames();
         var mc = toolAssembly.mountContext(new ToolAssemblyService.MountRequest(
                 agent, cmd.getUserId(), cmd.isGuestMode(), cmd.branchTurn(), cmd.getWfDepth(),
-                (code, message) -> {}, policy, cmd.getGuestMcpServers(), AgentxTextUtil.canInteract(cmd)));
+                (code, message) -> {}, policy, cmd.getGuestMcpServers(), AgentxTextUtil.canInteract(cmd),
+                com.wenqu.ai.agent.tool.TurnProvenance.isDirectHuman(cmd) && !cmd.isPlanMode()));
         Set<String> allow = new LinkedHashSet<>();
         if (registeredNames != null) {
             for (String name : registeredNames) {

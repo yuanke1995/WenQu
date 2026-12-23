@@ -96,6 +96,7 @@ export const createFrameHandlers = turn => {
     onTeamMember: () => dispatchTeamEvent(),
     onTeamMessage: () => dispatchTeamEvent(),
     onTeamTask: () => dispatchTeamEvent(),
+    onTeamState: () => dispatchTeamEvent(),
     onSnapshot: payload => applySnapshot(payload, snapDeps),
     ...buildTurnRequest({
       deepThink, planMode, planBase, reasoningLevel: reasoningLevelParam.value,

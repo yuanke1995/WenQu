@@ -26,7 +26,7 @@ import lombok.Getter;
  *
  * @author yuanke
  */
-@Builder
+@Builder(toBuilder = true)
 @Getter
 public final class ChatCommand {
 
@@ -205,6 +205,9 @@ public final class ChatCommand {
 
     /** 本轮运行在团队模式下（根会话 team_enabled=1，或由根派出的团队成员轮）。默认 false。 */
     final boolean teamMode;
+
+    /** 本轮请求开启团队模式（ChatRequest.teamMode 透传；与结果态 teamMode 分开）。 */
+    final boolean teamModeRequested;
 
     /** 团队成员的会话 id（持久 team 会话；根会话轮为 null）。 */
     final String memberSessionId;

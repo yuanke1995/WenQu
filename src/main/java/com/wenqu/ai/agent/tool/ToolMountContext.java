@@ -63,6 +63,16 @@ public interface ToolMountContext {
         return false;
     }
 
+    /** 本轮是否为顶层真人用户轮（非游客/API Key/定时/工作流/评测/子智能体/成员轮/重发/插话）。 */
+    default boolean directHumanTurn() {
+        return false;
+    }
+
+    /** 当前智能体是否开启目标模式（与 goalService.enabledFor 同口径，默认关）。 */
+    default boolean goalEnabled() {
+        return false;
+    }
+
     /**
      * 本轮已处于的工作流嵌套深度（0 = 顶层轮；工作流当工具的防环判据）。
      * <p>工作流的子智能体节点会以触发者身份起完整一轮问答，那轮若再调工作流工具（或它绑定了

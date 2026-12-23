@@ -47,7 +47,7 @@ public final class AgentToolSelectionAdapter {
             case SKILL -> agent.getToolSkill();
             case MCP -> agent.getToolMcp();
             case BROWSER -> agent.getToolBrowser();
-            case SANDBOX, SSH, TODO, TEAM, LOCAL_BROWSER, OFFICE, COMPUTER_USE,
+            case SANDBOX, SSH, TODO, GOAL, TEAM, LOCAL_BROWSER, OFFICE, COMPUTER_USE,
                     SESSION_RETRIEVAL, MCP_RESOURCE -> null;
         };
     }

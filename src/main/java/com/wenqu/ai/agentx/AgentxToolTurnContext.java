@@ -51,6 +51,11 @@ final class AgentxToolTurnContext implements com.wenqu.ai.agent.tool.ToolTurnCon
         }
 
         @Override
+        public boolean directHumanTurn() {
+            return com.wenqu.ai.agent.tool.TurnProvenance.isDirectHuman(cmd) && !cmd.isPlanMode();
+        }
+
+        @Override
         public boolean userStopped() {
             return tools.stopRequested(cmd);
         }

@@ -42,6 +42,8 @@ public enum ToolFamily {
     SKILL("skill", "技能（Skills）"),
     /** 任务清单（writeTodo） */
     TODO("todo", "任务清单"),
+    /** 目标模式（模型侧 create_goal：按直接人类请求建目标） */
+    GOAL("goal", "目标模式"),
     /**
      * 智能体团队（会话级开关，不进系统设置）：成员发现、成员消息、等待消息。
      * <p>只在开启团队模式的会话/成员轮挂载；无系统级 gateKey（与 TODO 同款随总闸）。
