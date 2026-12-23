@@ -56,13 +56,12 @@ function useFlowRunOps({ workflowId, busy, runResult, approvalInfo, findNode, up
     }
   }
 
-  /** 逐节点点亮（跑完即全量定格） */
-  async function replayTraces() {
+  /** 回放节点终态（一次性落位，视觉过渡交给节点样式 transition，不再逐节点 sleep 假动画） */
+  function replayTraces() {
     const traces = runResult.value.traces
     for (const t of traces) {
       if (!findNode(t.nodeId)) continue   // 运行快照里的节点可能已被删
       updateNodeData(t.nodeId, { run: { status: t.status, elapsedMs: t.elapsedMs } })
-      await new Promise(res => setTimeout(res, 120))
     }
   }
 
