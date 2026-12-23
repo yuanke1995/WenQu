@@ -80,6 +80,7 @@ public class AgentxTurnSettler {
         // 流末尾留着没定性的尾巴先归位（它可能只是正文的最后几个字）
         ModelOutputParser.Delta finishTail = c.recording.related.finish();
         c.recording.answer(finishTail.text());
+        c.recording.flushAnswer();
         c.recording.process(finishTail.process());
         c.answer = c.recording.answerText();
         // 这一轮到底有没有真的流出过正文——下面撞步数上限那一段要靠它决定「补一段收尾」还是「别补」：

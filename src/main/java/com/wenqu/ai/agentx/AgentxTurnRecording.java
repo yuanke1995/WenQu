@@ -508,6 +508,8 @@ public final class AgentxTurnRecording {
          * 是两条运行时共用的（{@code RelatedPrompt} 一处出处），提示了就得负责剥。
          */
         final ModelOutputParser related = new ModelOutputParser();
+        /** 团队通知协议块流式剥离器：与 related 同层，正文进入缓冲区前先过它。 */
+        private final SystemNotificationFilter protocolFilter = new SystemNotificationFilter();
         private final TurnTranscriptRecorder transcript = new TurnTranscriptRecorder();
         /**
          * 本轮出过的计划卡（按版本顺序）。裁决之后随助手消息落 {@code plan} 列——
@@ -602,13 +604,29 @@ public final class AgentxTurnRecording {
             transcript.thinkingDelta(delta);
         }
 
-        /** 正文增量：与发给前端的 {@code token} 帧同源，中断轮靠这一份存档（见 {@link #answerText}）。 */
-        void answer(String delta) {
-            if (delta == null){ return; }
+        /**
+         * 正文增量：先剥离团队通知协议块，再进入正文缓冲与 transcript；返回可见增量（供 TOKEN 帧原样下发）。
+         * 与发给前端的 {@code token} 帧同源，中断轮靠这一份存档（见 {@link #answerText}）。
+         */
+        String answer(String delta) {
+            if (delta == null){ return ""; }
+            String visible = protocolFilter.feed(delta);
+            if (visible.isEmpty()){ return ""; }
             // 正文缓冲与 blocks 必须同拍：快照线程按「缓冲 + blocks」取一致点，分开写会补出重复正文
             synchronized (transcript) {
-                answerText.append(delta);
-                transcript.textDelta(delta);
+                answerText.append(visible);
+                transcript.textDelta(visible);
+            }
+            return visible;
+        }
+
+        /** 流结束时把过滤器里暂扣的普通正文尾巴吐出（不计入流式 TOKEN，由最终 done 正文带出）。 */
+        void flushAnswer() {
+            String visible = protocolFilter.flush();
+            if (visible.isEmpty()){ return; }
+            synchronized (transcript) {
+                answerText.append(visible);
+                transcript.textDelta(visible);
             }
         }
 

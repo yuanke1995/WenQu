@@ -125,6 +125,13 @@ public class AgentxEventTranslator {
         }
     }
 
+    /** 正文增量先过协议块过滤器，再落记录器与下发 TOKEN；抽出以避免主翻译方法分支复杂度增长。 */
+    private static void emitAnswerDelta(RunChannel channel, AgentxTurnRecording recording, String text) {
+        if (text == null || text.isEmpty()){ return; }
+        String visible = recording.answer(text);
+        if (!visible.isEmpty()){ AgentxEmitUtil.emit(channel, RunEventType.TOKEN, visible); }
+    }
+
     /** translate 的 case "model/chunk" 分支。 */
     private void onModelChunk(Map<String, Object> data, RunChannel channel, String turnId,
         AgentxTurnRecording recording) {
@@ -169,10 +176,7 @@ public class AgentxEventTranslator {
                         // 否则「过程独白紧跟正文」被拆到正文后面，过程块就劈成两段。
                         boolean processFirst = parsed.processFirst();
                         if (processFirst){ AgentxEmitUtil.emitProcess(channel, recording, parsed.process()); }
-                        if (!parsed.text().isEmpty()) {
-                            recording.answer(parsed.text());
-                            AgentxEmitUtil.emit(channel, RunEventType.TOKEN, parsed.text());
-                        }
+                        emitAnswerDelta(channel, recording, parsed.text());
                         // 过程独白（<process> 标签内）按增量实时下发 PROCESS：正文走 TOKEN，
                         // 过程另走一条通道，前端 onProcess 累积成「执行过程」灰字块。收尾帧在 finish() 里补齐。
                         if (!processFirst){ AgentxEmitUtil.emitProcess(channel, recording, parsed.process()); }
