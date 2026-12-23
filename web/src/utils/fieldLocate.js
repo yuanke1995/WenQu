@@ -5,7 +5,7 @@
 // 每页各写一遍必然走样——有的滚了不亮、有的弹窗还在挂载就去查元素，查不到就静默什么都不做。
 
 const FLASH_MS = 1600
-/** 目标可能还在异步挂载（弹窗过渡、列表重拉），按这个间隔重试到超时 */
+/** 无 requestAnimationFrame 环境的兜底间隔 */
 const POLL_MS = 80
 const DEFAULT_TIMEOUT = 2500
 
@@ -37,6 +37,12 @@ function flash (el) {
   setTimeout(() => el.classList.remove('wq-flash'), FLASH_MS)
 }
 
+/** @returns {Promise<void>} 下一帧（无 rAF 环境用定时兜底） */
+const nextFrame = () => new Promise(resolve => {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve())
+  else setTimeout(resolve, POLL_MS)
+})
+
 /**
  * 按 data-fix 找到目标并滚进视口＋亮一下。
  *
@@ -64,6 +70,6 @@ export async function locateField (fix, timeout = DEFAULT_TIMEOUT) {
       last = null
     }
     if (Date.now() > deadline) return false
-    await new Promise(r => setTimeout(r, POLL_MS))
+    await nextFrame()
   }
 }
