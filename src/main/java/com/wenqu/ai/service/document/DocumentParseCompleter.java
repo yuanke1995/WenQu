@@ -1,12 +1,8 @@
 package com.wenqu.ai.service.document;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.AiDocument;
@@ -55,19 +51,15 @@ class DocumentParseCompleter {
         // fail-loud：截断/跳过统计聚合进终态 desc（chunk.maxChunks 截断 + DocxParser 图片统计），前端状态列可见
         String doneDesc = doneDescription(spec, swept);
         parseState.update(docId, 100, doneDesc, true);
-        // 终态回写只写该写的列。**不能用 updateById(doc)**：doc 是解析开始前读的那一行，
+        // 终态回写 + 版本号原子自增同一事务。**不能用 updateById(doc)**：doc 是解析开始前读的那一行，
         // 全列回写会把刚由 updateProgress 落库的 parse_progress/parse_desc 覆盖回陈旧值
         // （终态描述退回「重新解析中（已入队）」）；且 updateById 走 MyBatis-Plus 的
         // NOT_NULL 策略，failReason=null 会被跳过 → 上一次的失败原因残留在已入库文档上。
-        documentMapper.update(null, new LambdaUpdateWrapper<AiDocument>()
-                .eq(AiDocument::getId, docId)
-                .set(AiDocument::getChunkCount, chunkCount)
-                .set(AiDocument::getStatus, 0)
-                .set(AiDocument::getFailReason, null));
+        int newVersion = parseState.completeAndBumpVersion(docId, chunkCount);
         doc.setChunkCount(chunkCount);
         doc.setStatus(0);
         doc.setFailReason(null);
-        saveVersion(docId, doc);
+        saveVersion(docId, doc, newVersion);
         log.info("[{}] 解析成功: {} chunks", docId, chunkCount);
         // 图片描述补齐：解析中视觉调用失败/超限的图，后台补描述并回写知识块（图片语义全部进入 RAG）
         imageBackfill.backfillImageDescriptions(docId);
@@ -85,7 +77,7 @@ class DocumentParseCompleter {
             return;
         }
         List<String> delIds = staleOld.stream().map(Knowledge::getVectorId)
-                .filter(Objects::nonNull).filter(s -> !s.isBlank()).toList();
+                .filter(x -> x != null).filter(s -> !s.isBlank()).toList();
         if (!delIds.isEmpty()) {
             try {
                 vectorOps.storeOf(docId).delete(delIds);
@@ -102,10 +94,10 @@ class DocumentParseCompleter {
         }
         // 关键词索引同步：删除变更/被删块（best-effort）
         keywordIndexService.deleteChunks(staleOld.stream().map(Knowledge::getId)
-                .filter(Objects::nonNull).toList());
+                .filter(x -> x != null).toList());
         // 附加索引（QA 问法 + 父子子块）随块清理：漏删会残留僵尸问法/子块命中
         vectorOps.deleteExtrasByKnowledge(staleOld.stream().map(Knowledge::getId)
-                .filter(Objects::nonNull).toList(), docId);
+                .filter(x -> x != null).toList(), docId);
         log.info("[{}] 增量清理旧块 {} 个（内容变更/删除）", docId, staleOld.size());
     }
 
@@ -135,14 +127,10 @@ class DocumentParseCompleter {
         return doneDesc;
     }
 
-    private void saveVersion(String docId, AiDocument doc) {
-        // 版本管理：成功解析后版本号 +1 并保存快照
+    private void saveVersion(String docId, AiDocument doc, int newVersion) {
+        // 版本管理：版本号已由原子自增写入，这里只补写快照
         try {
-            int newVersion = (doc.getVersion() == null ? 0 : doc.getVersion()) + 1;
             doc.setVersion(newVersion);
-            documentMapper.update(null, new LambdaUpdateWrapper<AiDocument>()
-                    .eq(AiDocument::getId, docId)
-                    .set(AiDocument::getVersion, newVersion));
             versionService.saveSnapshot(docId, newVersion);
         } catch (Exception e) {
             log.warn("[{}] 保存版本快照失败: {}", docId, e.getMessage());
@@ -165,26 +153,26 @@ class DocumentParseCompleter {
      * 顺带清理 DocxParser 的 docId 级统计（防泄漏）。
      */
     private String parseStatsDesc(String docId, int truncatedChunks, DocumentParser parser) {
-        List<String> parts = new ArrayList<>();
+        String out = "";
         if (truncatedChunks > 0) {
-            parts.add("块截断" + truncatedChunks + "块");
+            out = "块截断" + truncatedChunks + "块";
         }
         if (parser instanceof DocxParser dp) {
             try {
-                Map<String, Integer> ps = dp.statsOf(docId);
-                if (ps.getOrDefault("truncated", 0) > 0) {
-                    parts.add("图片截断" + ps.get("truncated") + "张");
-                }
-                if (ps.getOrDefault("typeSkipped", 0) > 0) {
-                    parts.add("跳过不支持的图片" + ps.get("typeSkipped") + "张");
-                }
-                if (ps.getOrDefault("persistFailed", 0) > 0) {
-                    parts.add("图片落盘失败" + ps.get("persistFailed") + "张");
-                }
+                var ps = dp.statsOf(docId);
+                out = joinPart(out, ps.getOrDefault("truncated", 0), "图片截断", "张");
+                out = joinPart(out, ps.getOrDefault("typeSkipped", 0), "跳过不支持的图片", "张");
+                out = joinPart(out, ps.getOrDefault("persistFailed", 0), "图片落盘失败", "张");
             } finally {
                 dp.clearStats(docId);
             }
         }
-        return String.join("，", parts);
+        return out;
+    }
+
+    private static String joinPart(String out, int count, String label, String unit) {
+        if (count <= 0) { return out; }
+        String part = label + count + unit;
+        return out.isEmpty() ? part : out + "，" + part;
     }
 }

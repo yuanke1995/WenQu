@@ -3,6 +3,7 @@ package com.wenqu.ai.service.document;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.model.AiDocument;
@@ -66,6 +67,22 @@ public class DocumentParseState {
 
     public void clearProgress(String docId) {
         progressGuard.remove(docId);
+    }
+
+    /**
+     * 解析成功收口：终态回写 + 版本号原子自增同一事务（写失败整体回滚，不留下半成品状态）。
+     * @return 自增后的版本号
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public int completeAndBumpVersion(String docId, int chunkCount) {
+        documentMapper.update(null, new LambdaUpdateWrapper<AiDocument>()
+                .eq(AiDocument::getId, docId)
+                .set(AiDocument::getChunkCount, chunkCount)
+                .set(AiDocument::getStatus, 0)
+                .set(AiDocument::getFailReason, null)
+                .setSql("version = COALESCE(version, 0) + 1"));
+        AiDocument fresh = documentMapper.selectById(docId);
+        return fresh != null && fresh.getVersion() != null ? fresh.getVersion() : 0;
     }
 
     /**

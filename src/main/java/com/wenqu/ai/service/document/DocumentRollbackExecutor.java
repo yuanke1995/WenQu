@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
@@ -39,6 +40,7 @@ public class DocumentRollbackExecutor {
     private final DocumentVectorOps vectorOps;
     private final DocumentRollbackBlockBuilder blockBuilder;
     private final DocumentParseState parseState;
+    private final TransactionTemplate transactionTemplate;
 
     /**
      * 回滚到指定版本：先全量向量化快照内容（用最终 id 直接写入：与当前行同 id 的块自动覆盖旧向量、快照新增 id 落新向量），
@@ -66,13 +68,13 @@ public class DocumentRollbackExecutor {
         // 2. 先向量化（最终 id 直接写入）。任一批重试一次后仍失败 → 恢复原向量并抛错，当前内容保持可用
         vectorizeSnapshot(docId, blocks.aiDocs);
 
-        // 3. 行级切换（全为本地幂等操作）：删不在快照中的旧向量与旧行 → 按快照原 id 重建行 → 关键词索引
+        // 3+4. 行级切换与文档/版本更新必须在同一事务：中途失败不能留下「旧行删了、新行没插全」的半成品
         List<Knowledge> currentRows = knowledgeMapper.selectList(
                 new LambdaQueryWrapper<Knowledge>().eq(Knowledge::getDocId, docId));
-        switchRows(docId, blocks.rebuilt, currentRows);
-
-        // 4. 更新文档状态 + 清理较新版本行
-        updateDocumentAndVersions(docId, doc, version, blocks.snapshotSize);
+        transactionTemplate.executeWithoutResult(status -> {
+            switchRows(docId, blocks.rebuilt, currentRows);
+            updateDocumentAndVersions(docId, doc, version, blocks.snapshotSize);
+        });
         keywordIndexService.indexChunks(blocks.rebuilt); // 关键词索引同步：写入重建块（best-effort）
 
         // QA/子块附加索引重建：回滚后块内容变了（且块 id 可能换），旧索引全量作废按回滚后内容重建
@@ -135,7 +137,8 @@ public class DocumentRollbackExecutor {
             try {
                 vectorOps.storeOf(docId).delete(staleVectorIds);
             } catch (Exception e) {
-                log.warn("[{}] 回滚删除多余向量失败: {}", docId, e.getMessage());
+                log.error("[FAIL-LOUD] [{}] 回滚删除多余向量失败（需重解析/重建该文档补齐）: {}",
+                        docId, e.getMessage());
             }
         }
         knowledgeMapper.physicalDeleteByDocId(docId);
