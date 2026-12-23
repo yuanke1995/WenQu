@@ -61,10 +61,9 @@ const open = ref(false)
 const runs = computed(() => subagentRunsOf(props.msg))
 const runningCount = computed(() => runs.value.filter(r => r.running).length)
 
-// 团队开关：只读、只在这里用来决定显隐；20s 兜底轮询（与 TeamPill 同一档），团队事件/换会话时重拉。
+// 团队开关：只读、只在这里用来决定显隐；由 wq:team-event（含开关切换派发）与换会话驱动，不再定时轮询。
 // 读不到一律按「关」——宁可多挂一颗，也不要因为一次失败把进度藏掉。
 const teamOn = ref(false)
-let teamTimer = null
 async function loadTeam () {
   if (!props.sessionId) { teamOn.value = false; return }
   try {
@@ -75,7 +74,6 @@ async function loadTeam () {
 function onTeamEvent () { loadTeam() }
 function onMountedTeam () {
   loadTeam()
-  if (!teamTimer) teamTimer = window.setInterval(loadTeam, 20000)
   window.addEventListener('wq:team-event', onTeamEvent)
 }
 watch(() => props.sessionId, onMountedTeam, { immediate: true })
@@ -113,7 +111,6 @@ watch(runningCount, n => {
 }, { immediate: true })
 onBeforeUnmount(() => {
   if (releaseTick) releaseTick()
-  if (teamTimer) { window.clearInterval(teamTimer); teamTimer = null }
   window.removeEventListener('wq:team-event', onTeamEvent)
   document.removeEventListener('click', onDocClick, true)
 })

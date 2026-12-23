@@ -90,6 +90,7 @@ export async function toggleTeam (sid, enabled) {
     cacheEnabled(uidSync(), sid, enabled)
   }
   await loadTeam(sid, { force: true })
+  try { window.dispatchEvent(new CustomEvent('wq:team-event')) } catch (e) { /* 无 window 时忽略 */ }
 }
 
 /** @param {string} rootId @param {any} member @param {string} text */
