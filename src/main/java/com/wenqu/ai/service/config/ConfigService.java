@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 import com.wenqu.ai.vo.config.ConfigParseRequest;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.ConfigSchemaService;
-import com.wenqu.ai.mapper.ConfigMapper;
 import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.vo.config.ConfigDriftVo;
 import com.wenqu.ai.service.knowledge.KeywordIndexService;
@@ -73,7 +72,7 @@ public class ConfigService {
      * flush 节流、consolidation 上限、硬上限都烤在常驻 HarnessAgent 实例里，不重建就会
      * 「管理员关了总闸，旧会话还在写」。监听器只标记实例失效，不阻塞保存。
      */
-    public ConfigService(ConfigMapper configMapper, AppProperties properties, Environment environment,
+    public ConfigService(ConfigStore store, AppProperties properties, Environment environment,
                          RedisUtil redisUtil, RedisProperties redisProperties,
                          @org.springframework.context.annotation.Lazy KeywordIndexService keywordIndexService,
                          ConfigCryptoService crypto,
@@ -83,7 +82,7 @@ public class ConfigService {
         this.crypto = crypto;
         this.schema = schema;
         this.defaultsSeeder = defaultsSeeder;
-        this.store = new ConfigStore(configMapper);
+        this.store = store;
         this.migration = new ConfigMigrationSupport(store, schema, defaultsSeeder);
         this.redisSync = new ConfigRedisSync(redisUtil, redisProperties);
         this.propertiesSynchronizer = new ConfigPropertiesSynchronizer(properties);
@@ -726,9 +725,11 @@ public class ConfigService {
     }
 
     private void persistUpdates(Map<String, String> updates) {
-        for (var kv : updates.entrySet()) {
-            store.save(kv.getKey(), kv.getValue(), schema.help(kv.getKey()));
+        if (updates.isEmpty()) {
+            return;
         }
+        // 多键写库同一事务（ConfigStore.saveAll 上 @Transactional）：中途失败不留半成品；缓存与广播等提交后再动
+        store.saveAll(updates, schema::help);
     }
 
     private boolean detectEngineSwitch(Map<String, String> updates) {

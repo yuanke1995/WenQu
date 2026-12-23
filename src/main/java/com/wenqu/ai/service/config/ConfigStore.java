@@ -3,6 +3,9 @@ package com.wenqu.ai.service.config;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.ConfigMapper;
 import com.wenqu.ai.model.Config;
@@ -12,6 +15,7 @@ import com.wenqu.ai.model.Config;
  *
  * <p>从 {@link ConfigService} 拆出，把 MyBatis 实体与查询包装器收敛在一处，业务侧只面对键值。</p>
  */
+@Component
 class ConfigStore {
 
     private final ConfigMapper configMapper;
@@ -58,6 +62,14 @@ class ConfigStore {
         } else {
             c.setConfigValue(value);
             configMapper.updateById(c);
+        }
+    }
+
+    /** 多键写库同一事务：中途失败整体回滚，不留下改了一半的配置。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void saveAll(Map<String, String> updates, Function<String, String> remarkOf) {
+        for (Map.Entry<String, String> kv : updates.entrySet()) {
+            save(kv.getKey(), kv.getValue(), remarkOf.apply(kv.getKey()));
         }
     }
 
