@@ -131,6 +131,8 @@
 
       <!-- 团队任务条：仅在团队开启且有名册时显示（头像簇 / 进度 / 待确认 / 打开协作台） -->
       <TeamStrip v-if="!store.memberViewRoot" />
+      <!-- 成员会话页：收件箱队列条（排队中/本轮已读/取消），与团队面板读同一份投影 -->
+      <MemberInboxBar v-if="store.memberViewRoot" :root-id="store.memberViewRoot" :member-session-id="store.currentSessionId || ''" />
       <!-- 消息流（历史错误卡 / 欢迎页 / 逐轮气泡 / 回到底部）：DOM 与 scoped 样式见
            chatpage/ChatMessageList.vue；父页通过 provide('chatCtx') 交出上下文 -->
       <ChatMessageList />
@@ -178,6 +180,7 @@ import SkillContentModal from '../../components/SkillContentModal.vue'
 import SubagentPill from '../../components/SubagentPill.vue'
 import TeamStrip from '../../components/team/TeamStrip.vue'
 import TeamMemberDrawer from '../../components/team/TeamMemberDrawer.vue'
+import MemberInboxBar from '../../components/team/MemberInboxBar.vue'
 import { CloseOutlined, DownOutlined, FolderOpenOutlined, InfoCircleOutlined, SearchOutlined, ShareAltOutlined, UpOutlined } from '@ant-design/icons-vue'
 import { inject } from 'vue'
 import MobileChatHead from '../../h5/MobileChatHead.vue'

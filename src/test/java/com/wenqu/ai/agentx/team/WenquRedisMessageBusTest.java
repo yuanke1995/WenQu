@@ -73,4 +73,36 @@ class WenquRedisMessageBusTest {
         bus.publish("chan", Map.of("a", 1)).block();
         verify(redisUtil).publish("chan", JSON.toJSONString(Map.of("a", 1)));
     }
+
+    @Test
+    void inboxDrainRunsBoundInterceptor() {
+        bus.bindInboxDrain((sid, drained) -> List.of());
+        when(redisUtil.listLeftPop("agentscope:inbox:s1")).thenReturn("{\"id\":\"i1\"}", (String) null);
+
+        assertThat(bus.inboxDrain("s1", 10).block()).isEmpty();
+        verify(redisUtil, times(2)).listLeftPop("agentscope:inbox:s1");
+    }
+
+    @Test
+    void inboxQueryAndRemoveUseRawList() {
+        String one = JSON.toJSONString(Map.of("id", "i1"));
+        String two = JSON.toJSONString(Map.of("id", "i2"));
+        when(redisUtil.listSize("agentscope:inbox:s1")).thenReturn(2L);
+        when(redisUtil.listRange("agentscope:inbox:s1")).thenReturn(List.of(one, two));
+        when(redisUtil.listRemove("agentscope:inbox:s1", two)).thenReturn(1L);
+
+        assertThat(bus.inboxHasPending("s1")).isTrue();
+        assertThat(bus.inboxPayloadIds("s1")).containsExactly("i1", "i2");
+        assertThat(bus.removeFromInbox("s1", "i2")).isTrue();
+        verify(redisUtil).listRemove("agentscope:inbox:s1", two);
+        assertThat(bus.removeFromInbox("s1", "nope")).isFalse();
+    }
+
+    @Test
+    void wakeupDelegatesToBoundHandler() {
+        StringBuilder got = new StringBuilder();
+        bus.bindWakeup((uid, sid, aid) -> got.append(uid).append("/").append(sid).append("/").append(aid));
+        bus.enqueueWakeup("u1", "s1", "a1").block();
+        assertThat(got.toString()).isEqualTo("u1/s1/a1");
+    }
 }

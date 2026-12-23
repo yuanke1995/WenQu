@@ -9,6 +9,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.agent.hitl.HitlCardService;
 import com.wenqu.ai.agent.team.AgentTeamService;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
+import com.wenqu.ai.agentx.team.TeamInboxLedger;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
 import com.wenqu.ai.agentx.team.WenquTeamGateway;
 import com.wenqu.ai.common.BizException;
@@ -21,6 +22,8 @@ import com.wenqu.ai.vo.team.TeamDrainVo;
 import com.wenqu.ai.vo.team.TeamEnabledVo;
 import com.wenqu.ai.vo.team.TeamFeedVo;
 import com.wenqu.ai.vo.team.TeamInterruptVo;
+import com.wenqu.ai.vo.team.TeamInboxDropVo;
+import com.wenqu.ai.vo.team.TeamInboxVo;
 import com.wenqu.ai.vo.team.TeamMemberVo;
 import com.wenqu.ai.vo.team.TeamMessageVo;
 import com.wenqu.ai.vo.team.TeamPendingItemVo;
@@ -42,6 +45,7 @@ public class TeamWebService {
     private final TeamMemberLiveFeed liveFeed;
     private final HitlCardService hitlCards;
     private final TeamFeedService teamFeedService;
+    private final TeamInboxLedger inboxLedger;
 
     public ResultJson<TeamEnabledVo> isEnabled(String sessionId) {
         String uid = RequestUser.uid();
@@ -160,6 +164,23 @@ public class TeamWebService {
         }
         items.sort(Comparator.comparingLong(TeamPendingItemVo::createdAt).reversed());
         return ResultJson.ok(new TeamPendingVo(items));
+    }
+
+
+    /** 收件箱队列投影：QUEUED 全量 + 最近 APPLIED；可按目标成员会话过滤。 */
+    public ResultJson<TeamInboxVo> inbox(String rootId, String memberSessionId, boolean includeApplied,
+                                         int limit) {
+        String uid = RequestUser.uid();
+        sessionService.assertOwned(rootId, uid);
+        String member = memberSessionId == null || memberSessionId.isBlank() ? null : memberSessionId.trim();
+        return ResultJson.ok(inboxLedger.queue(rootId, member, includeApplied, limit));
+    }
+
+    /** 取消一条仍在排队的收件箱项（CAS + 移出 Redis inbox；保留 DROPPED 审计行）。 */
+    public ResultJson<TeamInboxDropVo> dropInbox(String rootId, String itemId) {
+        String uid = RequestUser.uid();
+        sessionService.assertOwned(rootId, uid);
+        return ResultJson.ok(new TeamInboxDropVo(inboxLedger.drop(rootId, itemId)));
     }
 
     private Session requireMember(String rootId, String memberId, String uid) {

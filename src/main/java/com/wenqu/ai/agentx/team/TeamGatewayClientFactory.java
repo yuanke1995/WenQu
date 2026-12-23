@@ -32,11 +32,6 @@ final class TeamGatewayClientFactory {
                     public void shutdown(String root, String memberName) {
                         gateway.shutdownMemberSession(root, memberName);
                     }
-
-                    @Override
-                    public void wake(String root, String memberName, String message) {
-                        gateway.wakeMember(root, memberName, message);
-                    }
                 }, sessionLiveHub);
     }
 }

@@ -60,6 +60,11 @@ public class ChatService {
         turnRunner.chat(cmd, emitter);
     }
 
+    /** 团队收件箱唤醒的起轮入口：抢不到轮锁返回 false（不落拒绝气泡）；队列由调度器保留。 */
+    public boolean tryTeamWake(ChatCommand cmd, SseEmitter emitter) {
+        return turnRunner.tryTeamWake(cmd, emitter);
+    }
+
     /**
      * 同步预检（HTTP 400）就把这一问挡下时的留痕：400 照旧由调用方抛，但那一问要留在对话里并带上原因。
      * <p>与 {@code rejectTurn} 同一条口径，区别只是这条路没有 SSE 通道可发帧——前端拿 400 的 msg

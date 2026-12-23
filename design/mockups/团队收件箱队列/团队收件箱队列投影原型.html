@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>问渠 · 团队收件箱队列投影原型</title>
+<style>
+:root {
+  --app-bg: #f7f8fa; --app-panel: #ffffff; --app-panel-2: #fafbfc; --app-panel-3: #f2f4f7;
+  --app-border: #e6e9ed; --app-border-strong: #d8dde3;
+  --app-text: #1f2329; --app-text2: #5f6570; --app-text3: #98a0aa;
+  --app-accent: #2e6be6; --app-accent-weak: #eef2f7; --app-accent-border: #bcd0f7;
+  --app-danger: #d4552e; --app-danger-text: #cf1322; --app-danger-weak: #fff2f0; --app-danger-border: #ffccc7;
+  --app-ok: #3b8f4e; --app-ok-weak: #eaf5ec;
+  --app-warn: #c77c14; --app-warn-weak: #faf3e6; --app-warn-border: #f0dfb6; --app-warn-text: #a3691b;
+  --app-shadow-sm: 0 1px 2px rgba(16,24,40,.04);
+  --app-shadow: 0 3px 12px rgba(16,24,40,.07);
+  --app-shadow-lg: 0 12px 32px rgba(16,24,40,.12);
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --team-grad: linear-gradient(135deg, #8B7CF6, #6D28D9);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: var(--font); background: #eef0f3; color: var(--app-text); font-size: 13px;
+  line-height: 1.65; -webkit-font-smoothing: antialiased; }
+button { font-family: var(--font); cursor: pointer; }
+svg { display: block; }
+
+.report { max-width: 1380px; margin: 26px auto 60px; background: var(--app-panel);
+  border: 1px solid var(--app-border); border-radius: 16px; box-shadow: var(--app-shadow-lg); overflow: hidden; }
+.cover { padding: 32px 42px 24px; border-bottom: 1px solid var(--app-border);
+  background: linear-gradient(180deg, #fbfcff, #fff); }
+.eyebrow { font-family: var(--mono); font-size: 10.5px; letter-spacing: .16em; color: var(--app-accent); text-transform: uppercase; }
+.cover h1 { margin: 10px 0 0; font-size: 24px; line-height: 1.3; letter-spacing: -.01em; font-weight: 700; }
+.lede { max-width: 1040px; margin: 10px 0 0; color: var(--app-text2); font-size: 12.5px; line-height: 1.85; }
+.meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.meta-chip { font-size: 11px; color: var(--app-text2); border: 1px solid var(--app-border);
+  background: var(--app-panel); border-radius: 999px; padding: 3px 11px; }
+.meta-chip b { color: var(--app-text); font-weight: 600; }
+.points { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 26px; margin-top: 16px; padding: 14px 16px;
+  background: #faf9ff; border: 1px solid #e9e6fa; border-radius: 12px; }
+.point { display: flex; gap: 8px; font-size: 12px; color: var(--app-text2); line-height: 1.65; }
+.point b { color: #4c3bb8; flex: none; font-weight: 650; }
+.point span b { color: var(--app-text); }
+
+.scene { padding: 24px 38px 30px; border-bottom: 1px solid var(--app-border); }
+.scene:last-child { border-bottom: 0; }
+.scene-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 3px; }
+.scene-no { font-family: var(--mono); font-size: 10.5px; color: var(--app-accent); letter-spacing: .08em; }
+.scene-title { font-size: 15.5px; font-weight: 650; }
+.scene-desc { color: var(--app-text2); font-size: 12.5px; margin: 2px 0 14px; max-width: 1080px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.tb-label { font-size: 11.5px; color: var(--app-text3); margin-right: 2px; }
+.tb-btn { height: 28px; padding: 0 11px; border: 1px solid var(--app-border); background: var(--app-panel);
+  border-radius: 8px; font-size: 12px; color: var(--app-text2); }
+.tb-btn:hover { border-color: var(--app-border-strong); color: var(--app-text); }
+.tb-btn.on { border-color: var(--app-accent-border); background: var(--app-accent-weak); color: var(--app-accent); font-weight: 600; }
+.tb-btn.primary { border-color: #c7bff5; background: #f4f2ff; color: #5b47c6; }
+.tb-btn.danger { border-color: var(--app-danger-border); background: var(--app-danger-weak); color: var(--app-danger-text); }
+.tb-sep { width: 1px; height: 18px; background: var(--app-border); margin: 0 3px; }
+
+/* ============ 应用骨架 ============ */
+.app-frame { width: 1280px; max-width: 100%; height: 820px; margin: 0 auto; background: var(--app-bg);
+  border: 1px solid var(--app-border-strong); border-radius: 14px; overflow: hidden; display: flex;
+  position: relative; box-shadow: var(--app-shadow-lg); font-size: 12.5px; }
+.app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--app-bg); }
+.chat-head { height: 46px; flex: none; border-bottom: 1px solid var(--app-border); background: var(--app-panel);
+  display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+.back-btn { border: 1px solid #ddd6fe; background: #fff; color: #7c3aed; border-radius: 8px;
+  padding: 4px 10px; font-size: 12px; }
+.member-origin-tag { font-size: 11.5px; color: var(--app-text2); }
+.chat-title { font-size: 13.5px; font-weight: 600; margin-left: 4px; }
+.chat-body { flex: 1; min-height: 0; display: flex; }
+.chat-col { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.msgs { flex: 1; min-height: 0; overflow: auto; padding: 18px 26px 10px; display: flex; flex-direction: column; gap: 16px; }
+.msg-user { align-self: flex-end; max-width: 80%; background: #e9f0fd; color: #1d2b45; border: 1px solid #d6e2fb;
+  border-radius: 12px 12px 4px 12px; padding: 9px 13px; font-size: 12.5px; line-height: 1.7; }
+.msg-ai { display: flex; gap: 10px; align-items: flex-start; }
+.ai-av { width: 28px; height: 28px; border-radius: 8px; flex: none; background: linear-gradient(135deg, #5B8DEF, #2A5FE0);
+  color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+.ai-body { min-width: 0; max-width: 86%; }
+.ai-name { font-size: 11.5px; color: var(--app-text3); margin-bottom: 3px; }
+.ai-name .model-pill { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid var(--app-border);
+  border-radius: 5px; font-size: 10px; color: var(--app-text3); background: var(--app-panel); }
+.ai-text { font-size: 13px; line-height: 1.78; color: var(--app-text); }
+.ai-text p { margin: 0 0 6px; }
+.ai-text p:last-child { margin-bottom: 0; }
+.ai-meta { margin-top: 6px; font-size: 10.5px; color: var(--app-text3); }
+.composer-wrap { padding: 8px 26px 16px; }
+.composer { background: var(--app-panel); border: 1px solid var(--app-border-strong); border-radius: 13px;
+  box-shadow: var(--app-shadow-sm); padding: 10px 12px 8px; }
+.composer .ph { color: var(--app-text3); font-size: 12.5px; padding: 2px 2px 10px; }
+.composer-bar { display: flex; align-items: center; gap: 6px; }
+.pill { height: 24px; padding: 0 9px; border: 1px solid var(--app-border); border-radius: 7px; background: var(--app-panel);
+  font-size: 11px; color: var(--app-text2); display: inline-flex; align-items: center; }
+.send-btn { margin-left: auto; height: 28px; padding: 0 14px; border: none; border-radius: 8px;
+  background: var(--app-accent); color: #fff; font-size: 12px; font-weight: 600; }
+
+/* 右栏团队面板 */
+.rail { width: 330px; flex: none; border-left: 1px solid var(--app-border); background: var(--app-panel);
+  display: flex; flex-direction: column; }
+.rail-tabs { height: 44px; flex: none; border-bottom: 1px solid var(--app-border); display: flex; align-items: center;
+  gap: 2px; padding: 0 12px; font-size: 12px; color: var(--app-text2); }
+.rail-tab { height: 28px; padding: 0 10px; border-radius: 7px; display: inline-flex; align-items: center; }
+.rail-tab.on { background: var(--app-panel-3); color: var(--app-text); font-weight: 600; }
+.rail-body { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.card { border: 1px solid var(--app-border); background: var(--app-panel); border-radius: 12px; }
+.card-hd { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; }
+.card-t { font-size: 12.5px; font-weight: 650; }
+.card-meta { margin-left: auto; font-size: 11px; color: var(--app-text3); }
+.mem-row { display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-top: 1px solid var(--app-border); }
+.mem-row:first-of-type { border-top: 0; }
+.avatar { width: 28px; height: 28px; border-radius: 8px; flex: none; display: flex; align-items: center;
+  justify-content: center; font-size: 12px; font-weight: 650; color: #3a4660; background: #e8ecf5; }
+.avatar.lead { background: linear-gradient(135deg, #5B8DEF, #2A5FE0); color: #fff; }
+.mem-main { min-width: 0; flex: 1; }
+.mem-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mem-name { font-size: 12.5px; font-weight: 600; }
+.tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px;
+  font-size: 10px; border: 1px solid var(--app-border); background: var(--app-panel-2); color: var(--app-text2); }
+.tag.root { color: #7c3aed; border-color: #ddd6fe; background: #f5f3ff; }
+.tag.code { font-family: var(--mono); }
+.tag.warn { color: var(--app-warn-text); border-color: var(--app-warn-border); background: var(--app-warn-weak); }
+.tag.ok { color: var(--app-ok); border-color: #cde8d3; background: var(--app-ok-weak); }
+.tag.inbox { color: var(--app-accent); border-color: var(--app-accent-border); background: var(--app-accent-weak); font-weight: 600; }
+.mem-sub { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 11px; color: var(--app-text3); }
+.mem-state { display: inline-flex; align-items: center; gap: 4px; }
+.mem-state i { width: 6px; height: 6px; border-radius: 50%; background: var(--app-text3); display: inline-block; }
+.mem-state.run i { background: var(--app-ok); box-shadow: 0 0 0 3px rgba(59,143,78,.15); }
+.mem-acts { display: flex; gap: 4px; }
+.iact { width: 26px; height: 26px; border: 1px solid var(--app-border); border-radius: 7px; background: var(--app-panel);
+  color: var(--app-text2); font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+.iact:hover { border-color: var(--app-border-strong); background: var(--app-panel-2); }
+.lead-inbox { border-top: 1px solid var(--app-border); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.lead-inbox-hd { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--app-text2); }
+
+/* ============ 收件箱队列条（核心组件） ============ */
+.inbox-dock { border: 1px solid var(--app-border); border-radius: 12px; background: var(--app-panel);
+  box-shadow: var(--app-shadow-sm); overflow: hidden; }
+.inbox-dock.compact { border-radius: 10px; }
+.inbox-hd { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: var(--app-panel-2);
+  border-bottom: 1px solid var(--app-border); }
+.inbox-hd .ic { width: 20px; height: 20px; border-radius: 6px; background: var(--app-accent-weak); color: var(--app-accent);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex: none; }
+.inbox-t { font-size: 12px; font-weight: 650; }
+.inbox-count { font-size: 11px; color: var(--app-text3); }
+.inbox-count b { color: var(--app-accent); font-weight: 650; }
+.inbox-hd-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.inbox-toggle { border: none; background: transparent; color: var(--app-text3); font-size: 11px; padding: 2px 4px; }
+.inbox-toggle:hover { color: var(--app-text2); }
+.chk { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--app-text2); cursor: pointer; user-select: none; }
+.chk input { accent-color: var(--app-accent); margin: 0; }
+.inbox-list { display: flex; flex-direction: column; }
+.inbox-item { display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; border-top: 1px solid var(--app-border); }
+.inbox-item:first-child { border-top: 0; }
+.inbox-item.applied { background: #fcfdfc; }
+.inbox-item.applied .ii-text { color: var(--app-text2); }
+.ii-kind { flex: none; margin-top: 1px; }
+.kind-pill { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 6px;
+  font-size: 10px; font-weight: 600; border: 1px solid transparent; white-space: nowrap; }
+.kind-pill.spawn { color: #5b47c6; background: #f4f2ff; border-color: #e4dffb; }
+.kind-pill.assign { color: #1e66c7; background: #edf4ff; border-color: #d3e3fb; }
+.kind-pill.message { color: #1f7a52; background: #ecf8f1; border-color: #cfeadd; }
+.kind-pill.broadcast { color: #8a5a12; background: #fbf4e6; border-color: #f0dfb6; }
+.kind-pill.settled { color: #6b4a9b; background: #f7f2fc; border-color: #e6d8f5; }
+.kind-pill.panel { color: #4b5563; background: #f3f4f6; border-color: #e5e7eb; }
+.ii-main { min-width: 0; flex: 1; }
+.ii-text { font-size: 12px; line-height: 1.6; color: var(--app-text); word-break: break-word; }
+.ii-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 4px;
+  font-size: 10.5px; color: var(--app-text3); }
+.ii-meta .from { color: var(--app-text2); }
+.ii-status { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border-radius: 5px;
+  font-size: 10px; font-weight: 600; }
+.ii-status.queued { color: var(--app-warn-text); background: var(--app-warn-weak); border: 1px solid var(--app-warn-border); }
+.ii-status.applied { color: var(--app-ok); background: var(--app-ok-weak); border: 1px solid #cde8d3; }
+.ii-status.dropped { color: var(--app-text3); background: var(--app-panel-3); border: 1px solid var(--app-border); }
+.ii-status.failed { color: var(--app-danger-text); background: var(--app-danger-weak); border: 1px solid var(--app-danger-border); }
+.ii-act { flex: none; }
+.ii-drop { height: 24px; padding: 0 8px; border: 1px solid var(--app-border); border-radius: 7px;
+  background: var(--app-panel); color: var(--app-text2); font-size: 11px; }
+.ii-drop:hover { border-color: var(--app-danger-border); color: var(--app-danger-text); background: var(--app-danger-weak); }
+.inbox-empty { padding: 16px 12px; text-align: center; font-size: 11.5px; color: var(--app-text3); }
+.inbox-skeleton { padding: 11px 12px; display: flex; flex-direction: column; gap: 8px; }
+.sk-line { height: 10px; border-radius: 5px; background: linear-gradient(90deg, #eef0f3 25%, #f6f7f9 50%, #eef0f3 75%);
+  background-size: 200% 100%; animation: sk 1.2s ease-in-out infinite; }
+@keyframes sk { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.inbox-error { padding: 14px 12px; display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: var(--app-danger-text);
+  background: #fffaf9; }
+.inbox-denied { padding: 16px 12px; text-align: center; font-size: 11.5px; color: var(--app-text2); }
+.inbox-denied b { display: block; color: var(--app-text); font-size: 12px; margin-bottom: 3px; }
+.mini-retry { height: 24px; padding: 0 9px; border: 1px solid var(--app-border); border-radius: 7px;
+  background: var(--app-panel); color: var(--app-text2); font-size: 11px; margin-left: auto; }
+.ii-added { animation: popIn .28s ease; }
+@keyframes popIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+/* 成员抽屉 */
+.md-mask { position: absolute; inset: 0 330px 0 0; background: rgba(15,23,42,.22); z-index: 5; }
+.member-drawer { position: absolute; top: 0; right: 330px; bottom: 0; width: 520px; max-width: 72%;
+  background: var(--app-panel); border-left: 1px solid var(--app-border-strong);
+  border-right: 1px solid var(--app-border); z-index: 6;
+  display: flex; flex-direction: column; box-shadow: -12px 0 32px rgba(16,24,40,.12); }
+.md-head { padding: 12px 14px 10px; border-bottom: 1px solid var(--app-border); }
+.md-head-top { display: flex; align-items: center; gap: 10px; }
+.md-id { min-width: 0; flex: 1; }
+.md-name { font-size: 13.5px; font-weight: 650; }
+.md-role { font-size: 11px; color: var(--app-text3); }
+.md-acts { display: flex; align-items: center; gap: 4px; }
+.md-x { width: 28px; height: 28px; border: none; background: transparent; color: var(--app-text3); font-size: 17px; border-radius: 7px; }
+.md-x:hover { background: var(--app-panel-3); }
+.md-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.md-switcher { display: flex; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--app-border); background: var(--app-panel-2); }
+.sw { height: 28px; padding: 0 10px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel);
+  font-size: 11.5px; color: var(--app-text2); display: inline-flex; align-items: center; gap: 6px; }
+.sw.on { border-color: var(--app-accent-border); background: var(--app-accent-weak); color: var(--app-accent); font-weight: 600; }
+.sw .sw-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px;
+  padding: 0 4px; border-radius: 999px; background: var(--app-warn-weak); color: var(--app-warn-text); font-size: 10px; font-weight: 700; }
+.md-body { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.md-chat { border: 1px solid var(--app-border); border-radius: 12px; background: var(--app-panel-2);
+  padding: 12px 12px 8px; display: flex; flex-direction: column; gap: 12px; }
+.md-u { align-self: flex-end; max-width: 88%; background: #e9f0fd; border: 1px solid #d6e2fb; color: #1d2b45;
+  border-radius: 10px 10px 4px 10px; padding: 8px 11px; font-size: 12px; }
+.md-a { font-size: 12px; line-height: 1.75; }
+.md-a-name { font-size: 11px; color: var(--app-text3); margin-bottom: 2px; }
+.md-input { border-top: 1px solid var(--app-border); padding: 10px 12px; display: flex; gap: 6px; }
+.md-input input { flex: 1; height: 32px; border: 1px solid var(--app-border-strong); border-radius: 8px;
+  padding: 0 10px; font-size: 12px; outline: none; }
+.md-input input:focus { border-color: var(--app-accent-border); }
+.md-send { height: 32px; padding: 0 12px; border: none; border-radius: 8px; background: var(--app-accent);
+  color: #fff; font-size: 12px; font-weight: 600; }
+
+/* 成员整页 */
+.member-page-bar { padding: 10px 16px 0; }
+.member-msgs { padding: 16px 26px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: 11.5px; color: var(--app-text2); }
+.legend .lg { display: inline-flex; align-items: center; gap: 6px; }
+
+/* 移动端 */
+.mobile-wrap { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.mobile-frame { width: 390px; height: 780px; background: var(--app-bg); border: 1px solid var(--app-border-strong);
+  border-radius: 26px; overflow: hidden; box-shadow: var(--app-shadow-lg); display: flex; flex-direction: column; }
+.m-head { height: 46px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  background: var(--app-panel); border-bottom: 1px solid var(--app-border); }
+.m-body { flex: 1; min-height: 0; overflow: auto; padding: 10px 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.m-composer { flex: none; padding: 8px 10px 12px; border-top: 1px solid var(--app-border); background: var(--app-panel); }
+.m-composer .box { height: 34px; border: 1px solid var(--app-border-strong); border-radius: 10px; padding: 0 10px;
+  display: flex; align-items: center; color: var(--app-text3); font-size: 12px; background: var(--app-panel); }
+.note-card { margin-top: 16px; border: 1px solid var(--app-border); border-radius: 12px; background: var(--app-panel-2);
+  padding: 12px 14px; font-size: 12px; color: var(--app-text2); line-height: 1.8; }
+.note-card b { color: var(--app-text); }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(10px); opacity: 0;
+  background: #1f2329; color: #fff; font-size: 12px; padding: 8px 14px; border-radius: 9px;
+  box-shadow: var(--app-shadow); transition: all .2s ease; pointer-events: none; z-index: 50; }
+.toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="report">
+  <header class="cover">
+    <div class="eyebrow">WenQu · Team Inbox Queue Projection</div>
+    <h1>团队收件箱队列投影原型</h1>
+    <p class="lede">对应《团队消息收件箱与唤醒重构方案》§7：成员的所有待处理输入先进入收件箱账本与框架 inbox，队列条把「排队中 / 本轮已读 / 已取消 / 失败原因」直接投影给用户。活轮已读的项自动退场，不再把唤醒正文伪装成 user 气泡，也不需要第二次补唤醒。</p>
+    <div class="meta-row">
+      <span class="meta-chip">日期 <b>2026-12-23</b></span>
+      <span class="meta-chip">状态 <b>静态可交互原型</b></span>
+      <span class="meta-chip">接口 <b>GET /team/{rootId}/inbox</b> · <b>POST /inbox/{itemId}/drop</b></span>
+      <span class="meta-chip">范围 <b>团队面板 · 成员抽屉 · 成员整页 · 移动端</b></span>
+    </div>
+    <div class="points">
+      <div class="point"><b>01</b><span><b>单一队列投影</b>：成员行、抽屉、成员整页读同一份 <code>inbox</code>；<code>QUEUED</code> 显示「排队中」，被 <code>InboxMiddleware</code> drain 后变「本轮已读」。</span></div>
+      <div class="point"><b>02</b><span><b>取消待消费项</b>：仅 <code>QUEUED</code> 可取消（CAS + Redis LREM），保留 <code>DROPPED</code> 审计行；已读项不能撤回。</span></div>
+      <div class="point"><b>03</b><span><b>实时刷新</b>：投递/消费/取消推 <code>team_inbox</code> 帧，前端复用 <code>EVENTS.TEAM</code> 去抖重拉，不新增轮询。</span></div>
+      <div class="point"><b>04</b><span><b>状态全覆盖</b>：加载中、空队列、加载失败（可重试）、无权限、失败原因（<code>FAILED</code>）均在原型中可切换查看。</span></div>
+    </div>
+  </header>
+
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">SCENE 01</span><span class="scene-title">团队成员列表 + 成员抽屉：待处理角标与收件箱队列条</span></div>
+    <p class="scene-desc">在现有 <code>TeamMemberTab</code> / <code>TeamMemberDrawer</code> 基础上增量：成员行加「待处理 N」角标，抽屉内成员切换标签带队列数，聊天区顶部放可折叠队列条。可操作：模拟新消息、模拟本轮读取、取消排队项、切换显示已读。</p>
+    <div class="toolbar">
+      <span class="tb-label">实时模拟</span>
+      <button class="tb-btn primary" type="button" data-act="add-msg">模拟新消息到达</button>
+      <button class="tb-btn" type="button" data-act="drain">模拟本轮读取</button>
+      <button class="tb-btn" type="button" data-act="add-lead">模拟成员回报（lead 入队）</button>
+      <span class="tb-sep"></span>
+      <span class="tb-label">抽屉成员</span>
+      <button class="tb-btn" type="button" data-act="pick-a" id="pickA">a</button>
+      <button class="tb-btn" type="button" data-act="pick-b" id="pickB">b</button>
+      <span class="tb-sep"></span>
+      <button class="tb-btn" type="button" data-act="open-drawer">打开成员抽屉</button>
+      <button class="tb-btn" type="button" data-act="close-drawer">收起成员抽屉</button>
+    </div>
+    <div class="app-frame">
+      <div class="app-main">
+        <div class="chat-head">
+          <span class="chat-title">让 A 计算 1+1，让 B 计算 2+2</span>
+          <span class="tag ok" style="margin-left:auto">团队已开启</span>
+        </div>
+        <div class="chat-body">
+          <div class="chat-col">
+            <div class="msgs">
+              <div class="msg-user">让 A 计算 1+1，让 B 计算 2+2，分别用 completeTask 提交结果。</div>
+              <div class="msg-ai">
+                <div class="ai-av">问</div>
+                <div class="ai-body">
+                  <div class="ai-name">问渠 <span class="model-pill">deepseek-v4.1-flash-1214</span></div>
+                  <div class="ai-text">
+                    <p>已建好任务板，并把 task-1 / task-2 分别指派给成员 a、b。正在等待成员结果回报。</p>
+                    <p style="color:var(--app-text2);font-size:12px;">成员 a：本轮进行中 · 成员 b：已分配</p>
+                  </div>
+                  <div class="ai-meta">已完成，用时 4.8 秒 · 3 步</div>
+                </div>
+              </div>
+            </div>
+            <div class="composer-wrap">
+              <div class="composer">
+                <div class="ph">给问渠发送消息…</div>
+                <div class="composer-bar">
+                  <span class="pill">团队</span><span class="pill">自动审批</span>
+                  <button class="send-btn" type="button">发送</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <aside class="rail">
+            <div class="rail-tabs">
+              <span class="rail-tab">总览</span>
+              <span class="rail-tab on">成员</span>
+              <span class="rail-tab">任务</span>
+              <span class="rail-tab">动态</span>
+            </div>
+            <div class="rail-body" id="railBody"></div>
+          </aside>
+        </div>
+      </div>
+      <div class="md-mask" id="mdMask" title="关闭成员抽屉" data-act="close-drawer"></div>
+      <aside class="member-drawer" id="memberDrawer"></aside>
+    </div>
+    <div class="legend">
+      <span class="lg"><span class="ii-status queued">排队中</span> 已入账、尚未被本轮 InboxMiddleware 读取</span>
+      <span class="lg"><span class="ii-status applied">本轮已读</span> 已被某轮 drain 进上下文（自动退场）</span>
+      <span class="lg"><span class="ii-status dropped">已取消</span> 仅 QUEUED 允许取消，保留审计</span>
+      <span class="lg"><span class="ii-status failed">投递失败</span> 显示 last_error，可重试/取消</span>
+    </div>
+  </section>
+
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">SCENE 02</span><span class="scene-title">成员会话整页：顶部收件箱队列条 + 状态切换</span></div>
+    <p class="scene-desc">成员会话整页（<code>ChatPage</code> 的 <code>teamRoot/memberName</code> 视图）在消息区上方展示当前成员的队列条；没有待处理项时整条隐藏，不占位。下面可切换加载中 / 空队列 / 加载失败 / 无权限态，核对异常与禁用交互。</p>
+    <div class="toolbar">
+      <span class="tb-label">视图状态</span>
+      <button class="tb-btn on" type="button" data-view="normal">正常</button>
+      <button class="tb-btn" type="button" data-view="loading">加载中</button>
+      <button class="tb-btn" type="button" data-view="empty">空队列</button>
+      <button class="tb-btn" type="button" data-view="error">加载失败</button>
+      <button class="tb-btn" type="button" data-view="denied">无权限</button>
+      <span class="tb-sep"></span>
+      <label class="chk"><input type="checkbox" id="showApplied2"> 显示已读历史</label>
+    </div>
+    <div class="app-frame" style="height:700px;">
+      <div class="app-main">
+        <div class="chat-head">
+          <button class="back-btn" type="button">← 返回主会话</button>
+          <span class="member-origin-tag">团队成员会话</span>
+          <span class="chat-title">a</span>
+        </div>
+        <div class="member-page-bar" id="memberPageDock"></div>
+        <div class="msgs member-msgs" id="memberPageMsgs">
+          <div class="msg-ai">
+            <div class="ai-av" style="background:linear-gradient(135deg,#8B7CF6,#6D28D9)">a</div>
+            <div class="ai-body">
+              <div class="ai-name">a <span class="model-pill">deepseek-v4.1-flash-1214</span></div>
+              <div class="ai-text">
+                <p>我已认领任务 task-1「计算 1+1」，结果为 1+1=2，并已用 completeTask 提交。当前没有其他待办。</p>
+              </div>
+              <div class="ai-meta">完成后回到空闲；队列清空后不会额外补起一轮</div>
+            </div>
+          </div>
+        </div>
+        <div class="composer-wrap">
+          <div class="composer">
+            <div class="ph">给 a 发送消息（走 sendMessage → inbox → 唤醒调度）…</div>
+            <div class="composer-bar"><span class="pill">成员</span><span class="pill">后台轮</span><button class="send-btn" type="button">发送</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="legend">
+      <span class="lg"><b>空状态</b>：队列为空时队列条不渲染（成员页只显示会话）</span>
+      <span class="lg"><b>失败态</b>：保留错误原因并提供「重试」按钮，不清空已有消息区</span>
+      <span class="lg"><b>无权限</b>：非本人查看成员会话时显示归属校验提示，无取消/发送操作</span>
+    </div>
+  </section>
+
+  <section class="scene">
+    <div class="scene-head"><span class="scene-no">SCENE 03</span><span class="scene-title">移动端 390 宽：紧凑队列条</span></div>
+    <p class="scene-desc">窄屏下队列条收成两行以内：标题 + 排队数 + 展开箭头；展开后单列展示，取消按钮保留。与 PC 共用同一份 <code>inbox</code> 数据。</p>
+    <div class="mobile-wrap">
+      <div class="mobile-frame">
+        <div class="m-head">
+          <button class="back-btn" type="button" style="padding:3px 8px;font-size:11px;">← 返回</button>
+          <span class="chat-title" style="font-size:12.5px;">团队成员 · a</span>
+        </div>
+        <div class="m-body" id="mobileBody"></div>
+        <div class="m-composer"><div class="box">给 a 发送消息…</div></div>
+      </div>
+      <div style="flex:1;min-width:320px;">
+        <div class="note-card">
+          <b>交互口径（与方案 §7 一致）</b><br>
+          1. 成员行「待处理 N」只统计 <code>QUEUED</code>；<code>APPLIED</code> 不回退到待处理数。<br>
+          2. 队列条标题显示「排队中 M · 已读 K」；默认折叠展示前 3 条，超出显示「还有 N 条」。<br>
+          3. 取消按钮仅出现在 <code>QUEUED</code> 项；取消后立即从列表移除并 toast「已取消，将不会被模型读到」；接口失败则恢复该项并提示原因。<br>
+          4. 模拟活轮读取：点击后 <code>QUEUED</code> 项变「本轮已读」并带 <code>turn_id</code>；勾选「显示已读历史」可见，不勾选即退场。<br>
+          5. 模拟成员回报（lead 入队）：在团队面板「主助手待处理」卡片出现一条 <code>TASK_SETTLED</code> 项，说明根会话同样走这条队列。<br>
+          6. 真实实现中这些变化由 <code>team_inbox</code> 事件驱动 <code>EVENTS.TEAM</code> 去抖重拉触发，不在前端本地维护状态副本。
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const state = {
+  selected: 'a',
+  drawerOpen: true,
+  showApplied: false,
+  view: 'normal',
+  items: [
+    { id: 'itm-01', target: 'lead', memberName: 'lead', kind: 'SETTLED', label: '任务结果', sender: 'b',
+      text: 'task-2「计算 2+2」completed by b。Result: 2+2=4', status: 'QUEUED', time: '12:26:45', turnId: '', error: '' },
+    { id: 'itm-02', target: 'a', memberName: 'a', kind: 'SPAWN', label: '入队', sender: 'system',
+      text: '你已被加入团队，任务板已有可认领的任务，请查看任务板并认领执行。', status: 'QUEUED', time: '12:26:34', turnId: '', error: '' },
+    { id: 'itm-03', target: 'a', memberName: 'a', kind: 'MESSAGE', label: '成员消息', sender: 'lead',
+      text: '请认领 task-1，计算 1+1，用 completeTask 提交结果。', status: 'QUEUED', time: '12:26:36', turnId: '', error: '' },
+    { id: 'itm-04', target: 'b', memberName: 'b', kind: 'ASSIGN', label: '新任务', sender: 'lead',
+      text: '任务 task-2「计算 2+2」已指派给你。', status: 'QUEUED', time: '12:26:35', turnId: '', error: '' },
+    { id: 'itm-05', target: 'b', memberName: 'b', kind: 'MESSAGE', label: '成员消息', sender: 'lead',
+      text: '请认领 task-2，计算 2+2，用 completeTask 提交结果。', status: 'QUEUED', time: '12:26:36', turnId: '', error: '' },
+    { id: 'itm-06', target: 'a', memberName: 'a', kind: 'ASSIGN', label: '新任务', sender: 'lead',
+      text: '任务 task-1「计算 1+1」已指派给你。', status: 'APPLIED', time: '12:26:35', turnId: 'turn-666c76', error: '' }
+  ]
+}
+let seq = 7
+const $ = s => document.querySelector(s)
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const byTarget = t => state.items.filter(i => i.target === t)
+const queuedOf = t => byTarget(t).filter(i => i.status === 'QUEUED').length
+const visibleOf = t => byTarget(t).filter(i => i.status === 'QUEUED' || (state.showApplied && i.status === 'APPLIED'))
+const timeNow = () => {
+  const d = new Date(); const p = n => String(n).padStart(2, '0')
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+}
+function toast (msg) {
+  const el = $('#toast'); el.textContent = msg; el.classList.add('on')
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), 1900)
+}
+function addItem (target) {
+  const n = seq++
+  const item = target === 'lead'
+    ? { id: 'itm-' + n, target: 'lead', memberName: 'lead', kind: 'SETTLED', label: '任务结果', sender: 'a',
+        text: 'task-1「计算 1+1」completed by a。Result: 1+1=2', status: 'QUEUED', time: timeNow(), turnId: '', error: '' }
+    : { id: 'itm-' + n, target, memberName: target, kind: 'MESSAGE', label: '成员消息', sender: 'lead',
+        text: '请确认当前任务进度，完成后用 completeTask 提交结果。', status: 'QUEUED', time: timeNow(), turnId: '', error: '' }
+  state.items.unshift(item)
+  renderAll(true)
+  toast(target === 'lead' ? '成员回报已入队：主助手待处理 +1' : `新消息已入队：${target} 待处理 +1`)
+}
+function drainActive () {
+  const t = state.selected
+  const qs = state.items.filter(i => i.target === t && i.status === 'QUEUED')
+  if (!qs.length) { toast('当前成员没有排队中的条目'); return }
+  qs.forEach(i => { i.status = 'APPLIED'; i.turnId = 'turn-9f3a21' })
+  renderAll(false)
+  toast(`活轮已读取 ${qs.length} 条：本轮已读，不会补起第二轮`)
+}
+function dropItem (id) {
+  const it = state.items.find(i => i.id === id)
+  if (!it || it.status !== 'QUEUED') return
+  it.status = 'DROPPED'; it.error = '用户取消，未送达'
+  renderAll(false)
+  toast('已取消，将不会被模型读到')
+}
+function selectMember (m) { state.selected = m; state.drawerOpen = true; renderAll(false) }
+
+function itemHtml (i, compact, fresh) {
+  const act = i.status === 'QUEUED'
+    ? `<button class="ii-drop" type="button" data-drop="${esc(i.id)}">取消</button>` : ''
+  const meta = []
+  meta.push(`<span class="from">来自 ${esc(i.sender)}</span>`)
+  meta.push(`<span>${esc(i.time)}</span>`)
+  if (i.status === 'APPLIED' && i.turnId) meta.push(`<span>turn ${esc(i.turnId)}</span>`)
+  if (i.status === 'FAILED' && i.error) meta.push(`<span style="color:var(--app-danger-text)">${esc(i.error)}</span>`)
+  if (i.status === 'DROPPED' && i.error) meta.push(`<span>${esc(i.error)}</span>`)
+  const statusText = { QUEUED: '排队中', APPLIED: '本轮已读', DROPPED: '已取消', FAILED: '投递失败' }[i.status] || i.status
+  return `<div class="inbox-item ${i.status === 'APPLIED' ? 'applied' : ''} ${fresh ? 'ii-added' : ''}" data-id="${esc(i.id)}">
+    <div class="ii-kind"><span class="kind-pill ${esc(i.kind.toLowerCase())}">${esc(i.label)}</span></div>
+    <div class="ii-main">
+      <div class="ii-text">${esc(i.text)}</div>
+      <div class="ii-meta"><span class="ii-status ${esc(i.status.toLowerCase())}">${statusText}</span>${meta.join('')}</div>
+    </div>
+    ${compact ? '' : `<div class="ii-act">${act}</div>`}
+  </div>`
+}
+function dockHtml (target, opts = {}) {
+  const compact = !!opts.compact
+  const items = visibleOf(target)
+  const queued = queuedOf(target)
+  const applied = byTarget(target).filter(i => i.status === 'APPLIED').length
+  if (state.view === 'empty' && target === state.selected) return ''
+  if (opts.hideWhenEmpty && state.view === 'normal' && queued === 0 && !(state.showApplied && applied)) return ''
+  let body = ''
+  if (state.view === 'loading') {
+    body = `<div class="inbox-skeleton"><div class="sk-line" style="width:62%"></div><div class="sk-line" style="width:88%"></div><div class="sk-line" style="width:45%"></div></div>`
+  } else if (state.view === 'error') {
+    body = `<div class="inbox-error"><span>收件箱加载失败：会话状态存储暂不可用</span><button class="mini-retry" type="button" data-retry>重试</button></div>`
+  } else if (state.view === 'denied') {
+    body = `<div class="inbox-denied"><b>无权查看该成员收件箱</b>仅会话归属人可查看队列；成员会话内容不受影响。</div>`
+  } else if (!items.length) {
+    body = `<div class="inbox-empty">队列已清空：没有待处理消息，也不会补起额外轮次</div>`
+  } else {
+    body = items.map(i => itemHtml(i, compact, opts.freshId === i.id)).join('')
+  }
+  const appliedToggle = `<label class="chk" data-stop><input type="checkbox" ${state.showApplied ? 'checked' : ''} data-toggle-applied> 显示已读</label>`
+  return `<div class="inbox-dock ${compact ? 'compact' : ''}">
+    <div class="inbox-hd">
+      <span class="ic">收</span>
+      <span class="inbox-t">收件箱队列</span>
+      <span class="inbox-count">排队中 <b>${queued}</b>${applied ? ` · 已读 ${applied}` : ''}</span>
+      <div class="inbox-hd-right">
+        ${opts.compact ? '' : appliedToggle}
+        <button class="inbox-toggle" type="button" data-toggle-collapse>${opts.collapsed ? '展开 ▾' : '收起 ▴'}</button>
+      </div>
+    </div>
+    <div class="inbox-list" ${opts.collapsed ? 'style="display:none"' : ''}>${body}</div>
+  </div>`
+}
+
+let collapsed = false
+let lastFresh = ''
+
+function renderRail () {
+  const members = [
+    { key: 'a', name: 'a', code: 'a', state: 'run', stateLabel: '执行中', focus: '当前任务：计算 1+1' },
+    { key: 'b', name: 'b', code: 'b', state: '', stateLabel: '空闲', focus: '当前任务：计算 2+2' }
+  ]
+  const rows = members.map(m => {
+    const q = queuedOf(m.key)
+    return `<div class="mem-row">
+      <span class="avatar">${esc(m.name)}</span>
+      <div class="mem-main">
+        <div class="mem-top">
+          <span class="mem-name">${esc(m.name)}</span>
+          <span class="tag code">${esc(m.code)}</span>
+          ${q ? `<span class="tag inbox">待处理 ${q}</span>` : ''}
+        </div>
+        <div class="mem-sub"><span>${esc(m.focus)}</span><span class="mem-state ${m.state}"><i></i>${esc(m.stateLabel)}</span></div>
+      </div>
+      <div class="mem-acts">
+        <button class="iact" type="button" data-act="pick-${m.key}">聊</button>
+        <button class="iact" type="button">停</button>
+      </div>
+    </div>`
+  }).join('')
+  const leadQ = queuedOf('lead')
+  $('#railBody').innerHTML = `
+    <section class="card">
+      <div class="card-hd"><span class="card-t">团队成员</span><span class="card-meta">2 人</span></div>
+      <div class="mem-row">
+        <span class="avatar lead">问</span>
+        <div class="mem-main">
+          <div class="mem-top"><span class="mem-name">问渠</span><span class="tag root">主</span></div>
+          <div class="mem-sub"><span>团队主助手</span></div>
+        </div>
+      </div>
+      ${rows}
+    </section>
+    <section class="card">
+      <div class="card-hd"><span class="card-t">主助手待处理</span><span class="card-meta">lead 收件箱</span></div>
+      <div class="lead-inbox">
+        ${dockHtml('lead', { compact: true })}
+      </div>
+    </section>`
+}
+function renderDrawer () {
+  const m = state.selected
+  const name = m
+  const tags = `<span class="tag">智能体 · 通用助手</span><span class="tag ok">空闲</span>${queuedOf(m) ? `<span class="tag inbox">待处理 ${queuedOf(m)}</span>` : ''}`
+  const switcher = ['a', 'b'].map(k => `<button class="sw ${k === m ? 'on' : ''}" type="button" data-act="pick-${k}">
+    <span class="avatar" style="width:18px;height:18px;font-size:10px;border-radius:5px;">${k}</span>${k}
+    ${queuedOf(k) ? `<span class="sw-badge">${queuedOf(k)}</span>` : ''}
+  </button>`).join('')
+  const chat = m === 'a' ? `
+    <div class="md-chat">
+      <div class="md-a"><div class="md-a-name">a · 成员会话</div>
+        <p style="margin:0 0 6px;">我已认领任务 task-1「计算 1+1」，结果为 1+1=2，并已用 completeTask 提交。</p>
+        <div class="ai-meta" style="color:var(--app-text3);font-size:10.5px;">已用 3 步 / 4.8 秒；本轮消费了 1 条收件箱项</div>
+      </div>
+    </div>` : `
+    <div class="md-chat">
+      <div class="md-a"><div class="md-a-name">b · 成员会话</div>
+        <p style="margin:0 0 6px;">我已认领任务 task-2「计算 2+2」，结果为 2+2=4，并已用 completeTask 提交。</p>
+      </div>
+    </div>`
+  $('#memberDrawer').innerHTML = `
+    <div class="md-head">
+      <div class="md-head-top">
+        <span class="avatar" style="width:32px;height:32px;">${esc(name)}</span>
+        <div class="md-id"><div class="md-name">${esc(name)}</div><div class="md-role">本会话 · 团队成员</div></div>
+        <div class="md-acts"><button class="iact" type="button">停</button><button class="md-x" type="button" data-act="close-drawer">×</button></div>
+      </div>
+      <div class="md-tags">${tags}</div>
+    </div>
+    <div class="md-switcher">${switcher}</div>
+    <div class="md-body">
+      ${dockHtml(m, { freshId: lastFresh })}
+      ${chat}
+    </div>
+    <div class="md-input">
+      <input placeholder="给 ${esc(name)} 发消息…（经收件箱队列投递）" />
+      <button class="md-send" type="button" data-act="add-msg">发送</button>
+    </div>`
+}
+function renderMemberPage () {
+  const dock = dockHtml('a', { hideWhenEmpty: true, freshId: lastFresh })
+  $('#memberPageDock').innerHTML = dock
+}
+function renderMobile () {
+  const dock = dockHtml(state.selected, { compact: true, hideWhenEmpty: true, freshId: lastFresh })
+  const msgs = `<div style="align-self:flex-end;max-width:88%;background:#e9f0fd;border:1px solid #d6e2fb;border-radius:10px 10px 4px 10px;padding:8px 11px;font-size:12px;">请认领 task-1，计算 1+1，用 completeTask 提交结果。</div>
+    <div style="font-size:12px;line-height:1.75;"><div style="font-size:11px;color:var(--app-text3);margin-bottom:2px;">a · 成员会话</div>已认领并完成任务 task-1，结果 1+1=2。</div>`
+  $('#mobileBody').innerHTML = dock + msgs
+}
+function syncToolbar () {
+  $('#pickA').classList.toggle('on', state.selected === 'a')
+  $('#pickB').classList.toggle('on', state.selected === 'b')
+  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.getAttribute('data-view') === state.view))
+  const cb2 = $('#showApplied2'); if (cb2) cb2.checked = state.showApplied
+}
+function syncDrawerVisible () {
+  const mask = $('#mdMask'); const dw = $('#memberDrawer')
+  if (mask) mask.style.display = state.drawerOpen ? '' : 'none'
+  if (dw) dw.style.display = state.drawerOpen ? '' : 'none'
+}
+function renderAll (fresh) {
+  if (fresh) lastFresh = state.items[0] && state.items[0].id
+  else lastFresh = ''
+  renderRail(); renderDrawer(); renderMemberPage(); renderMobile(); syncToolbar(); syncDrawerVisible()
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]')
+  if (t) {
+    const act = t.getAttribute('data-act')
+    if (act === 'add-msg') addItem(state.selected)
+    else if (act === 'add-lead') addItem('lead')
+    else if (act === 'drain') drainActive()
+    else if (act === 'pick-a') selectMember('a')
+    else if (act === 'pick-b') selectMember('b')
+    else if (act === 'open-drawer') { state.drawerOpen = true; renderAll(false) }
+    else if (act === 'close-drawer') { state.drawerOpen = false; renderAll(false) }
+    return
+  }
+  const drop = e.target.closest('[data-drop]')
+  if (drop) { dropItem(drop.getAttribute('data-drop')); return }
+  if (e.target.closest('[data-retry]')) { state.view = 'normal'; renderAll(false); toast('已重新加载收件箱'); return }
+  if (e.target.closest('[data-toggle-collapse]')) { collapsed = !collapsed; renderAll(false); return }
+  const viewBtn = e.target.closest('[data-view]')
+  if (viewBtn) { state.view = viewBtn.getAttribute('data-view'); renderAll(false); return }
+})
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-toggle-applied]') || e.target.id === 'showApplied2') {
+    state.showApplied = e.target.checked
+    renderAll(false)
+  }
+})
+renderAll(false)
+</script>
+</body>
+</html>

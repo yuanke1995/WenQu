@@ -43,7 +43,7 @@ class TeamMemberOperations {
     private final WenquMysqlBaseStore store;
     private final SessionService sessionService;
     private final AgentService agentService;
-    private final TeamWakeService teamWakeService;
+    private final TeamDelivery teamDelivery;
     private final UserIdentityService userIdentityService;
     private final TeamClient client;
     /** 团队 lead 身份的唯一持久源（框架 meta.leadRef），不再用进程内缓存。 */
@@ -117,11 +117,11 @@ class TeamMemberOperations {
             log.info("[TEAM] spawnMember root={} member={} agent={} session={}",
                     rootSessionId, memberName, agentId, child);
         });
-        // lead 若在 spawn 之前就 assignTask（自然顺序：建板 → 指派 → 派人），唤醒会因成员尚未创建而落空；
-        // 成员建好后这里补叫一轮。只在它名下的任务当下真的可认领时才叫醒：被前置阻塞的成员先留在 IDLE，
+        // 成员建好后的唯一一次初始投递（走收件箱账本；正文由 InboxMiddleware 注入，不再直接喊醒）。
+        // 只在它名下的任务当下真的可认领时才投 kickoff：被前置阻塞的成员先留在 IDLE，
         // 等 lead 收到上游完成通知后再叫起，避免一建出来就去认领阻塞任务刷一串 conflict。
         if (spawned[0] != null && hasClaimableTask(rootSessionId, memberName)) {
-            teamWakeService.wake(uid, spawned[0], spawned[1],
+            teamDelivery.deliverSpawnKickoff(uid, rootSessionId, spawned[0], memberName,
                     "你已被加入团队，任务板已有可认领的任务，请查看任务板并认领执行。");
         }
     }
@@ -232,23 +232,6 @@ class TeamMemberOperations {
     void shutdownMemberSession(String rootSessionId, String memberName) {
         Session m = sessionService.findTeamMember(rootSessionId, memberName);
         if (m != null){ sessionService.updateMemberState(m.getId(), "STOPPED"); }
-    }
-
-    /**
-     * 主动叫起某成员一轮。框架 {@code TeamWakeups} 只认「已实例化的 TeamsMiddleware」，
-     * 刚 spawn 还没跑过的成员拿不到 hook；这里用宿主 {@link TeamWakeService} 直接把收件箱那一轮跑起来。
-     */
-    void wakeMember(String rootSessionId, String memberName, String message) {
-        if (teamWakeService == null || rootSessionId == null || memberName == null){ return; }
-        Session m = sessionService.findTeamMember(rootSessionId, memberName);
-        if (m == null){ return; }
-        Session root = sessionService.sessionById(rootSessionId);
-        String uid = root == null ? m.getUserId() : root.getUserId();
-        try {
-            teamWakeService.wake(uid, m.getId(), m.getAgentId(), message);
-        } catch (Exception e) {
-            log.warn("[TEAM] 唤醒成员失败 root={} member={}: {}", rootSessionId, memberName, e.toString());
-        }
     }
 
     /** 构造某会话的 TeamContext（根=lead，成员=worker）。 */

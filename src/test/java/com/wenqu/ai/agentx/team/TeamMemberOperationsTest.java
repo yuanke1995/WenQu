@@ -32,7 +32,7 @@ class TeamMemberOperationsTest {
     private WenquMysqlBaseStore store;
     private SessionService sessionService;
     private AgentService agentService;
-    private TeamWakeService teamWakeService;
+    private TeamDelivery teamDelivery;
     private UserIdentityService userIdentityService;
     private TeamLeadResolver leadResolver;
     private TeamClient client;
@@ -43,12 +43,12 @@ class TeamMemberOperationsTest {
         store = mock(WenquMysqlBaseStore.class);
         sessionService = mock(SessionService.class);
         agentService = mock(AgentService.class);
-        teamWakeService = mock(TeamWakeService.class);
+        teamDelivery = mock(TeamDelivery.class);
         userIdentityService = mock(UserIdentityService.class);
         leadResolver = mock(TeamLeadResolver.class);
         client = mock(TeamClient.class);
         ops = new TeamMemberOperations(store, sessionService, agentService,
-                teamWakeService, userIdentityService, client, leadResolver);
+                teamDelivery, userIdentityService, client, leadResolver);
         doAnswer(inv -> {
             ((Runnable) inv.getArgument(1)).run();
             return null;
@@ -133,7 +133,7 @@ class TeamMemberOperationsTest {
     }
 
     @Test
-    @DisplayName("spawn 前任务已指派给成员 → 建好后补唤醒，避免成员停在 IDLE")
+    @DisplayName("spawn 前任务已指派给成员 → 建好后投一条收件箱 kickoff，避免成员停在 IDLE")
     void assignedBeforeSpawnWakesMember() {
         Agent lead = agent("lead-a", "主助手");
         Agent sub = agent("sub-a", "智报助手");
@@ -147,7 +147,7 @@ class TeamMemberOperationsTest {
 
         ops.spawnMemberSession("root-1", "reviewer", "sub-a");
 
-        verify(teamWakeService).wake(eq("u1"), eq("child-1"), eq("sub-a"), anyString());
+        verify(teamDelivery).deliverSpawnKickoff(eq("u1"), eq("root-1"), eq("child-1"), eq("reviewer"), anyString());
     }
 
     @Test
@@ -168,7 +168,8 @@ class TeamMemberOperationsTest {
 
         ops.spawnMemberSession("root-1", "reviewer", "sub-a");
 
-        verify(teamWakeService, never()).wake(anyString(), anyString(), anyString(), anyString());
+        verify(teamDelivery, never()).deliverSpawnKickoff(anyString(), anyString(), anyString(),
+                anyString(), anyString());
     }
 
     @Test
@@ -195,7 +196,7 @@ class TeamMemberOperationsTest {
     }
 
     @Test
-    @DisplayName("任务数超过一页时仍能分页找到成员的可认领任务并唤醒")
+    @DisplayName("任务数超过一页时仍能分页找到成员的可认领任务并投递 kickoff")
     void claimableTaskBeyondFirstPageWakesMember() {
         Agent lead = agent("lead-a", "主助手");
         root("lead-a");
@@ -215,6 +216,6 @@ class TeamMemberOperationsTest {
 
         ops.spawnMemberSession("root-1", "reviewer", null);
 
-        verify(teamWakeService).wake(eq("u1"), eq("child-1"), eq("lead-a"), anyString());
+        verify(teamDelivery).deliverSpawnKickoff(eq("u1"), eq("root-1"), eq("child-1"), eq("reviewer"), anyString());
     }
 }

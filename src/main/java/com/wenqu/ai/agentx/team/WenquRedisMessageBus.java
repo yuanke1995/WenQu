@@ -37,8 +37,20 @@ public class WenquRedisMessageBus implements MessageBus {
         void wake(String userId, String sessionId, String agentId);
     }
 
+    /**
+     * 框架 {@code InboxMiddleware} drain 收件箱时的拦截口：账本借此把对应项置 APPLIED、
+     * 过滤掉用户已取消的项，并把变化推给队列投影。不绑定=行为与原来一致。
+     */
+    @FunctionalInterface
+    public interface InboxDrainInterceptor {
+        List<BusEntry> onDrain(String sessionId, List<BusEntry> drained);
+    }
+
+    private static final String INBOX_PREFIX = "agentscope:inbox:";
+
     private final RedisUtil redisUtil;
     private final AtomicReference<WakeupHandler> wakeupHandler = new AtomicReference<>();
+    private final AtomicReference<InboxDrainInterceptor> drainInterceptor = new AtomicReference<>();
 
     public WenquRedisMessageBus(RedisUtil redisUtil) {
         this.redisUtil = redisUtil;
@@ -49,7 +61,74 @@ public class WenquRedisMessageBus implements MessageBus {
         wakeupHandler.set(handler);
     }
 
+    /** 注册收件箱 drain 拦截器（账本绑定）。 */
+    public void bindInboxDrain(InboxDrainInterceptor interceptor) {
+        drainInterceptor.set(interceptor);
+    }
+
     // ---- Mode A: drain queue ----
+
+    @Override
+    public Mono<List<BusEntry>> inboxDrain(String sessionId, int maxCount) {
+        if (sessionId == null || sessionId.isBlank()){ return Mono.just(List.of()); }
+        return queueDrain(INBOX_PREFIX + sessionId, maxCount).map(drained -> {
+            InboxDrainInterceptor interceptor = drainInterceptor.get();
+            if (drained == null || drained.isEmpty()){ return drained == null ? List.of() : drained; }
+            if (interceptor == null){ return drained; }
+            try {
+                List<BusEntry> kept = interceptor.onDrain(sessionId, drained);
+                return kept == null ? drained : kept;
+            } catch (Exception e) {
+                // 账本/投影失败不能影响模型读取收件箱：按原样放行
+                return drained;
+            }
+        });
+    }
+
+    /** 当前 inbox 队列里条目的 payload id（供账本对账）。 */
+    public List<String> inboxPayloadIds(String sessionId) {
+        List<String> out = new ArrayList<>();
+        if (sessionId == null || sessionId.isBlank()){ return out; }
+        List<String> raw = redisUtil.listRange(INBOX_PREFIX + sessionId);
+        if (raw == null){ return out; }
+        for (String one : raw) {
+            try {
+                Object o = JSON.parseObject(one);
+                if (o instanceof Map<?, ?> m && m.get("id") != null) {
+                    out.add(String.valueOf(m.get("id")));
+                }
+            } catch (Exception ignored) {
+                // 坏行忽略（消费方同样解析不出）
+            }
+        }
+        return out;
+    }
+
+    /** 按 payload id 从 inbox 队列移除一条（用户取消排队项用）；返回是否找到并移除。 */
+    public boolean removeFromInbox(String sessionId, String itemId) {
+        if (sessionId == null || sessionId.isBlank() || itemId == null || itemId.isBlank()){ return false; }
+        List<String> raw = redisUtil.listRange(INBOX_PREFIX + sessionId);
+        if (raw == null || raw.isEmpty()){ return false; }
+        for (String one : raw) {
+            try {
+                Object o = JSON.parseObject(one);
+                if (o instanceof Map<?, ?> m && itemId.equals(String.valueOf(m.get("id")))) {
+                    Long removed = redisUtil.listRemove(INBOX_PREFIX + sessionId, one);
+                    return removed != null && removed > 0;
+                }
+            } catch (Exception ignored) {
+                // 坏行跳过
+            }
+        }
+        return false;
+    }
+
+    /** 该会话的收件箱当前是否有待消费项（调度真相）。 */
+    public boolean inboxHasPending(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()){ return false; }
+        Long size = redisUtil.listSize(INBOX_PREFIX + sessionId);
+        return size != null && size > 0;
+    }
 
     @Override
     public Mono<String> queuePush(String key, Map<String, Object> payload) {

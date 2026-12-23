@@ -3,6 +3,8 @@ package com.wenqu.ai.agentx;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
+import com.wenqu.ai.agentx.team.TeamInboxLedger;
+import com.wenqu.ai.agentx.team.TeamWakeCoordinator;
 import com.wenqu.ai.agentx.team.TeamWakeService;
 import com.wenqu.ai.agentx.team.WenquRedisMessageBus;
 import com.wenqu.ai.agentx.team.WenquTeamGateway;
@@ -27,6 +29,8 @@ public class AgentxEngineWiring {
     private final WenquTeamGateway teamGateway;
     private final WenquRedisMessageBus teamBus;
     private final TeamWakeService teamWakeService;
+    private final TeamWakeCoordinator teamWakeCoordinator;
+    private final TeamInboxLedger teamInboxLedger;
     private final ChatService chatService;
     private final SteerQueueService steerQueueService;
     private final GoalService goalService;
@@ -43,8 +47,11 @@ public class AgentxEngineWiring {
         // 智能体团队框架化：引擎接上框架 TeamClient 门面 + Redis 总线；成员被 mailbox 消息唤醒时，
         // 由 TeamWakeService 走与分支执行器同一个 chatService.chat 入口起一轮。
         engine.bindTeamFramework(teamGateway, teamBus);
-        teamBus.bindWakeup(teamWakeService::wake);
-        teamWakeService.bindRunner(chatService::chat);
+        // 唤醒调度收口：框架唤醒信号 → 唯一调度器（按收件箱余量决定是否起轮）；
+        // 收件箱 drain → 账本置 APPLIED 并过滤已取消项；起轮走 tryTeamWake（抢不到锁不落拒绝气泡）。
+        teamBus.bindWakeup(teamWakeCoordinator::onWakeup);
+        teamBus.bindInboxDrain(teamInboxLedger::onDrain);
+        teamWakeService.bindRunner(chatService::tryTeamWake);
         // 插话待发队列的唤醒口：只在框架 inbox/opened（run 真活着）时 drain，绝不 submit 新一轮
         engine.bindSteerQueue(steerQueueService);
         // 目标模式跨轮续跑的发起口：控制流归框架，问渠只数轮数——续跑轮由引擎 submit + 跟随

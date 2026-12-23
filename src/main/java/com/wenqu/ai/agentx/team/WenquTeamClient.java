@@ -45,8 +45,6 @@ public class WenquTeamClient implements TeamClient {
 
         void shutdown(String rootSessionId, String memberName);
 
-        /** 把消息/任务落到某成员后主动叫起它一轮（框架 TeamWakeups 依赖已建实例，新建成员拿不到，故由宿主兜底）。 */
-        void wake(String rootSessionId, String memberName, String message);
     }
 
     public WenquTeamClient(TeamClient delegate, TeamTaskEventService events, ChatRunBus bus) {
@@ -145,12 +143,7 @@ public class WenquTeamClient implements TeamClient {
     public Mono<TeamTask> assignTask(String namespace, String teamName, String taskId,
                                      String owner, long version) {
         return delegate.assignTask(namespace, teamName, taskId, owner, version)
-                .doOnNext(t -> {
-                    taskEvent(teamName, t, "assigned", "指派给 " + owner);
-                    if (owner != null && !owner.isBlank() && members != null) {
-                        members.wake(teamName, owner, "你有一个新任务被指派：请查看任务板并认领后执行。");
-                    }
-                });
+                .doOnNext(t -> taskEvent(teamName, t, "assigned", "指派给 " + owner));
     }
 
     @Override
@@ -194,12 +187,7 @@ public class WenquTeamClient implements TeamClient {
     public Mono<TeamMessage> sendMessage(String namespace, String teamName, String from,
                                          String to, String content) {
         return delegate.sendMessage(namespace, teamName, from, to, content)
-                .doOnNext(m -> {
-                    publishMessage(teamName, m);
-                    // 框架的 TeamWakeups 只唤醒「已建实例」的成员；刚 spawn 的成员没有实例，故由宿主直接叫起，
-                    // 并把消息正文作为这一轮的问题带进去（否则新成员收件箱是空的，不知道要做什么）。
-                    if (members != null && to != null && !to.isBlank()){ members.wake(teamName, to, m.content()); }
-                });
+                .doOnNext(m -> publishMessage(teamName, m));
     }
 
     @Override
@@ -208,11 +196,7 @@ public class WenquTeamClient implements TeamClient {
         return delegate.broadcastMessage(namespace, teamName, from, content)
                 .doOnNext(list -> {
                     if (list != null) {
-                        for (TeamMessage m : list) {
-                            publishMessage(teamName, m);
-                            if (members != null && m.to() != null && !m.to()
-                                .isBlank()){ members.wake(teamName, m.to(), m.content()); }
-                        }
+                        for (TeamMessage m : list) { publishMessage(teamName, m); }
                     }
                 });
     }

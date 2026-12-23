@@ -30,11 +30,14 @@
             <AgentAvatar v-if="agentOf(m)" :agent="agentOf(m)" :size="16" />
             <span v-else class="mini-av" :class="avatarClass(i)">{{ initialOf(m) }}</span>
             {{ displayNameOf(m) }}
+            <span v-if="queuedOf(m.sessionId)" class="sw-badge">{{ queuedOf(m.sessionId) }}</span>
             <span class="sd" :class="memberStateClass(m.state)"></span>
           </button>
         </div>
 
         <div class="md-body">
+          <TeamInboxDock :items="selectedInbox" :loading="inboxLoading" :error="inboxError"
+                         :dropping-id="droppingId" @drop="onDropInbox" @retry="onRetryInbox" />
           <div v-if="selectedPending.length" class="md-pending">
             <div class="md-pending-top">
               <span class="ap-ic">!</span>
@@ -92,12 +95,14 @@ import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import * as api from '../../api'
 import AgentAvatar from '../AgentAvatar.vue'
+import TeamInboxDock from './TeamInboxDock.vue'
 import { subscribeMemberLive } from '../../api'
 import { createMemberLive } from '../../chat/memberLive.js'
 import { createMemberLiveState } from '../../chat/memberLiveState.js'
 import { toolLabel } from '../../chat/projections'
 import {
-  teamDrawer, teamStateOf, loadTeam, closeMemberDrawer, sendTeamMsg, interruptTeamMember
+  teamDrawer, teamStateOf, loadTeam, closeMemberDrawer, sendTeamMsg, interruptTeamMember,
+  dropInboxItem
 } from '../../chat/teamStore'
 import {
   displayNameOf, initialOf, agentOfMember, avatarAgentOfMember, pendingOfMember, currentTaskOf, latestEventForTask
@@ -116,6 +121,15 @@ const state = computed(() => (teamDrawer.rootId ? teamStateOf(teamDrawer.rootId)
 const members = computed(() => (state.value && Array.isArray(state.value.members)) ? state.value.members : [])
 const pending = computed(() => (state.value && Array.isArray(state.value.pending)) ? state.value.pending : [])
 const feed = computed(() => (state.value && Array.isArray(state.value.feed)) ? state.value.feed : [])
+const inbox = computed(() => (state.value && Array.isArray(state.value.inbox)) ? state.value.inbox : [])
+const inboxError = computed(() => (state.value && state.value.inboxError) || '')
+const inboxLoading = computed(() => !(state.value && state.value.loaded))
+const droppingId = ref('')
+const queuedOf = sid => inbox.value.filter(i => i && i.status === 'QUEUED' && i.memberSessionId === sid).length
+const selectedInbox = computed(() => {
+  const sid = selected.value && selected.value.sessionId
+  return sid ? inbox.value.filter(i => i && i.memberSessionId === sid) : []
+})
 const selected = computed(() => members.value.find(m => m.sessionId === teamDrawer.memberSessionId) || null)
 const selectedIndex = computed(() => {
   const i = members.value.findIndex(m => selected.value && m.sessionId === selected.value.sessionId)
@@ -240,6 +254,23 @@ async function onSend () {
   }
 }
 
+async function onDropInbox (it) {
+  if (!it || !it.id || droppingId.value) return
+  droppingId.value = it.id
+  try {
+    const ok = await dropInboxItem(teamDrawer.rootId, it.id)
+    if (ok) message.success('已取消，将不会被模型读到')
+    else message.warning('该条已不在排队中')
+  } catch (e) {
+    message.error('取消失败，请重试')
+  } finally {
+    droppingId.value = ''
+  }
+}
+async function onRetryInbox () {
+  await loadTeam(teamDrawer.rootId, { force: true })
+}
+
 async function onInterrupt () {
   if (!selected.value || acting.value) return
   acting.value = true
@@ -281,6 +312,7 @@ onUnmounted(() => stopLive())
 </script>
 
 <style scoped>
+.sw-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--app-warn-weak, #faf3e6); color: var(--app-warn-text, #a3691b); font-size: 10px; font-weight: 700; }
 .md-mask { position: fixed; inset: 0; z-index: 110; background: rgba(16, 24, 40, .28); }
 .member-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 480px; z-index: 111; background: var(--app-panel);
   border-left: 1px solid var(--app-border); box-shadow: -12px 0 32px rgba(16, 24, 40, .16); display: flex; flex-direction: column; }

@@ -3,10 +3,12 @@ package com.wenqu.ai.agent.team;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.agentx.FrameworkSessions;
+import com.wenqu.ai.agentx.team.TeamWakeCoordinator;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.session.SessionService;
@@ -40,17 +42,20 @@ public class AgentTeamService {
     private final ChatRunBus chatRunBus;
     private final ChatRunRuntime chatRunRuntime;
     private final SessionLiveHub sessionLiveHub;
+    private final TeamWakeCoordinator teamWakeCoordinator;
 
     public AgentTeamService(SessionService sessionService,
                             FrameworkSessions frameworkSessions,
                             ChatRunBus chatRunBus,
                             ChatRunRuntime chatRunRuntime,
-                            SessionLiveHub sessionLiveHub) {
+                            SessionLiveHub sessionLiveHub,
+                            @Lazy TeamWakeCoordinator teamWakeCoordinator) {
         this.sessionService = sessionService;
         this.frameworkSessions = frameworkSessions;
         this.chatRunBus = chatRunBus;
         this.chatRunRuntime = chatRunRuntime;
         this.sessionLiveHub = sessionLiveHub;
+        this.teamWakeCoordinator = teamWakeCoordinator;
     }
 
     /** 根会话是否开启团队。 */
@@ -108,9 +113,15 @@ public class AgentTeamService {
             try {
                 sessionService.updateMemberState(m.sessionId(), "IDLE");
                 emitMemberState(m.sessionId(), "IDLE");
+                if (teamWakeCoordinator != null) {
+                    teamWakeCoordinator.onResumed(uid, m.sessionId());
+                }
             } catch (Exception e) {
                 log.warn("[TEAM] 成员恢复失败 root={} member={}: {}", rootSessionId, m.sessionId(), e.toString());
             }
+        }
+        if (teamWakeCoordinator != null) {
+            teamWakeCoordinator.onResumed(uid, rootSessionId);
         }
     }
 

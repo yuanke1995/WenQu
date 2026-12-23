@@ -27,6 +27,7 @@
                 <span v-if="codeName(row.m)" class="tag tag-code">{{ codeName(row.m) }}</span>
                 <span v-if="roundInfoOf(row.m)" class="tag tag-round" :class="{ run: roundInfoOf(row.m).running }"
                       :title="roundInfoOf(row.m).task">{{ roundInfoOf(row.m).running ? '本轮在跑' : '本轮已回' }}</span>
+                <span v-if="inboxOf(row.m).length" class="tag tag-inbox">待处理 {{ inboxOf(row.m).length }}</span>
                 <span v-if="pendingOf(row.m).length" class="tag tag-pending">待确认 {{ pendingOf(row.m).length }}</span>
               </div>
               <div class="mem-sub">
@@ -47,6 +48,15 @@
       </div>
     </section>
 
+    <section v-if="leadInbox.length || inboxError" class="card lead-inbox-card">
+      <div class="card-hd">
+        <span class="card-t">主助手待处理</span>
+        <span class="card-meta">lead 收件箱</span>
+      </div>
+      <TeamInboxDock :items="leadInbox" compact :loading="inboxLoading" :error="inboxError" :dropping-id="droppingId"
+                     @drop="$emit('drop-inbox', $event)" @retry="$emit('retry-inbox')" />
+    </section>
+
     <section class="state-legend">
       <div class="state-row"><span class="mem-state run"><i class="d"></i>执行中</span><span class="note">有真实在跑的轮（行内可叫停）</span></div>
       <div class="state-row"><span class="mem-state"><i class="d"></i>空闲</span><span class="note">在册、可唤醒</span></div>
@@ -60,6 +70,7 @@
 <script setup>
 import { computed } from 'vue'
 import AgentAvatar from '../AgentAvatar.vue'
+import TeamInboxDock from './TeamInboxDock.vue'
 import { dispatchArgsOf, dispatchMemberOf } from '../../chat/consult.js'
 import {
   displayNameOf, initialOf, avatarAgentOfMember, currentTaskOf, lastDoneTaskOf, memberKeys
@@ -75,13 +86,19 @@ const props = defineProps({
   pending: { type: Array, default: () => [] },
   feed: { type: Array, default: () => [] },
   agents: { type: Array, default: () => [] },
-  msg: { type: Object, default: null }
+  msg: { type: Object, default: null },
+  inbox: { type: Array, default: () => [] },
+  inboxLoading: { type: Boolean, default: false },
+  inboxError: { type: String, default: '' },
+  droppingId: { type: String, default: '' }
 })
-defineEmits(['open-member', 'interrupt', 'delegate'])
+defineEmits(['open-member', 'interrupt', 'delegate', 'drop-inbox', 'retry-inbox'])
 
 const agentOf = m => avatarAgentOfMember(m, props.agents)
 const isBusy = s => memberIsBusy(s)
 const pendingOf = m => props.pending.filter(p => p && p.memberSessionId === m.sessionId)
+const inboxOf = m => props.inbox.filter(i => i && i.status === 'QUEUED' && i.memberSessionId === m.sessionId)
+const leadInbox = computed(() => props.inbox.filter(i => i && (i.memberSessionId === '__root__' || i.memberName === 'lead')))
 
 function codeName (m) {
   const code = (m.memberName || '').trim()
@@ -175,6 +192,9 @@ function roundInfoOf (m) { return roundByMember.value.get(m.sessionId) || null }
 .tag-round { background: var(--app-panel-2); color: var(--app-text2); border: 1px solid var(--app-border); }
 .tag-round.run { background: #f0fbf3; color: #2f7d42; border-color: #c9ebd2; }
 .tag-pending { background: #faf3e6; color: #a3691b; border: 1px solid #f0dfb6; }
+.tag-inbox { background: var(--app-accent-weak, #eef2f7); color: var(--app-accent, #2e6be6); border: 1px solid var(--app-accent-border, #bcd0f7); font-weight: 600; }
+.lead-inbox-card { margin-top: 10px; }
+.lead-inbox-card :deep(.inbox-dock) { border: 0; box-shadow: none; border-radius: 0 0 12px 12px; }
 .mem-sub { display: flex; align-items: center; gap: 5px; min-width: 0; margin-top: 2px; font-size: 10px; color: var(--app-text3); }
 .ms-txt { min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mem-state { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 9.5px; color: var(--app-text2); white-space: nowrap; }

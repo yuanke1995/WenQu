@@ -88,6 +88,24 @@ public class ChatTurnRunner {
                               : "该会话上一轮还在回答中，请等回答结束或先停止本轮，再发送新消息");
             return;
         }
+        startTurn(cmd, emitter);
+    }
+
+    /**
+     * 团队收件箱唤醒的专用入口：抢不到共享轮锁就如实返回 {@code false}，不写拒绝气泡、不落一条
+     * 「用户提问」（唤醒轮不是真人说话）。队列项留在原处，由持锁轮或它收尾后的 reconcile 接手。
+     */
+    public boolean tryTeamWake(ChatCommand cmd, SseEmitter emitter) {
+        if (cmd == null || cmd.getSessionId() == null || cmd.getSessionId().isBlank()){ return false; }
+        if (!runtime.tryBeginTurn(cmd.getSessionId())){ return false; }
+        startTurn(cmd, emitter);
+        return true;
+    }
+
+    /** 持有轮锁之后的本轮启动（身份登记、总线、模式门、看门狗与流水线提交）。 */
+    private void startTurn(ChatCommand cmd, SseEmitter emitter) {
+        final String sessionId = cmd.getSessionId();
+        final String userId = cmd.getUserId();
         // 本轮身份在这一刻起可用（早于流状态构造）：账本的每条事件都挂得到同一个 turnId
         final String turnId = UUID.randomUUID().toString().replace("-", "");
         TurnRegistry.registerHandle(sessionId, new TurnHandle(turnId, userId, emitter));

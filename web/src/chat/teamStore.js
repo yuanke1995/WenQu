@@ -19,7 +19,8 @@ export function teamStateOf (sid) {
   if (!states[sid]) {
     states[sid] = {
       enabled: false, chip: false, ready: false, loading: false, loaded: false, at: 0,
-      members: [], tasks: { nodes: [], edges: [] }, pending: [], feed: [], error: ''
+      members: [], tasks: { nodes: [], edges: [] }, pending: [], feed: [], inbox: [],
+      inboxQueued: 0, inboxError: '', error: ''
     }
   }
   return states[sid]
@@ -29,6 +30,19 @@ export function teamStateOf (sid) {
 export const teamDrawer = reactive({
   open: false, rootId: '', memberSessionId: ''
 })
+
+/** 收件箱投影落地：成功替换 items/queued，失败只记错误、保留上次投影。 */
+function applyInboxResult (st, inbox) {
+  if (!inbox) return
+  if (inbox.ok) {
+    const d = inbox.data || {}
+    st.inbox = Array.isArray(d.items) ? d.items : []
+    st.inboxQueued = Number(d.queued) || st.inbox.filter(i => i.status === 'QUEUED').length
+    st.inboxError = ''
+  } else {
+    st.inboxError = (inbox.error && inbox.error.message) || '收件箱加载失败'
+  }
+}
 
 /** @param {string} sid */
 export async function loadTeam (sid, { force = false } = {}) {
@@ -51,20 +65,25 @@ export async function loadTeam (sid, { force = false } = {}) {
         st.tasks = { nodes: [], edges: [] }
         st.pending = []
         st.feed = []
+        st.inbox = []
+        st.inboxQueued = 0
+        st.inboxError = ''
         st.loaded = true
         st.at = Date.now()
         return st
       }
-      const [members, tasks, pending, feed] = await Promise.all([
+      const [members, tasks, pending, feed, inbox] = await Promise.all([
         api.getTeamMembers(sid).catch(() => st.members || []),
         api.getTeamTasks(sid).catch(() => st.tasks || { nodes: [], edges: [] }),
         api.getTeamPending(sid).catch(() => st.pending || []),
-        api.getTeamFeed(sid).catch(() => st.feed || [])
+        api.getTeamFeed(sid).catch(() => st.feed || []),
+        api.getTeamInbox(sid).then(r => ({ ok: true, data: r, error: '' })).catch(e => ({ ok: false, data: null, error: e }))
       ])
       st.members = Array.isArray(members) ? members : []
       st.tasks = tasks && Array.isArray(tasks.nodes) ? tasks : { nodes: [], edges: [] }
       st.pending = Array.isArray(pending) ? pending : []
       st.feed = Array.isArray(feed) ? feed : []
+      applyInboxResult(st, inbox)
       st.loaded = true
       st.at = Date.now()
       st.error = ''
@@ -110,6 +129,14 @@ export async function sendTeamMsg (rootId, member, text) {
 export async function interruptTeamMember (rootId, memberSessionId) {
   await api.interruptTeamMember(rootId, memberSessionId)
   await loadTeam(rootId, { force: true })
+}
+
+/** 取消一条仍在排队的收件箱项（已读项不可撤回；成功后重拉队列投影）。 */
+export async function dropInboxItem (rootId, itemId) {
+  if (!rootId || !itemId) return false
+  const ok = await api.dropTeamInboxItem(rootId, itemId)
+  if (ok) await loadTeam(rootId, { force: true })
+  return !!ok
 }
 
 /** @param {string} rootId @param {string} memberSessionId */

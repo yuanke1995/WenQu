@@ -6,7 +6,7 @@
         <span v-else class="avatar ts-av" :class="avatarClass(i)">{{ initialOf(m) }}</span>
       </template>
     </div>
-    <div class="mt">团队协作中 <span>· {{ summary.busy }} 执行中<template v-if="summary.pending"> · 待确认 {{ summary.pending }}</template></span></div>
+    <div class="mt">团队协作中 <span>· {{ summary.busy }} 执行中<template v-if="summary.pending"> · 待确认 {{ summary.pending }}</template><template v-if="queuedInbox"> · 待处理 {{ queuedInbox }}</template></span></div>
     <div v-if="summary.total" class="ts-bars"><i v-for="(seg, i) in summary.segments.slice(0, 6)" :key="i" :class="seg"></i></div>
     <span class="arrow">›</span>
   </div>
@@ -36,6 +36,7 @@ const members = computed(() => (state.value && Array.isArray(state.value.members
 const tasks = computed(() => (state.value && state.value.tasks) || { nodes: [], edges: [] })
 const pending = computed(() => (state.value && Array.isArray(state.value.pending)) ? state.value.pending : [])
 const summary = computed(() => teamSummary(members.value, tasks.value, pending.value))
+const queuedInbox = computed(() => Number(state.value && state.value.inboxQueued) || 0)
 const topMembers = computed(() => members.value.slice(0, 3))
 const visible = computed(() => !!(sidRef.value && state.value && state.value.ready && state.value.enabled && members.value.length))
 function agentOf (m) { return avatarAgentOfMember(m, agents.value) }

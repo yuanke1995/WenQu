@@ -40,13 +40,13 @@ public class WenquTeamGateway {
     public WenquTeamGateway(WenquMysqlBaseStore store, SessionService sessionService,
                             TeamTaskEventService taskEvents, ChatRunBus chatRunBus,
                             AgentService agentService,
-                            TeamWakeService teamWakeService,
+                            TeamDelivery teamDelivery,
                             UserIdentityService userIdentityService,
                             SessionLiveHub sessionLiveHub) {
         // LocalTeamClient 的消息序号是实例内 AtomicLong：必须全应用单实例，否则消息 id 撞车。
         // 外层 WenquTeamClient：旁听任务/消息变更（账本 + 实时事件）+ 承接框架 spawnMember 的成员生命周期。
         this.client = TeamGatewayClientFactory.create(this, store, taskEvents, chatRunBus, sessionLiveHub);
-        this.memberOps = new TeamMemberOperations(store, sessionService, agentService, teamWakeService,
+        this.memberOps = new TeamMemberOperations(store, sessionService, agentService, teamDelivery,
                 userIdentityService, client, new TeamLeadResolver(userIdentityService, store));
         this.taskBoard = new TeamTaskBoard(store, client, taskEvents, chatRunBus, sessionLiveHub);
         this.messaging = new TeamMessagingOperations(client, store);
@@ -92,12 +92,9 @@ public class WenquTeamGateway {
     }
 
     /**
-     * 主动叫起某成员一轮。框架 {@code TeamWakeups} 只认「已实例化的 TeamsMiddleware」，
-     * 刚 spawn 还没跑过的成员拿不到 hook；这里用宿主 {@link TeamWakeService} 直接把收件箱那一轮跑起来。
+     * 主动叫起某成员一轮不再由宿主旁路承担：所有团队投递统一经 {@link TeamDelivery} 进收件箱，
+     * 由 {@link TeamWakeCoordinator} 按队列余量调度。
      */
-    public void wakeMember(String rootSessionId, String memberName, String message) {
-        memberOps.wakeMember(rootSessionId, memberName, message);
-    }
 
     /** 构造某会话的 TeamContext（根=lead，成员=worker）。 */
     public TeamContext contextFor(String rootSessionId, String myRole, boolean isLead) {

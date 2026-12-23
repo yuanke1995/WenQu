@@ -463,6 +463,17 @@ public class RedisUtil {
     }
 
     /**
+     * 从列表中移除与给定值相等的元素（LREM count=0：移除全部匹配）。
+     *
+     * @param key   Redis 键
+     * @param value 要移除的原始列表元素
+     * @return 实际移除的数量
+     */
+    public Long listRemove(final String key, final String value) {
+        return stringRedisTemplate.opsForList().remove(key, 0, value);
+    }
+
+    /**
      * 写入 Hash 字段（裸字符串）。
      *
      * @param key   Redis 键

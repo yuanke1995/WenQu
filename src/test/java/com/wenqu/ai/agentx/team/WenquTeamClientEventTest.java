@@ -113,42 +113,10 @@ class WenquTeamClientEventTest {
             @Override
             public void shutdown(String root, String memberName) {
             }
-
-            @Override
-            public void wake(String root, String memberName, String message) {
-            }
         };
         WenquTeamClient client = new WenquTeamClient(throwing, null, null, controller);
         client.spawnMember("default", "root-1", "reviewer", "agent-x", "role").block();
         assertThat(got).containsExactly("root-1", "reviewer", "agent-x");
     }
 
-    /** 发消息后要主动叫起成员（框架 TeamWakeups 对新建成员无 hook，这是兜底路径）。 */
-    @Test
-    void sendMessageWakesMember() {
-        io.agentscope.harness.agent.team.TeamMessage msg =
-                new io.agentscope.harness.agent.team.TeamMessage("lead", "reviewer", "干活了", 1L);
-        TeamClient delegate = (TeamClient) java.lang.reflect.Proxy.newProxyInstance(
-                TeamClient.class.getClassLoader(), new Class<?>[]{TeamClient.class},
-                (proxy, method, args1) -> {
-                    if ("sendMessage".equals(method.getName())) {
-                        return reactor.core.publisher.Mono.just(msg);
-                    }
-                    throw new UnsupportedOperationException("unexpected: " + method.getName());
-                });
-        final String[] woken = new String[2];
-        WenquTeamClient.MemberController controller = new WenquTeamClient.MemberController() {
-            public void spawn(String root, String memberName, String agentRef) { }
-
-            public void shutdown(String root, String memberName) { }
-
-            public void wake(String root, String memberName, String message) {
-                woken[0] = root;
-                woken[1] = memberName;
-            }
-        };
-        WenquTeamClient client = new WenquTeamClient(delegate, null, null, controller);
-        client.sendMessage("default", "root-1", "lead", "reviewer", "干活了").block();
-        assertThat(woken).containsExactly("root-1", "reviewer");
-    }
 }

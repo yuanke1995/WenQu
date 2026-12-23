@@ -16,6 +16,8 @@ import com.wenqu.ai.vo.team.TeamDrainVo;
 import com.wenqu.ai.vo.team.TeamEnabledVo;
 import com.wenqu.ai.vo.team.TeamFeedVo;
 import com.wenqu.ai.vo.team.TeamInterruptVo;
+import com.wenqu.ai.vo.team.TeamInboxDropVo;
+import com.wenqu.ai.vo.team.TeamInboxVo;
 import com.wenqu.ai.vo.team.TeamMemberVo;
 import com.wenqu.ai.vo.team.TeamMessageVo;
 import com.wenqu.ai.vo.team.TeamPendingVo;
@@ -119,5 +121,21 @@ public class TeamController {
     @GetMapping("/{rootId}/pending")
     public ResultJson<TeamPendingVo> pending(@PathVariable String rootId) {
         return teamWebService.pending(rootId);
+    }
+
+    @Operation(summary = "团队收件箱队列投影", description = "排队中与最近已读的团队输入项（成员维度/lead 维度）")
+    @GetMapping("/{rootId}/inbox")
+    public ResultJson<TeamInboxVo> inbox(@PathVariable String rootId,
+                                         @RequestParam(required = false) String member,
+                                         @RequestParam(defaultValue = "true") boolean includeApplied,
+                                         @RequestParam(defaultValue = "20") int limit) {
+        return teamWebService.inbox(rootId, member, includeApplied, limit);
+    }
+
+    @Operation(summary = "取消收件箱排队项", description = "只允许取消仍在排队的项；已读项不可撤回")
+    @PostMapping("/{rootId}/inbox/{itemId}/drop")
+    public ResultJson<TeamInboxDropVo> dropInbox(@PathVariable String rootId,
+                                                 @PathVariable String itemId) {
+        return teamWebService.dropInbox(rootId, itemId);
     }
 }

@@ -193,6 +193,21 @@ export const getTeamFeed = (rootId, limit = 50) =>
   request(`/team/${encodeURIComponent(rootId)}/feed?limit=${encodeURIComponent(limit)}`)
     .then(r => (r && r.data && Array.isArray(r.data.items) ? r.data.items : []))
 
+
+/** 智能体团队：收件箱队列投影（QUEUED + 最近 APPLIED；可按成员会话过滤） */
+export const getTeamInbox = (rootId, memberSessionId = '') => {
+  const q = new URLSearchParams()
+  if (memberSessionId) q.set('member', memberSessionId)
+  const tail = q.toString() ? `?${q.toString()}` : ''
+  return request(`/team/${encodeURIComponent(rootId)}/inbox${tail}`)
+    .then(r => (r && r.data && Array.isArray(r.data.items)) ? r.data : { rootId, queued: 0, items: [] })
+}
+
+/** 智能体团队：取消一条仍在排队的收件箱项 */
+export const dropTeamInboxItem = (rootId, itemId) =>
+  request(`/team/${encodeURIComponent(rootId)}/inbox/${encodeURIComponent(itemId)}/drop`, { method: 'POST', body: '{}' })
+    .then(r => !!(r && r.data && r.data.dropped))
+
 /** 智能体团队：成员待确认聚合（挂起的工具审批） */
 export const getTeamPending = rootId =>
   request(`/team/${encodeURIComponent(rootId)}/pending`)

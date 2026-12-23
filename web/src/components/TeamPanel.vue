@@ -37,7 +37,9 @@
                        @open-member="onOpenMember" @interrupt="onInterrupt" @open-task="openTask" @open-dag="dagOpen = true" @open-tab="tab = $event" />
       <TeamMemberTab v-else-if="tab === 'members'" :session-title="sessionTitle" :agent-name="agentName" :agent="agent"
                      :members="members" :tasks="tasks" :pending="pending" :feed="feed" :agents="agents" :msg="msg"
-                     @open-member="onOpenMember" @interrupt="onInterrupt" @delegate="onDelegate" />
+                     :inbox="inbox" :inbox-loading="!ready" :inbox-error="inboxError" :dropping-id="droppingInboxId"
+                     @open-member="onOpenMember" @interrupt="onInterrupt" @delegate="onDelegate"
+                     @drop-inbox="onDropInbox" @retry-inbox="onRetryInbox" />
       <TeamTaskTab v-else-if="tab === 'tasks'" :tasks="tasks" :members="members"
                    @open-task="openTask" @open-dag="dagOpen = true" />
       <TeamFeedTab v-else-if="tab === 'feed'" :feed="feed" :members="members" :tasks="tasks"
@@ -96,7 +98,7 @@ import TeamMemberTab from './team/TeamMemberTab.vue'
 import TeamTaskTab from './team/TeamTaskTab.vue'
 import TeamFeedTab from './team/TeamFeedTab.vue'
 import TeamTaskDetail from './team/TeamTaskDetail.vue'
-import { teamStateOf, useTeamSync, toggleTeam, sendTeamMsg, interruptTeamMember, openMemberDrawer } from '../chat/teamStore'
+import { teamStateOf, useTeamSync, toggleTeam, sendTeamMsg, interruptTeamMember, openMemberDrawer, dropInboxItem, loadTeam } from '../chat/teamStore'
 import { teamSummary, displayNameOf, initialOf, memberKeys } from '../chat/teamView.js'
 import { memberIsBusy, memberStateClass, avatarClass } from '../chat/teamStatus.js'
 import { getCachedAgents, loadAgentsShared } from '../chat/teamPanelCache'
@@ -123,6 +125,9 @@ const members = computed(() => (st.value && Array.isArray(st.value.members)) ? s
 const tasks = computed(() => (st.value && st.value.tasks) || { nodes: [], edges: [] })
 const pending = computed(() => (st.value && Array.isArray(st.value.pending)) ? st.value.pending : [])
 const feed = computed(() => (st.value && Array.isArray(st.value.feed)) ? st.value.feed : [])
+const inbox = computed(() => (st.value && Array.isArray(st.value.inbox)) ? st.value.inbox : [])
+const inboxError = computed(() => (st.value && st.value.inboxError) || '')
+const droppingInboxId = ref('')
 const summary = computed(() => teamSummary(members.value, tasks.value, pending.value))
 
 const extraAgents = ref(getCachedAgents(uidSync()))
@@ -169,6 +174,23 @@ async function sendQuick () {
   } finally {
     sending.value = false
   }
+}
+
+async function onDropInbox (it) {
+  if (!it || !it.id || droppingInboxId.value) return
+  droppingInboxId.value = it.id
+  try {
+    const ok = await dropInboxItem(props.sessionId, it.id)
+    if (ok) message.success('已取消，将不会被模型读到')
+    else message.warning('该条已不在排队中')
+  } catch (e) {
+    message.error('取消失败，请重试')
+  } finally {
+    droppingInboxId.value = ''
+  }
+}
+async function onRetryInbox () {
+  await loadTeam(props.sessionId, { force: true })
 }
 
 function onToggle (next) {

@@ -1,0 +1,25 @@
+-- V6：团队消息收件箱持久账本（唯一投递入口 TeamInbox 的权威记录；同时供 UI 队列投影读取）。
+CREATE TABLE IF NOT EXISTS `c_ai_team_inbox_item` (
+    `id` varchar(64) NOT NULL COMMENT '收件箱项 ID（同时作为框架 inbox hint 的 id）',
+    `tenant_id` varchar(32) NOT NULL DEFAULT 'default' COMMENT '租户ID',
+    `root_session_id` varchar(50) NOT NULL COMMENT '团队根会话 ID',
+    `target_session_id` varchar(50) NOT NULL COMMENT '目标会话 ID（成员会话或根会话=lead）',
+    `member_name` varchar(64) DEFAULT NULL COMMENT '目标成员名（lead 表示主助手）',
+    `kind` varchar(24) NOT NULL COMMENT 'SPAWN/ASSIGN/MESSAGE/BROADCAST/TASK_SETTLED/PANEL',
+    `sender` varchar(64) DEFAULT NULL COMMENT '发送方（lead/成员名/system/team/user）',
+    `dedup_key` varchar(160) DEFAULT NULL COMMENT '幂等键；NULL 表示不去重',
+    `text` mediumtext NOT NULL COMMENT '投递正文（进入模型上下文的内容）',
+    `status` varchar(16) NOT NULL DEFAULT 'QUEUED' COMMENT 'QUEUED/APPLIED/DROPPED/FAILED',
+    `inbox_pushed` tinyint NOT NULL DEFAULT '0' COMMENT '是否已写入框架 Redis inbox',
+    `turn_id` varchar(64) DEFAULT NULL COMMENT '消费它的那一轮 turnId',
+    `attempts` int NOT NULL DEFAULT '0' COMMENT '入队/尝试次数',
+    `last_error` varchar(200) DEFAULT NULL COMMENT '最近一次失败原因',
+    `created_at` datetime(3) DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
+    `applied_at` datetime(3) DEFAULT NULL COMMENT '被 InboxMiddleware 消费的时间',
+    `updated_at` datetime(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_team_inbox_dedup` (`tenant_id`,`dedup_key`),
+    KEY `idx_team_inbox_target` (`tenant_id`,`target_session_id`,`status`,`id`),
+    KEY `idx_team_inbox_root` (`tenant_id`,`root_session_id`,`status`,`id`),
+    KEY `idx_team_inbox_pushed` (`tenant_id`,`target_session_id`,`status`,`inbox_pushed`,`updated_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='团队消息收件箱账本';
