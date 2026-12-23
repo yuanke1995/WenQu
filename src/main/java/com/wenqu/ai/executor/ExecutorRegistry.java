@@ -156,7 +156,7 @@ public class ExecutorRegistry {
 
     @PostConstruct
     void start() {
-        leaseScheduler.start(callChannel::resultPump, callChannel::deliveryReaper);
+        leaseScheduler.start(callChannel::resultPumpLoop, callChannel::deliveryReaper);
     }
 
     @PreDestroy

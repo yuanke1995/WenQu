@@ -33,7 +33,7 @@ final class ExecutorLeaseScheduler {
             return t;
         });
         pool.scheduleWithFixedDelay(this::refreshReplicaLease, 5, 5, TimeUnit.SECONDS);
-        pool.scheduleWithFixedDelay(resultPump, 200, 200, TimeUnit.MILLISECONDS);
+        pool.execute(resultPump);
         pool.scheduleWithFixedDelay(deliveryReaper, 2, 2, TimeUnit.SECONDS);
         this.scheduler = pool;
     }

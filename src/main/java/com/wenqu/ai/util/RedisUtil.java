@@ -421,6 +421,17 @@ public class RedisUtil {
     }
 
     /**
+     * 阻塞式右侧出队（BRPOP，超时返回 null）：跨实例结果回投用，避免高频轮询。
+     *
+     * @param key     Redis 键
+     * @param timeout 最长阻塞等待时间
+     * @return 队尾元素；超时/无元素返回 null
+     */
+    public String listRightPopBlocking(final String key, final Duration timeout) {
+        return stringRedisTemplate.opsForList().rightPop(key, timeout);
+    }
+
+    /**
      * 读取列表全部元素。
      *
      * @param key Redis 键

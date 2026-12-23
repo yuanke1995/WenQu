@@ -167,26 +167,38 @@ final class ExecutorCallChannel {
         return true;
     }
 
-    void resultPump() {
-        try {
-            for (;;) {
-                String raw = redisUtil.listRightPop(RESULTS_KEY + replicaId);
-                if (raw == null){ return; }
-                JSONObject msg = JSON.parseObject(raw);
-                String callId = msg.getString("callId");
-                ExecutorRegistry.Call call = callId == null ? null : pending.remove(callId);
-                if (call == null){ continue; }// owner 已重启/已超时：结果留档在 Redis，没人接// owner 已重启/已超时：结果留档在 Redis，没人接
-                ExecutorRegistry.Result result;
-                if (msg.getBooleanValue("ok")) {
-                    JSONObject data = msg.getJSONObject("data");
-                    result = ExecutorRegistry.Result.ok(data == null ? Map.of() : data);
-                } else {
-                    result = ExecutorRegistry.Result.fail(msg.getString("code"), msg.getString("message"));
+    /** 处理一条结果消息（从队列取出后调用）；返回值无意义。 */
+    private void handleResult(String raw) {
+        JSONObject msg = JSON.parseObject(raw);
+        String callId = msg.getString("callId");
+        ExecutorRegistry.Call call = callId == null ? null : pending.remove(callId);
+        if (call == null){ return; }// owner 已重启/已超时：结果留档在 Redis，没人接
+        ExecutorRegistry.Result result;
+        if (msg.getBooleanValue("ok")) {
+            JSONObject data = msg.getJSONObject("data");
+            result = ExecutorRegistry.Result.ok(data == null ? Map.of() : data);
+        } else {
+            result = ExecutorRegistry.Result.fail(msg.getString("code"), msg.getString("message"));
+        }
+        call.future.complete(result);
+    }
+
+    /** 阻塞式结果回投循环（BRPOP 1s 超时）：有结果即刻处理，不再 200ms 轮询。 */
+    void resultPumpLoop() {
+        while (!Thread.currentThread().isInterrupted()) {
+            try {
+                String raw = redisUtil.listRightPopBlocking(RESULTS_KEY + replicaId, Duration.ofSeconds(1));
+                if (raw != null){ handleResult(raw); }
+            } catch (Exception e) {
+                if (Thread.currentThread().isInterrupted()){ break; }
+                log.warn("[EXECUTOR] 结果回投处理异常: {}", e.getMessage());
+                try {
+                    Thread.sleep(500L);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
                 }
-                call.future.complete(result);
             }
-        } catch (Exception e) {
-            log.warn("[EXECUTOR] 结果回投处理异常: {}", e.getMessage());
         }
     }
 
