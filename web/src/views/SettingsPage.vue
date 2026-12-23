@@ -18,7 +18,7 @@
 
       <!-- 右侧：当前分组表单。fill 模式（运行状态页签）整块按视口高度铺满，
            滚动交给内部表格，见 .set-panel--fill 的注释 -->
-      <section class="set-content" :class="{ 'set-panel--fill': isFillPanel }">
+      <section ref="contentEl" class="set-content" :class="{ 'set-panel--fill': isFillPanel }">
         <a-spin :spinning="loading" :class="{ 'set-spin--fill': isFillPanel }">
           <div class="set-panel-head" :class="{ 'set-spin-fill__item': isFillPanel }">
             <h3 class="app-page-title">{{ currentPanel?.title }}</h3>
@@ -124,7 +124,8 @@ const schema = useSettingsSchema({
 })
 const { form, initialPayload, buildPayload } = schema
 
-const sched = useSettingsSchedule({ form, initialPayload, buildPayload, current })
+const contentEl = ref(null)
+const sched = useSettingsSchedule({ form, initialPayload, buildPayload, current, contentEl })
 const { maintTab, scheduleTasks, isFillPanel } = sched
 
 /** 已被「运行状态」页签收走的配置键（间隔键 + 各任务 relatedKeys），参数配置页签一律不再渲染 */

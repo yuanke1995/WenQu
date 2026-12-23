@@ -223,7 +223,7 @@ function useMobilePlanAdjust({ engine, currentSessionId }) {
 }
 
 /** 计划全屏视图：与 PC 同一个 PlanViewer；≤720px 时组件自身切全屏 sheet */
-function useMobilePlan({ engine, currentSessionId }) {
+function useMobilePlan({ engine, currentSessionId, box }) {
   const { messages, planExecProgressOf, planAdjustsOfMsg, submitPlanApproval, revisePlanInPlace, continuePlanConversation, stop } = engine
 
   const planViewer = reactive({ open: false, card: null, sid: '', pkey: '', title: '', version: -1, tab: 'plan', mi: -1 })
@@ -281,7 +281,7 @@ function useMobilePlan({ engine, currentSessionId }) {
     const mi = messages.value.findIndex(m => m && m.planCard && m.planCard.id === id)
     if (mi < 0) return
     nextTick(() => {
-      document.querySelector(`[data-row-index="${mi}"]`)
+      box.value?.querySelector(`[data-row-index="${mi}"]`)
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     })
   }
@@ -338,6 +338,6 @@ function useMobilePlan({ engine, currentSessionId }) {
  */
 export function useMobileGoalPlan({ engine, box, refOpen, openEvents }) {
   const goal = useMobileGoal({ engine, box, refOpen, openEvents })
-  const plan = useMobilePlan({ engine, currentSessionId: engine.currentSessionId })
+  const plan = useMobilePlan({ engine, currentSessionId: engine.currentSessionId, box })
   return { ...goal, ...plan }
 }

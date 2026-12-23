@@ -696,7 +696,7 @@ function focusHitlM (kind) {
   refOpen.value = false
   if (kind !== 'approval') return
   nextTick(() => {
-    const el = document.querySelector('.approval')
+    const el = box.value && box.value.querySelector('.approval')
     if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
   })
 }

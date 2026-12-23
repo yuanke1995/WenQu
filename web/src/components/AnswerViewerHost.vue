@@ -43,14 +43,15 @@
 // 状态与动作在 chat/answerViewer.js，本组件只出 DOM：**每个用到 AnswerBody 的页面挂一次**
 // （主聊天页、智能体分享页、会话只读分享页）。挂两次会同时存在两份灯箱，
 // 多图切换时互相打架——所以约定是「一页一宿主」，而不是每条消息一个。
-import { computed } from 'vue'
+import { computed, onUnmounted } from 'vue'
 import { renderMd, prepKnowledgeContent, onImgError } from '../utils/markdown'
 import {
   previewList, previewIndex, previewUrl, zoom, offset,
   closeLightbox, prevImg, nextImg, resetView, onWheel,
   onImgMouseDown, onImgMouseMove, onImgMouseUp,
   sourceVisible, sourceLoading, sourceTitle, sourceContent, sourceSnippet, sourceImages, sourceUrl,
-  refTip, refCardStyle, cancelCloseRefTip, scheduleCloseRefTip, refTipOpenSource, handleBodyClick
+  refTip, refCardStyle, cancelCloseRefTip, scheduleCloseRefTip, refTipOpenSource, handleBodyClick,
+  resetAnswerViewer
 } from '../chat/answerViewer'
 
 const props = defineProps({
@@ -63,4 +64,6 @@ const props = defineProps({
 const rich = computed(() => ({ runnable: !!props.sessionId }))
 // 原文里再点图片/代码块，走的仍是同一套正文委托（图片用该来源自己的 images，无引用角标）
 const onSourceBodyClick = e => handleBodyClick(e, { images: sourceImages.value, sources: [], sessionId: props.sessionId })
+// 路由切走后浮层状态不跨页残留（模块级单例需显式收口）
+onUnmounted(() => resetAnswerViewer())
 </script>

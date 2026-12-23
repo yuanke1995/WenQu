@@ -260,6 +260,20 @@ const handleBodyHover = (e, sources) => {
   showRefTip(t, sources, n)
 }
 
+/** 页面卸载时收掉跨路由残留的浮层状态（灯箱/来源弹窗/角标悬浮卡）。 */
+function resetAnswerViewer () {
+  closeLightbox()
+  sourceVisible.value = false
+  sourceLoading.value = false
+  sourceTitle.value = ''
+  sourceContent.value = ''
+  sourceSnippet.value = ''
+  sourceImages.value = []
+  sourceUrl.value = ''
+  closeRefTip()
+  hoveredRef.value = 0
+}
+
 export {
   previewList, previewIndex, previewUrl, zoom, offset, dragState,
   openImages, closeLightbox, prevImg, nextImg, resetView, onWheel,
@@ -267,5 +281,5 @@ export {
   sourceVisible, sourceLoading, sourceTitle, sourceContent, sourceSnippet, sourceImages, sourceUrl, openSource,
   refTip, refTipPos, refCardStyle, debugVisible, showRefTip, closeRefTip, cancelCloseRefTip,
   scheduleCloseRefTip, refTipOpenSource, hoveredRef,
-  handleBodyClick, handleBodyHover
+  handleBodyClick, handleBodyHover, resetAnswerViewer
 }

@@ -31,11 +31,10 @@ const activeIdx = ref(0)
 let observer = null
 let timer = null
 
-/** 正文容器：优先从本组件的消息块里找，避免同名下标在浮层/预览里重复 */
+/** 正文容器：只从本组件所在的消息块里找，不跨组件全局查 DOM */
 const mdRoot = () => {
   const block = wrapEl.value && wrapEl.value.closest('.msg-block')
-  return (block && block.querySelector('.md[data-msg-index]'))
-    || document.querySelector(`.md[data-msg-index="${props.msgIndex}"]`)
+  return block ? block.querySelector('.md[data-msg-index]') : null
 }
 
 /** 只收正文自己的章节标题：markdown 的 H1→H2、H2→H3、H3→H4 逐级降档，

@@ -80,7 +80,7 @@ function createRunLogs({ form }) {
   }
 }
 
-export function useSettingsSchedule({ form, initialPayload, buildPayload, current }) {
+export function useSettingsSchedule({ contentEl, form, initialPayload, buildPayload, current }) {
   const maintTab = ref('config')
   const scheduleTasks = ref([])
   const schedLoading = ref(false)
@@ -124,7 +124,7 @@ export function useSettingsSchedule({ form, initialPayload, buildPayload, curren
   const TABLE_CHROME_H = 268
   const tableScrollY = ref(520)
   const computeTableScrollY = () => {
-    const el = document.querySelector('.set-content')
+    const el = contentEl && contentEl.value
     const avail = el ? el.clientHeight : window.innerHeight - 51
     tableScrollY.value = Math.max(320, avail - TABLE_CHROME_H)
   }
