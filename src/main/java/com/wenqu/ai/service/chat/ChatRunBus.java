@@ -810,6 +810,13 @@ public class ChatRunBus {
                 + ",\"seq\":" + seq + "}";
     }
 
+    /** 同上，无序号版（不经总线的直发兜底帧） */
+    public static String rawFrame(String type, String rawJson, String sessionId) {
+        return "{\"type\":" + JSON.toJSONString(type)
+                + ",\"content\":" + (rawJson == null || rawJson.isBlank() ? "null" : rawJson)
+                + ",\"sessionId\":" + JSON.toJSONString(sessionId == null ? "" : sessionId) + "}";
+    }
+
     /** 运维读口：当前挂着几轮 */
     public int liveRuns() {
         return runs.size();

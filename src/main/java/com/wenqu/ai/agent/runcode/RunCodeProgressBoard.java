@@ -165,8 +165,7 @@ class RunCodeProgressBoard {
         }
         try {
             turn.emitter().send(SseEmitter.event().name("runcode_progress")
-                    .data("{\"type\":\"runcode_progress\",\"content\":" + json
-                            + ",\"sessionId\":\"" + turn.sessionId() + "\"}"));
+                    .data(ChatRunBus.rawFrame("runcode_progress", json, turn.sessionId())));
         } catch (Exception e) {
             log.debug("[P3B] 进度帧下发失败（客户端可能已断开）: {}", e.getMessage());
         }

@@ -200,7 +200,7 @@ public class SessionShareService {
             sessionAlive = sessionService.sessionById(s.getSessionId()) != null;
         } catch (Exception e) {
             // 取不到不等于没有：宁可放过一次空页，也不要在库抖动时把有效链接判死
-            log.warn("[SHARE] 会话存活性核查失败，按有效处理 token={} - {}", token, e.getMessage());
+            log.warn("[SHARE] 会话存活性核查失败，按有效处理 session={} - {}", s.getSessionId(), e.getMessage());
             sessionAlive = true;
         }
         if (!sessionAlive) {
@@ -214,7 +214,7 @@ public class SessionShareService {
                     .setSql("visit_count = visit_count + 1")
                     .set(SessionShare::getLastVisitAt, LocalDateTime.now()));
         } catch (Exception e) {
-            log.warn("[SHARE] 访问量累计失败（不影响访问）: token={} - {}", token, e.getMessage());
+            log.warn("[SHARE] 访问量累计失败（不影响访问）: session={} - {}", s.getSessionId(), e.getMessage());
         }
         return s;
     }

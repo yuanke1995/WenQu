@@ -89,14 +89,25 @@ final class ChatSseFrames {
         return JSON.toJSONString(value);
     }
 
+    /**
+     * 组装一帧 SSE 的 JSON 正文（type/content/sessionId 一律走 JSON 序列化，避免手工拼接漏转义）。
+     * {@code seq} 为 null 时不带序号字段。
+     */
+    static String frameBody(String type, String content, String sessionId, Long seq) {
+        JSONObject o = new JSONObject();
+        o.put("type", type);
+        o.put("content", content == null ? "" : content);
+        o.put("sessionId", sessionId == null ? "" : sessionId);
+        if (seq != null){ o.put("seq", seq); }
+        return o.toJSONString();
+    }
+
     /** 直发一帧（事件总线外的通道）：失败只打标记日志，不抛错。 */
     static boolean sendDirect(SseEmitter emitter, String type, String content, String sessionId) {
         try {
             emitter.send(SseEmitter.event()
                     .name(type)
-                    .data("{\"type\":\"" + type + "\",\"content\":" +
-                            JSON.toJSONString(content) +
-                            ",\"sessionId\":\"" + sessionId + "\"}"));
+                    .data(frameBody(type, content, sessionId, null)));
             return true;
         } catch (IOException e) {
             markDead(emitter);
@@ -114,13 +125,9 @@ final class ChatSseFrames {
 
     static boolean sendFrame(SseEmitter emitter, String type, String content, String sessionId, Object seq) {
         try {
-            StringBuilder sb = new StringBuilder(96);
-            sb.append("{\"type\":").append(JSON.toJSONString(type))
-                    .append(",\"content\":").append(JSON.toJSONString(content == null ? "" : content))
-                    .append(",\"sessionId\":").append(JSON.toJSONString(sessionId == null ? "" : sessionId));
-            if (seq instanceof Number n){ sb.append(",\"seq\":").append(n.longValue()); }
-            sb.append('}');
-            emitter.send(SseEmitter.event().name(type).data(sb.toString()));
+            Long seqNum = seq instanceof Number n ? n.longValue() : null;
+            emitter.send(SseEmitter.event().name(type)
+                    .data(frameBody(type, content, sessionId, seqNum)));
             return true;
         } catch (Exception e) {
             log.debug("[RUN] 接流首帧发送失败（观众可能又走了）: session={} {}", sessionId, e.getMessage());
