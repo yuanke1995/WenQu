@@ -1,9 +1,10 @@
 package com.wenqu.ai.service.session;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -133,14 +134,20 @@ public class SessionArchiveService {
                 .eq(Session::getArchived, 1));
     }
 
-    /** 批量补工作区名（按 projectId 去重查询；查询失败按无名字降级，分组落「未归类」）。 */
+    /** 批量补工作区名（一次 IN 查询；查询失败按无名字降级，分组落「未归类」）。 */
     private void fillProjectNames(List<SessionInfo> items) {
-        Map<String, String> names = new LinkedHashMap<>();
+        Set<String> ids = new LinkedHashSet<>();
         for (SessionInfo info : items) {
             String pid = info.getProjectId();
-            if (pid == null || pid.isBlank() || names.containsKey(pid)){ continue; }
-            var p = projectService.byId(pid);
-            names.put(pid, p == null ? null : p.getName());
+            if (pid != null && !pid.isBlank()){ ids.add(pid); }
+        }
+        if (ids.isEmpty()){ return; }
+        Map<String, String> names;
+        try {
+            names = projectService.namesByIds(ids);
+        } catch (Exception e) {
+            log.warn("[ARCHIVE] 批量取工作区名失败（按无名字降级）: {}", e.getMessage());
+            return;
         }
         for (SessionInfo info : items) {
             String pid = info.getProjectId();

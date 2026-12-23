@@ -1,9 +1,12 @@
 package com.wenqu.ai.service.project;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -179,6 +182,19 @@ public class ProjectService {
             log.warn("[PROJECT] 会话归属解析失败（按无工作区处理）session={}: {}", sessionId, e.getMessage());
             return null;
         }
+    }
+
+    /** 批量取工作区名（id → name）：一次 IN 查询，避免列表逐条查库。 */
+    public Map<String, String> namesByIds(Collection<String> ids) {
+        if (ids == null || ids.isEmpty()){ return Map.of(); }
+        List<Project> rows = projectMapper.selectBatchIds(ids);
+        Map<String, String> out = new HashMap<>();
+        if (rows != null) {
+            for (Project p : rows) {
+                if (p != null && p.getId() != null){ out.put(p.getId(), p.getName()); }
+            }
+        }
+        return out;
     }
 
     /**
