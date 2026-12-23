@@ -1,6 +1,6 @@
 # 返回值统一封装与 VO 化改造清单
 
-> 状态：**R01–R17 + R19 + R19a 全部完成**（2026-12-20）；仅 R18（协议层）按默认策略不执行、待用户拍板。
+> 状态：**R01–R19a 全部完成**（R18 协议层内部 VO 于 2026-12-23 完成，OpenAI 兼容构造器按建议保留 Map/JsonNode）。
 > 基线扫描日期 2026-12-20；各项落地记录见下文逐项勾选与 commit hash。
 > 范围：后端 77 个 Controller / 628 个 HTTP 端点 + `service/**` 返回面
 > 关联账本：`.zcode/skills/wenqu-dev/references/roadmap.md`；`design/plans/Controller治理清单.md`
@@ -317,13 +317,14 @@
 
 ### R18 [P3 可选，待拍板] 协议层 Map→VO（不套 ResultJson，保留协议 JSON 形状）
 - [x] 默认策略：**SCIM / OpenAI / OpenRun / OpenApiMe / OpenApiSpec / Executor / OpenAI Embeddings 保持 raw 协议 JSON，不进 ResultJson**；仅登记为白名单例外——已落进 `ControllerReturnTypeTest.PROTOCOL_CONTROLLERS`（R19 守卫）。
-- [ ] 可选内部 VO（若做，必须保证 JSON 形状字节级一致）：
-  - `ScimController` 15 端点 + `ScimService`(2 Map)
-  - `ExecutorController` 11 Map + 4 ResponseEntity<String>；`ExecutorSelfService`(7)、`ExecutorPairingFacade`(4)、`ExecutorFiles`(7，内部 FS 协议)、`ExecutorResponses`
-  - `OpenRunController` 6 Map + `OpenRunWebService`(6) / `RunControlService`(4)
-  - `OpenApiMeController.me` + `OpenApiMeWebService`(1)；`OpenApiSpecController.spec` + `OpenApiRegistry`(2)
-  - `OpenAiCompatProtocol`(12) 等 OpenAI 兼容构造器（动态 schema/工具字段多，建议保留 Map/JsonNode）
-- [ ] 结论待用户拍板：是否本轮只收白名单、不动协议层。（**当前默认：只收白名单，不动协议层**；白名单已在 R19 守卫里生效。）
+- [x] 可选内部 VO（JSON 形状保持一致，VO 位于 `vo.protocol`，已登记 Checkstyle 扇出豁免）：
+  - `ScimController` 15 端点 + `ScimService`/`ScimGroupSupport` → `ScimUserVo` / `ScimGroupVo` / `ScimListVo` / `ScimSchema*Vo` / `ScimErrorVo` 等（`92287af2`）
+  - `ExecutorController` 11 Map + `ExecutorSelfService`/`ExecutorPairingFacade`/`ExecutorResponses` → `ExecutorEnvelopeVo` 与配对/目录/SSH 别名 VO（`08f68ca1`）；`ExecutorFiles` 内部 FS 动态载荷保留 Map
+  - `OpenRunController` / `OpenRunWebService` / `OpenRunService` / `RunControlService` → `OpenRunView`（Detail/Terminal）/ `OpenRunApprovalVo` / `OpenRunArtifactsVo` / `OpenRunSteerVo` / `OpenRunStopVo`（`508189b4`）
+  - `OpenApiMeController.me` + `OpenApiMeWebService` → `OpenApiMeVo`（`508189b4`）；`OpenApiSpecController.spec` + `OpenApiRegistry` → `OpenApiSpecVo` + operation/param/request/response VO，components 动态 schema 保留 Map（`289456aa`）
+  - `OpenAiCompatProtocol`(12) 等 OpenAI 兼容构造器按建议保留 Map/JsonNode（动态 schema/工具字段多）（未改）
+- [x] 协议 JSON 形状锁定：新增 `OpenProtocolVoShapeTest`（OpenRun/OpenApiMe/执行器/SCIM 键顺序与空值策略）+ `OpenApiRegistryTest` 改按 VO 断言；本地实机启动后 `/api/ai/v1/openapi.json` 返回 `openapi=3.1.0`、20 条路径、首层键 `openapi/info/servers/security/paths/components`。
+- [x] 结论：R18 内部 VO 已完成，协议端点仍不套 `ResultJson`、保持原生 JSON 形状；`ControllerReturnTypeTest.PROTOCOL_CONTROLLERS` 白名单不变。
 
 ### R19 [横切] 泛型与守卫收口
 - [x] Controller 500 个裸 `ResultJson` 在对应域改造时同步补泛型（不留到最后一轮；每项只补该项 Controller）。**收口：全仓裸 `ResultJson` 已清零（50 → 0）**——R01~R17 各域补完后，本轮把剩余 9 个 Controller 的 50 处一并补齐（Config/Menu/ApiEndpoint/KbApi/Knowledge/RetrievalDebug/SessionProc/Share/ChatTurnChanges）。
