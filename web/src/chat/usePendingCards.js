@@ -26,7 +26,7 @@ const hydratePendingAsk = async sid => {
   const dead = items.filter(x => x && !x.expired && !x.live)
   if (!alive.length) {
     // 卡片还在但唤醒句柄已不在（进程重启过）：这一轮没人接，说清楚而不是留个点了没反应的输入框
-    if (dead.length) notify.warning('这一轮的提问已失效（服务已重启），回答没有继续生成')
+    if (dead.length) notify.warning('这一轮的提问已失效（本轮已结束或服务已重启），回答没有继续生成')
     return
   }
   // 每一张还挂着的卡都要建得出来：并行工具调用能在同一轮挂出两三项，只建末条会漏
@@ -71,7 +71,7 @@ const hydratePendingPlans = async sid => {
   const alive = items.filter(x => x && !x.expired && x.live)
   const dead = items.filter(x => x && !x.expired && !x.live)
   if (!alive.length) {
-    if (dead.length) notify.warning('这一轮的执行计划已失效（服务已重启），回答没有继续生成')
+    if (dead.length) notify.warning('这一轮的执行计划已失效（本轮已结束或服务已重启），回答没有继续生成')
     return
   }
   const item = alive[alive.length - 1]

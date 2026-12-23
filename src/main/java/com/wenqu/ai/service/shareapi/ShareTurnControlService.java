@@ -117,7 +117,7 @@ public class ShareTurnControlService {
         var items = hitl.listPendingAsksForSession(sessionId.trim()).stream()
                 .filter(x -> !x.continued()).toList();
         return ResultJson.ok(new HitlAskCardsVo(
-                HitlWebService.withFrameworkLiveAsks(items, frameworkSessions)));
+                HitlWebService.pruneDeadAsks(HitlWebService.withFrameworkLiveAsks(items, frameworkSessions), hitl)));
     }
 
     public ResultJson<String> guestResolvePlan(String token, String planApprovalId, String visitorId,
@@ -154,8 +154,9 @@ public class ShareTurnControlService {
         agentShareService.resolveGuest(token);
         String visitorUid = AgentShareService.visitorUid(visitorId);
         sessionService.assertOwned(sessionId.trim(), visitorUid);
-        return ResultJson.ok(new HitlPlanCardsVo(HitlWebService.withFrameworkLivePlans(
-                hitl.listPendingPlansForSession(sessionId.trim()), frameworkSessions)));
+        return ResultJson.ok(new HitlPlanCardsVo(HitlWebService.pruneDeadPlans(
+                HitlWebService.withFrameworkLivePlans(
+                        hitl.listPendingPlansForSession(sessionId.trim()), frameworkSessions), hitl)));
     }
 
     private record GuestPlanVerdict(boolean approved, boolean revise, boolean supersede,

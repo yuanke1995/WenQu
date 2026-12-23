@@ -73,8 +73,8 @@ public class HitlWebService {
     }
 
     public ResultJson<HitlToolApprovalsVo> listPendingToolApprovals(String sessionId) {
-        return ResultJson.ok(new HitlToolApprovalsVo(withFrameworkLiveApprovals(
-                hitl.listPendingApprovals(sessionId, RequestUser.uid()), frameworkSessions)));
+        return ResultJson.ok(new HitlToolApprovalsVo(pruneDeadApprovals(withFrameworkLiveApprovals(
+                hitl.listPendingApprovals(sessionId, RequestUser.uid()), frameworkSessions), hitl)));
     }
 
     /** 把「框架侧唤醒句柄还在」的卡片升级成 live=true（与本地内存句柄判定取并集）。 */
@@ -116,6 +116,37 @@ public class HitlWebService {
                 .toList();
     }
 
+    /**
+     * 恢复列表收口：live=false 表示没有任何进程还持有唤醒句柄（重启/异常中断/别的实例也没有），
+     * 卡片注定送不到——就地按 DB 落终态并剔除，不让孤儿行每次加载都回来告警。
+     */
+    public static List<HitlAskCardVo> pruneDeadAsks(List<HitlAskCardVo> items, HitlDecisionService hitl) {
+        if (items == null){ return List.of(); }
+        List<String> dead = items.stream().filter(v -> !v.live()).map(HitlAskCardVo::askId).toList();
+        if (dead.isEmpty()){ return items; }
+        hitl.markPendingTerminal(dead, "INTERRUPTED");
+        return items.stream().filter(HitlAskCardVo::live).toList();
+    }
+
+    /** 计划卡恢复列表的同上收口。 */
+    public static List<HitlPlanCardVo> pruneDeadPlans(List<HitlPlanCardVo> items, HitlDecisionService hitl) {
+        if (items == null){ return List.of(); }
+        List<String> dead = items.stream().filter(v -> !v.live()).map(HitlPlanCardVo::planApprovalId).toList();
+        if (dead.isEmpty()){ return items; }
+        hitl.markPendingTerminal(dead, "INTERRUPTED");
+        return items.stream().filter(HitlPlanCardVo::live).toList();
+    }
+
+    /** 工具审批卡恢复列表的同上收口。 */
+    public static List<HitlToolApprovalVo> pruneDeadApprovals(List<HitlToolApprovalVo> items,
+                                                             HitlDecisionService hitl) {
+        if (items == null){ return List.of(); }
+        List<String> dead = items.stream().filter(v -> !v.live()).map(HitlToolApprovalVo::approvalId).toList();
+        if (dead.isEmpty()){ return items; }
+        hitl.markPendingTerminal(dead, "INTERRUPTED");
+        return items.stream().filter(HitlToolApprovalVo::live).toList();
+    }
+
     public ResultJson<HitlApprovalRecordVo> getToolApproval(String approvalId) {
         return ResultJson.ok(hitl.getApprovalView(approvalId, RequestUser.uid()));
     }
@@ -139,8 +170,8 @@ public class HitlWebService {
     }
 
     public ResultJson<HitlAskCardsVo> listPendingAsks(String sessionId) {
-        return ResultJson.ok(new HitlAskCardsVo(withFrameworkLiveAsks(
-                hitl.listPendingAsks(sessionId, RequestUser.uid()), frameworkSessions)));
+        return ResultJson.ok(new HitlAskCardsVo(pruneDeadAsks(withFrameworkLiveAsks(
+                hitl.listPendingAsks(sessionId, RequestUser.uid()), frameworkSessions), hitl)));
     }
 
     public ResultJson<?> getToolOutput(String spillId, Integer offset, Integer limit,
@@ -189,8 +220,8 @@ public class HitlWebService {
     }
 
     public ResultJson<HitlPlanCardsVo> listPendingPlans(String sessionId) {
-        return ResultJson.ok(new HitlPlanCardsVo(withFrameworkLivePlans(
-                hitl.listPendingPlans(sessionId, RequestUser.uid()), frameworkSessions)));
+        return ResultJson.ok(new HitlPlanCardsVo(pruneDeadPlans(withFrameworkLivePlans(
+                hitl.listPendingPlans(sessionId, RequestUser.uid()), frameworkSessions), hitl)));
     }
 
     private static List<String> answers(HitlAskRequest body) {

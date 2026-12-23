@@ -17,7 +17,7 @@
       <span class="sp-title">模型拟按下面这份计划执行，等你裁决</span>
       <span v-if="answered" class="sp-state ok">已提交，模型继续中…</span>
       <span v-else-if="expired" class="sp-state warn">已超时，本轮终止</span>
-      <span v-else-if="!live" class="sp-state warn">这一轮已失效（服务已重启），裁决送不到了</span>
+      <span v-else-if="!live" class="sp-state warn">这一轮已失效（本轮已结束或服务已重启），裁决送不到了</span>
     </div>
 
     <pre class="sp-plan">{{ plan }}</pre>

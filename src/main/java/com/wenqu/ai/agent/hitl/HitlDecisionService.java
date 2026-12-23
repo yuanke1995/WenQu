@@ -317,6 +317,14 @@ public class HitlDecisionService {
         approvalStore.purgeStaleApprovals();
     }
 
+    /**
+     * 恢复端点就地收口：把已无唤醒句柄的 PENDING 行落成终态（DB 级，按 id 批量）。
+     * 只更新仍是 PENDING 的行；返回实际落终态的行数。
+     */
+    public int markPendingTerminal(List<String> ids, String status) {
+        return approvalStore.markPendingTerminal(ids, status);
+    }
+
     // ==================== askUser 提问卡 ====================
 
     /**

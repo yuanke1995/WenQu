@@ -3,6 +3,7 @@ package com.wenqu.ai.agent.hitl;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -446,6 +447,24 @@ class HitlApprovalStore {
             purgeStale(null, approvalSec);
         } catch (Exception e) {
             log.warn("[TOOL] 遗留审批清理失败（可忽略，下次启动重试）: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 恢复列表就地收口：把「卡片还在、却已无人可接」的 PENDING 行统一落终态（DB 级，不依赖内存登记表）。
+     * 只认 PENDING，已裁决/CONTINUED 的行不会被覆盖；调用方必须已确认这些卡没有可用的唤醒句柄。
+     */
+    int markPendingTerminal(Collection<String> ids, String status) {
+        if (ids == null || ids.isEmpty()){ return 0; }
+        try {
+            return toolApprovalMapper.update(null, new LambdaUpdateWrapper<ToolApproval>()
+                    .in(ToolApproval::getId, ids)
+                    .eq(ToolApproval::getStatus, "PENDING")
+                    .set(ToolApproval::getStatus, status)
+                    .set(ToolApproval::getResolvedAt, LocalDateTime.now()));
+        } catch (Exception e) {
+            log.warn("[TOOL] 孤儿待办收口失败 ids={}: {}", ids.size(), e.getMessage());
+            return 0;
         }
     }
 
