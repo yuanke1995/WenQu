@@ -1,5 +1,6 @@
 // @ts-check
 import { ref, computed } from 'vue'
+import { withQuery } from '../utils/query.js'
 import { message } from 'ant-design-vue'
 import { getAgentPublish, publishAgent, revokeAgentPublish } from '../api'
 import { loadModelIndex } from '../utils/modelRef'
@@ -97,7 +98,7 @@ export function useAgentPublish ({ agents, route, router }) {
     ? JSON.stringify({ mcpServers: { [pubAgentName.value || 'wenqu']: { url: mcpUrl.value } } }, null, 2)
     : '')
   const iframeSnippet = computed(() => shareUrl.value
-    ? `<iframe src="${shareUrl.value}?embed=1" style="width:${pubFrameW.value}px;height:${pubFrameH.value}px;border:1px solid #e5e6eb;border-radius:12px" title="${pubAgentName.value || 'AI 助手'}"></iframe>`
+    ? `<iframe src="${withQuery(shareUrl.value, { embed: 1 })}" style="width:${pubFrameW.value}px;height:${pubFrameH.value}px;border:1px solid #e5e6eb;border-radius:12px" title="${pubAgentName.value || 'AI 助手'}"></iframe>`
     : '')
 
   /**

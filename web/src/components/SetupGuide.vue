@@ -189,13 +189,13 @@ const recommendModel = computed(() =>
 const pickRecommended = () => { if (recommendModel.value) onPickDefault(recommendModel.value.ref) }
 
 // ---------- 跳转：深链带上类型与来源，落地页直接打开对应表单并可返回 ----------
-const leave = to => {
+const leave = (path, query) => {
   emit('close')
-  router.push(to)
+  router.push(query ? { path, query } : path)
 }
-const goAddChat = () => leave('/agents?tab=providers&action=new-provider&type=chat&from=setup')
-const goAddEmbedding = () => leave('/agents?tab=providers&action=add-model&type=embedding&from=setup')
-const goManage = () => leave('/agents?tab=providers')
+const goAddChat = () => leave('/agents', { tab: 'providers', action: 'new-provider', type: 'chat', from: 'setup' })
+const goAddEmbedding = () => leave('/agents', { tab: 'providers', action: 'add-model', type: 'embedding', from: 'setup' })
+const goManage = () => leave('/agents', { tab: 'providers' })
 const goHelp = () => leave('/help')
 
 // 执行器状态刷新：用户启动执行器后不必整页刷新，点一下重新对账

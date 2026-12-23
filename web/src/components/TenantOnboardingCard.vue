@@ -40,10 +40,10 @@ const tenantName = computed(() => tenantState.value.name || '你的租户')
 const items = computed(() => {
   const it = (state.value && state.value.items) || {}
   return [
-    { key: 'password', label: '修改初始密码', done: Boolean(it.password), to: '/profile?tab=security' },
-    { key: 'department', label: '新建第一个部门', done: Boolean(it.department), to: '/members?tab=departments' },
+    { key: 'password', label: '修改初始密码', done: Boolean(it.password), to: { path: '/profile', query: { tab: 'security' } } },
+    { key: 'department', label: '新建第一个部门', done: Boolean(it.department), to: { path: '/members', query: { tab: 'departments' } } },
     { key: 'member', label: '邀请第一位成员', done: Boolean(it.member), to: '/members' },
-    { key: 'model', label: '绑定聊天模型', done: Boolean(it.model), to: '/agents?tab=providers' },
+    { key: 'model', label: '绑定聊天模型', done: Boolean(it.model), to: { path: '/agents', query: { tab: 'providers' } } },
     { key: 'kb', label: '建第一个知识库', done: Boolean(it.kb), to: '/knowledge' }
   ]
 })
