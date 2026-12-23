@@ -8,6 +8,7 @@ import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.RetrievalEvalRun;
 import com.wenqu.ai.model.RetrievalEvalSet;
 import com.wenqu.ai.service.org.NotificationService;
+import com.wenqu.ai.service.task.TaskEventHub;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -25,6 +26,12 @@ public class RetrievalEvalNotifier {
 
     private final NotificationService notificationService;
     private final KnowledgeBaseMapper knowledgeBaseMapper;
+    private final TaskEventHub eventHub;
+
+    /** 异步运行终态事件：前端订阅状态流即可刷新，不再轮询。 */
+    public void publishDone(String runId) {
+        eventHub.publishEvalRun(runId, false, null);
+    }
 
     /** 运行结束的站内通知（失败告警或完成通知）。 */
     public void notifyOutcome(RetrievalEvalRun run, Map<String, Object> metrics) {

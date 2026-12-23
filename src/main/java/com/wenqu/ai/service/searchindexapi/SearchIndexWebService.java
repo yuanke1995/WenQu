@@ -34,7 +34,8 @@ public class SearchIndexWebService {
                 keywordIndexService.debugUnavailableReason(),
                 keywordIndexService.indexedCount(),
                 keywordIndexService.writeFailCount(),
-                effectiveChunks));
+                effectiveChunks,
+                keywordIndexService.reindexing()));
     }
 
     public ResultJson<String> reindex() {

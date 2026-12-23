@@ -22,6 +22,8 @@ import com.wenqu.ai.config.ConfigKeys;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.task.TaskChannels;
+import com.wenqu.ai.service.task.TaskEventHub;
 import com.wenqu.ai.thread.ThreadPoolManager;
 import lombok.extern.slf4j.Slf4j;
 
@@ -45,6 +47,7 @@ public class KeywordIndexService {
     private final AppProperties properties;
     private final ConfigService configService;
     private final KnowledgeMapper knowledgeMapper;
+    private final TaskEventHub eventHub;
 
     private final AtomicBoolean supportChecked = new AtomicBoolean(false);
     private volatile boolean available = false;
@@ -64,10 +67,11 @@ public class KeywordIndexService {
     private volatile int clientTimeout = 0;
 
     public KeywordIndexService(AppProperties properties, ConfigService configService,
-                               KnowledgeMapper knowledgeMapper) {
+                               KnowledgeMapper knowledgeMapper, TaskEventHub eventHub) {
         this.properties = properties;
         this.configService = configService;
         this.knowledgeMapper = knowledgeMapper;
+        this.eventHub = eventHub;
     }
 
     // ==================== 配置（动态读取，保存即生效） ====================
@@ -460,6 +464,18 @@ public class KeywordIndexService {
         }
     }
 
+    /** 全量重建是否进行中（设置页索引卡用于订阅初始对账） */
+    public boolean reindexing() {
+        return reindexing.get();
+    }
+
+    private void publishReindex(boolean building, long total) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("building", building);
+        payload.put("total", total);
+        eventHub.publish(TaskChannels.SEARCH_INDEX, "search_index", payload);
+    }
+
     /**
      * 全量重建索引：分批（每批 1000）从 MySQL 读取 push，避免一次性载入全部块。
      * 首次切换引擎、索引漂移后使用；切换引擎保存配置时自动触发，也可手动调 /reindex。
@@ -499,6 +515,7 @@ public class KeywordIndexService {
                     lastId = batch.get(batch.size() - 1).getId();
                     total += batch.size();
                     log.info("[Reindex] 已重建 {} 块", total);
+                    publishReindex(true, total);
                     if (batch.size() < 1000){ break; }
                 }
                 log.info("[Reindex] 全量重建完成，共 {} 块", total);
@@ -506,6 +523,7 @@ public class KeywordIndexService {
                 log.error("[Reindex] 全量重建失败（已完成 {} 块）: {}", total, e.getMessage());
             } finally {
                 reindexing.set(false);
+                publishReindex(false, total);
             }
         })) {
             reindexing.set(false);

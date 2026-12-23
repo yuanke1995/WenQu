@@ -132,6 +132,7 @@ public class RetrievalEvalRunner {
                 failRun(run.getId(), "执行异常：" + trim(String.valueOf(e.getMessage()), 300));
             } finally {
                 active.remove(run.getId());
+                notifier.publishDone(run.getId());
             }
         });
     }

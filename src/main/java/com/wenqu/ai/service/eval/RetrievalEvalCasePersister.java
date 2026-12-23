@@ -9,6 +9,7 @@ import com.wenqu.ai.mapper.RetrievalEvalResultMapper;
 import com.wenqu.ai.model.RetrievalEvalCase;
 import com.wenqu.ai.model.RetrievalEvalResult;
 import com.wenqu.ai.model.RetrievalEvalRun;
+import com.wenqu.ai.service.task.TaskEventHub;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -25,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 public class RetrievalEvalCasePersister {
 
     private final RetrievalEvalResultMapper resultMapper;
+    private final TaskEventHub eventHub;
 
     /** 落库单题结果；异常只告警不中断运行，最后推进完成计数。 */
     public void persist(RetrievalEvalRun run, RetrievalEvaluationService.EvalParams group,
@@ -64,7 +66,8 @@ public class RetrievalEvalCasePersister {
             log.warn("[FAIL-LOUD] 检索评估逐题结果落库失败 run={} case={}: {}",
                     run.getId(), c.id(), e.getMessage());
         }
-        done.incrementAndGet();
+        int finished = done.incrementAndGet();
+        eventHub.publishEvalRun(run.getId(), true, finished);
     }
 
     private static String trim(String s, int max) {

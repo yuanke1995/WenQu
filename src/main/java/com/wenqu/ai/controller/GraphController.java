@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.graphapi.GraphWebService;
@@ -53,6 +54,13 @@ public class GraphController {
     @PostMapping("/{kbId}/types/rebuild")
     public ResultJson<GraphRebuildTypesVo> rebuildTypes(@PathVariable("kbId") String kbId) {
         return webService.rebuildTypes(kbId);
+    }
+
+    @Operation(summary = "构建状态流", description = "按知识库订阅构建进度与完成事件；连上先回 ready 供对账")
+    @Permission("graph:read")
+    @GetMapping(value = "/{kbId}/stream", produces = "text/event-stream;charset=UTF-8")
+    public SseEmitter stream(@PathVariable("kbId") String kbId) {
+        return webService.stream(kbId);
     }
 
     @Operation(summary = "构建进度与图谱规模", description = "building/total/done/failed/extracted + 实体数/三元组数")

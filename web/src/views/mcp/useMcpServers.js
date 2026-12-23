@@ -12,6 +12,7 @@ import {
   getMcpStatus, reloadMcp, probeMcp, setMcpServerEnabled, deleteMcpServer,
   reconnectMcpServer, batchDeleteMcpServers, batchSetMcpServersEnabled, setMcpToolLabel
 } from '../../api'
+import { openTaskStream } from '../../api/taskEvents.js'
 import { isFailed, expandable } from './mcpFormat'
 
 /**
@@ -154,22 +155,13 @@ export function useMcpServers({ isPlatform }) {
     batchBusy, doBatchEnabled, doBatchReconnect, doBatchDelete
   } = batchState
 
-  /* ==================== 连接轮询 ==================== */
-  /* 连接在后台进行（进页面/增删改后都有 connecting 过渡态）：链式轮询直到没有连接中的
-     服务为止。不用 setInterval——上一发状态请求本身可能因在线校验拖 1~3s，必须等它回来
-     再排下一发，避免请求堆积。上限 90 发（约 3 分钟）防后端卡死导致无限轮询。 */
-  const CONNECTING_POLL_MS = 2000
-  const CONNECTING_POLL_MAX = 90
-  let pollTimer = null
-  let pollCount = 0
+  /* ==================== 连接状态流 ==================== */
+  /* 连接在后台进行（进页面/增删改后都有 connecting 过渡态）：订阅本人状态流，建连完成/失败推送
+     到达再拉一次状态，不再按固定间隔轮询。 */
+  /** @type {{ close: () => void } | null} */
+  let mcpStream = null
   const hasConnecting = () => servers.value.some(s => s.enabled && s.state === 'connecting')
-  const stopPoll = () => { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null } }
-  const schedulePoll = () => {
-    if (pollTimer || !hasConnecting()) { if (!hasConnecting()) pollCount = 0; return }
-    if (pollCount >= CONNECTING_POLL_MAX) return
-    pollCount++
-    pollTimer = setTimeout(() => { pollTimer = null; loadStatus() }, CONNECTING_POLL_MS)
-  }
+  const stopPoll = () => { if (mcpStream) { mcpStream.close(); mcpStream = null } }
 
   const apply = d => {
     toolsEnabled.value = d?.toolsEnabled !== false
@@ -178,21 +170,34 @@ export function useMcpServers({ isPlatform }) {
     const alive = new Set(servers.value.map(x => x.id))
     selected.value = selected.value.filter(id => alive.has(id))
     checkedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
-    schedulePoll()
+    syncStream()
+  }
+
+  function syncStream () {
+    if (!hasConnecting()) { stopPoll(); return }
+    if (mcpStream) return
+    mcpStream = openTaskStream('/mcp/stream', {
+      onEvent: ev => {
+        if (ev.type === 'ready' || ev.type === 'mcp_status') {
+          // 静默刷新：推送触发的对账不闪整页 loading
+          loadStatus(false, true)
+        }
+      }
+    })
   }
 
   /**
    * 拉状态并整体替换列表。retry=true（点「刷新」）时后端先对未连上的服务补一次重连，
    * 远端恢复的服务当场翻回绿点；进页面/增删改后的刷新走默认 false（连接本身在后台进行）。
    */
-  const loadStatus = async (retry = false) => {
-    loading.value = true
+  const loadStatus = async (retry = false, quiet = false) => {
+    if (!quiet) loading.value = true
     try {
       // 本页要的是「此刻真实状态」：恒带 verifyOnline=true 在线校验（别的消费方别学——智能体页只要服务清单）
       const r = await getMcpStatus(retry, true)
       if (r.success) apply(r.data)
-    } catch (e) { message.error(e.message || '状态加载失败') }
-    finally { loading.value = false }
+    } catch (e) { if (!quiet) message.error(e.message || '状态加载失败') }
+    finally { if (!quiet) loading.value = false }
   }
 
   const doReload = async () => {

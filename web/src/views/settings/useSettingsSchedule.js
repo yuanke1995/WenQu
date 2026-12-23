@@ -8,6 +8,7 @@
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, h } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import { getScheduleTasks, triggerScheduleTask, getScheduleRuns, clearScheduleRuns, saveConfig } from '../../api'
+import { openTaskStream } from '../../api/taskEvents.js'
 import { FIELDS, TIPS, readForm, writeForm } from '../../configSchema'
 import { fmtInterval } from './settingsFormat'
 
@@ -80,6 +81,41 @@ function createRunLogs({ form }) {
   }
 }
 
+/** 手动触发一次：异步执行，订阅任务状态流在完成时刷新状态与日志 */
+function createTrigger({ loadSchedule, loadRunLogs }) {
+  /** @type {{ close: () => void } | null} */
+  let triggerStream = null
+  const stopTriggerStream = () => { if (triggerStream) { triggerStream.close(); triggerStream = null } }
+  const doTrigger = async record => {
+    stopTriggerStream()
+    try {
+      const stream = openTaskStream('/schedule/stream', {
+        onEvent: ev => {
+          if (ev.type === 'ready') {
+            loadSchedule()
+          } else if (ev.type === 'schedule' && ev.payload?.name === record.name) {
+            loadSchedule()
+            loadRunLogs(false)
+            stopTriggerStream()
+          }
+        }
+      })
+      triggerStream = stream
+      await stream.ready
+      if (!triggerStream) return
+      const r = await triggerScheduleTask(record.name)
+      if (r.success && r.data?.accepted) {
+        message.success(`「${record.name}」已提交执行`)
+        loadSchedule()
+      } else {
+        stopTriggerStream()
+        message.warning(r.data?.reason || r.msg || '触发被拒绝（上一轮可能还在执行）')
+      }
+    } catch (e) { stopTriggerStream(); message.error(e.message || '触发失败') }
+  }
+  return { doTrigger, stopTriggerStream }
+}
+
 export function useSettingsSchedule({ contentEl, form, initialPayload, buildPayload, current }) {
   const maintTab = ref('config')
   const scheduleTasks = ref([])
@@ -132,7 +168,7 @@ export function useSettingsSchedule({ contentEl, form, initialPayload, buildPayl
     computeTableScrollY()
     window.addEventListener('resize', computeTableScrollY)
   })
-  onUnmounted(() => window.removeEventListener('resize', computeTableScrollY))
+  onUnmounted(() => { window.removeEventListener('resize', computeTableScrollY); stopTriggerStream() })
   watch(() => current.value, v => { if (v === 'maintenance') nextTick(computeTableScrollY) })
   watch(maintTab, v => { if (v === 'status') nextTick(computeTableScrollY) })
 
@@ -232,20 +268,7 @@ export function useSettingsSchedule({ contentEl, form, initialPayload, buildPayl
     })
   }
 
-  /** 手动触发一次：异步执行，稍后自动刷一次状态与日志 */
-  const doTrigger = async record => {
-    try {
-      const r = await triggerScheduleTask(record.name)
-      if (r.success && r.data?.accepted) {
-        message.success(`「${record.name}」已提交执行`)
-        loadSchedule()
-        // 3 秒后再刷一次状态与日志（异步任务通常这时已经跑起来）
-        setTimeout(() => { loadSchedule(); loadRunLogs(false) }, 3000)
-      } else {
-        message.warning(r.data?.reason || r.msg || '触发被拒绝（上一轮可能还在执行）')
-      }
-    } catch (e) { message.error(e.message || '触发失败') }
-  }
+  const { doTrigger, stopTriggerStream } = createTrigger({ loadSchedule, loadRunLogs })
 
   // 快照是「运行状态」表格与「参数配置」分组标题（影响哪个任务）共同的数据源，
   // 且参数配置是默认页签 ⇒ 进面板就要拉

@@ -27,7 +27,7 @@ test('运行完成回调捕获刷新异常，不把 Promise rejection 交给 Vue
   assert.match(src, /const finishRun = async \(\) => \{[\s\S]*try \{[\s\S]*await loadOverview\(\)[\s\S]*await loadHistory\(1\)/)
   assert.match(src, /if \(!experiment\.running\) \{[\s\S]*await finishRun\(\)/)
   assert.match(src, /message\.warning\('实验已完成，刷新结果时出错/)
-  assert.match(src, /message\.warning\('实验状态刷新失败，下次轮询重试/)
+  assert.match(src, /message\.warning\('实验状态刷新失败，下次推送重试/)
 })
 
 test('分群指标模板对空值安全，避免运行完成后访问 null.length', () => {

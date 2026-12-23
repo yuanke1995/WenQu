@@ -13,6 +13,7 @@ import {
   agentEvalGate, agentEvalSuite, agentEvalRuns, agentEvalRun, agentEvalStartRun, agentEvalCancelRun
 } from '../../api'
 import { loadModelIndex, modelRefInfo } from '../../utils/modelRef'
+import { openTaskStream } from '../../api/taskEvents.js'
 import { idsOf, srcIds, srcTitles, pct } from './agentEvalFormat'
 
 const RUNS_PAGE_SIZE = 20
@@ -185,7 +186,10 @@ export function useAgentEvalDetail({ router, route, summary, loadSummary }) {
   const runConfirmOpen = ref(false)
   const runTarget = ref(/** @type {any} */ (null))
   const compareOpen = ref(false)
-  let detailTimer = null
+  /** @type {{ close: () => void } | null} */
+  let detailStream = null
+  let detailStreamRunId = ''
+  let detailFinishHandled = ''
 
   const clearQueryAgent = () => {
     const q = { ...route.query }
@@ -197,26 +201,51 @@ export function useAgentEvalDetail({ router, route, summary, loadSummary }) {
   const results = createResults({ detail, suiteInfo, failOnly })
   const { enrichResults } = results
 
-  /** 运行中 3s 轮询；结束那一刻补拉历史/套件/门禁/总览（徽标与计数回位） */
+  function closeDetailStream () {
+    if (detailStream) {
+      detailStream.close()
+      detailStream = null
+    }
+    detailStreamRunId = ''
+  }
+
+  async function refreshRunDetail (runId) {
+    try {
+      const r = await agentEvalRun(runId)
+      if (!r.success || detailStreamRunId !== runId) return
+      detail.value = r.data
+      enrichResults()
+      if (!r.data?.running && detailFinishHandled !== runId) {
+        detailFinishHandled = runId
+        closeDetailStream()
+        loadRuns()
+        agentEvalSuite(currentAgentId.value).then(x => { if (x.success) suiteInfo.value = x.data }).catch(() => {})
+        // 门禁态一并回刷：页头/门禁卡的「运行中」要落回达标/低于门槛
+        agentEvalGate(currentAgentId.value).then(x => { if (x.success) gate.value = x.data }).catch(() => {})
+        loadSummary()
+        message.success('评测运行已结束：通过率 ' + pct(r.data?.run?.passRate))
+      }
+    } catch (e) { /* 连接抖动等下一次事件或 ready 对账 */ }
+  }
+
+  /** 订阅运行状态流：逐题进度与终态由服务端推送；结束那一刻补拉历史/套件/门禁/总览 */
   function scheduleDetailPoll(runId) {
-    if (detailTimer) clearInterval(detailTimer)
-    detailTimer = setInterval(async () => {
-      try {
-        const r = await agentEvalRun(runId)
-        if (!r.success) return
-        detail.value = r.data
-        enrichResults()
-        if (!r.data?.running) {
-          if (detailTimer) { clearInterval(detailTimer); detailTimer = null }
-          loadRuns()
-          agentEvalSuite(currentAgentId.value).then(x => { if (x.success) suiteInfo.value = x.data }).catch(() => {})
-          // 门禁态一并回刷：页头/门禁卡的「运行中」要落回达标/低于门槛
-          agentEvalGate(currentAgentId.value).then(x => { if (x.success) gate.value = x.data }).catch(() => {})
-          loadSummary()
-          message.success('评测运行已结束：通过率 ' + pct(r.data?.run?.passRate))
+    if (!runId || detailFinishHandled === runId) return
+    if (detailStream && detailStreamRunId === runId) return
+    closeDetailStream()
+    detailStreamRunId = runId
+    detailStream = openTaskStream(`/agent-eval/runs/${encodeURIComponent(runId)}/stream`, {
+      onEvent: async ev => {
+        if (detailStreamRunId !== runId) return
+        if (ev.type === 'ready') {
+          await refreshRunDetail(runId)
+        } else if (ev.type === 'agent_eval_run') {
+          const p = ev.payload || {}
+          if (p.runId && p.runId !== runId) return
+          await refreshRunDetail(runId)
         }
-      } catch (e) { /* 单次失败下次再试 */ }
-    }, 3000)
+      }
+    })
   }
 
   const loader = createLoader({
@@ -274,7 +303,7 @@ export function useAgentEvalDetail({ router, route, summary, loadSummary }) {
     if (first) openAgent(first.agentId, 'history')
   }
 
-  const stopPoll = () => { if (detailTimer) { clearInterval(detailTimer); detailTimer = null } }
+  const stopPoll = () => closeDetailStream()
 
   return {
     currentAgentId, agentRow, gate, detail, suiteInfo, runsRows, runsTotal, runsPage, runsSize,

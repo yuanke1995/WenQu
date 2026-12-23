@@ -1,7 +1,6 @@
 package com.wenqu.ai.service.eval;
 
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,6 +47,7 @@ class RetrievalAnswerEvalService {
 
     /** 单次答案评测的运行态（volatile 引用替换；同一时刻至多一个运行，done 供进度轮询） */
     private static final class AnswerRun {
+        final String id = "ans-" + System.nanoTime();
         final java.util.concurrent.atomic.AtomicInteger done =
                 new java.util.concurrent.atomic.AtomicInteger();
         final int total;
@@ -73,10 +73,10 @@ class RetrievalAnswerEvalService {
      * 每条用例：检索 → 生成回答（复用评判模型 eval.judgeModel）→ 评判模型一次调用打两维分。
      * 计费敏感：手动触发、用例数硬上限 {@value #ANSWER_EVAL_MAX_CASES}，不进自动体检。
      *
-     * @return false = 已有评测在跑（前端提示稍后再试）
+     * @return runId；null = 已有评测在跑（前端提示稍后再试）
      */
-    synchronized boolean startAnswerEval(int caseCount, List<String> caseIds, Supplier<EvalSet> loadSupplier) {
-        if (answerRun.get() != null && !answerRun.get().finished){ return false; }
+    synchronized String startAnswerEval(int caseCount, List<String> caseIds, Supplier<EvalSet> loadSupplier) {
+        if (answerRun.get() != null && !answerRun.get().finished){ return null; }
         EvalSet set = loadSupplier.get();
         if (set.cases().isEmpty()) {
             throw new com.wenqu.ai.common.BizException("评估集没有已确认用例，请先在诊断台完成人工确认");
@@ -102,11 +102,17 @@ class RetrievalAnswerEvalService {
                         null, null, 0, List.of(), "执行异常：" + e.getMessage(), null);
             } finally {
                 run.finished = true;
+                publish(run, false);
                 RequestUser.clear();
             }
         });
         log.info("[Eval] 答案级评测已启动：{} 条用例（生成={} 评判={}）", cases.size(), answerModel, judgeModel);
-        return true;
+        publish(run, true);
+        return run.id;
+    }
+
+    private void publish(AnswerRun run, boolean running) {
+        pool.publishAnswer(run.id, running, run.done.get(), run.total);
     }
 
     private String requireJudgeModel() {
@@ -187,6 +193,7 @@ class RetrievalAnswerEvalService {
                         "执行失败：" + truncate(String.valueOf(e.getMessage()), 120)));
             }
             progress.done.incrementAndGet();
+            publish(progress, true);
         }
         AnswerEvalResult report = new AnswerEvalResult(now(), answerModel, judgeModel, cases.size(),
                 scored == 0 ? null : round3(faithSum / scored),
@@ -370,7 +377,7 @@ class RetrievalAnswerEvalService {
     }
 
     private static String now() {
-        return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        return LocalDateTime.now().withNano(0).toString().replace('T', ' ');
     }
 
     private static String truncate(String s, int max) {

@@ -6,6 +6,7 @@
 import { computed, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { agentEvalSummary } from '../../api'
+import { openTaskStream } from '../../api/taskEvents.js'
 
 export function useAgentEvalSummary() {
   const s = ref(/** @type {any} */ ({}))
@@ -13,34 +14,57 @@ export function useAgentEvalSummary() {
   const kw = ref('')
   const helpOpen = ref(false)
   const createSuiteOpen = ref(false)
-  let summaryTimer = null
+  /** @type {{ close: () => void } | null} */
+  let summaryStream = null
+  let streamWasRunning = false
 
-  const loadSummary = async () => {
-    loadingSummary.value = s.value.agents == null
+  const anyRunning = () => (s.value.agents || []).some(a => a.gate?.gate === 'running')
+
+  const loadSummary = async (silent = false) => {
+    if (!silent) loadingSummary.value = s.value.agents == null
     try {
       const r = await agentEvalSummary()
-      if (r.success) s.value = r.data || {}
+      if (r.success) {
+        const wasRunning = anyRunning()
+        s.value = r.data || {}
+        if (wasRunning && !anyRunning()) message.success('评测运行已结束')
+      }
     } catch (e) { /* 静默：总览拉不到保持现状 */ }
-    finally { loadingSummary.value = false }
-    scheduleSummaryPoll()
+    finally { if (!silent) loadingSummary.value = false }
+    syncSummaryStream()
   }
 
-  /** 任何智能体在跑就 3s 轮询总览（运行中行显示进度），全空闲即停 */
-  function scheduleSummaryPoll() {
-    const running = (s.value.agents || []).some(a => a.gate?.gate === 'running')
-    if (running && !summaryTimer) {
-      summaryTimer = setInterval(async () => {
-        try {
-          const r = await agentEvalSummary()
-          if (r.success) {
-            s.value = r.data || {}
-            if (!(s.value.agents || []).some(a => a.gate?.gate === 'running') && summaryTimer) {
-              clearInterval(summaryTimer); summaryTimer = null
-              message.success('评测运行已结束')
-            }
-          }
-        } catch (e) { /* 单次失败下次再试 */ }
-      }, 3000)
+  /** 有智能体在跑才订阅总览终态流；全空闲即关闭，不再定时轮询 */
+  async function refreshSummaryFromStream () {
+    let r
+    try { r = await agentEvalSummary() } catch (e) { return }
+    if (!r.success) return
+    s.value = r.data || {}
+    if (anyRunning()) return
+    closeSummaryStream()
+    if (streamWasRunning) message.success('评测运行已结束')
+    streamWasRunning = false
+  }
+
+  function syncSummaryStream() {
+    if (!anyRunning()) {
+      closeSummaryStream()
+      streamWasRunning = false
+      return
+    }
+    if (summaryStream) return
+    streamWasRunning = true
+    summaryStream = openTaskStream('/agent-eval/summary/stream', {
+      onEvent: ev => {
+        if (ev.type === 'ready' || ev.type === 'agent_eval_summary') refreshSummaryFromStream()
+      }
+    })
+  }
+
+  function closeSummaryStream () {
+    if (summaryStream) {
+      summaryStream.close()
+      summaryStream = null
     }
   }
 
@@ -55,11 +79,11 @@ export function useAgentEvalSummary() {
     return names.length ? names.slice(0, 2).join('、') + (names.length > 2 ? ' 等' : '') : ''
   })
 
-  const stopPoll = () => { if (summaryTimer) { clearInterval(summaryTimer); summaryTimer = null } }
+  const stopPoll = () => closeSummaryStream()
 
   return {
     s, loadingSummary, kw, helpOpen, createSuiteOpen,
-    loadSummary, scheduleSummaryPoll, stopPoll,
+    loadSummary, scheduleSummaryPoll: syncSummaryStream, stopPoll,
     filteredRows, unevaluatedAgents, belowNames
   }
 }

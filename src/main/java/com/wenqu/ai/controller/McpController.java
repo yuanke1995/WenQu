@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.dto.McpAuditQuery;
 import com.wenqu.ai.dto.McpBatchRequest;
 import com.wenqu.ai.dto.McpEnabledRequest;
@@ -34,6 +35,9 @@ import com.wenqu.ai.vo.mcp.McpStatusVo;
 import com.wenqu.ai.vo.mcp.McpToolLabelVo;
 import com.wenqu.ai.vo.mcp.McpToolSchemaVo;
 import com.wenqu.ai.service.mcpapi.McpWebService;
+import com.wenqu.ai.service.task.TaskChannels;
+import com.wenqu.ai.service.task.TaskEventHub;
+import com.wenqu.ai.util.RequestUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -52,6 +56,7 @@ public class McpController {
 
     private final McpWebService webService;
     private final McpCallLogWebService callLogWebService;
+    private final TaskEventHub taskEventHub;
 
     @Operation(summary = "连接状态一览", description = "工具调用总开关 + 本人每个 server"
                     + " 的地址/类型/启停/连接状态/可用工具数（连接失败带原因）；立即返回，尚未连上的服务状态为"
@@ -63,6 +68,13 @@ public class McpController {
                              @RequestParam(value = "verifyOnline", required = false) Boolean verifyOnline,
                              @RequestParam(value = "withTools", required = false) Boolean withTools) {
         return webService.status(retryBroken, verifyOnline, withTools);
+    }
+
+    @Operation(summary = "连接状态流", description = "本人 MCP 连接状态变化推送（connecting → connected/failed 时刷新状态）")
+    @Permission("mcp:read")
+    @GetMapping(value = "/stream", produces = "text/event-stream;charset=UTF-8")
+    public SseEmitter stream() {
+        return taskEventHub.subscribe(TaskChannels.mcp(RequestUser.uid()));
     }
 
     @Operation(summary = "新增 MCP 服务", description = "body: {name, url, type?, enabled?,"

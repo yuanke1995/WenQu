@@ -1,6 +1,7 @@
 package com.wenqu.ai.service.knowledge;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,6 +19,8 @@ import com.wenqu.ai.model.GraphEntity;
 import com.wenqu.ai.model.GraphExtract;
 import com.wenqu.ai.model.GraphTriple;
 import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.service.task.TaskChannels;
+import com.wenqu.ai.service.task.TaskEventHub;
 import com.wenqu.ai.thread.ThreadPoolManager;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.graph.GraphBuildVo;
@@ -43,19 +46,22 @@ public class GraphRagBuildService {
     private final KnowledgeBaseMapper kbMapper;
     private final AiDocumentMapper docMapper;
     private final GraphRagExtractor extractor;
+    private final TaskEventHub eventHub;
 
     /** 构建进度（内存即可：重启丢进度重新点按钮即可，不值得为它建表） */
     private final Map<String, GraphRagService.BuildProgress> buildProgress = new ConcurrentHashMap<>();
 
     public GraphRagBuildService(GraphEntityMapper entityMapper, GraphTripleMapper tripleMapper,
                                 GraphExtractMapper extractMapper, KnowledgeBaseMapper kbMapper,
-                                AiDocumentMapper docMapper, GraphRagExtractor extractor) {
+                                AiDocumentMapper docMapper, GraphRagExtractor extractor,
+                                TaskEventHub eventHub) {
         this.entityMapper = entityMapper;
         this.tripleMapper = tripleMapper;
         this.extractMapper = extractMapper;
         this.kbMapper = kbMapper;
         this.docMapper = docMapper;
         this.extractor = extractor;
+        this.eventHub = eventHub;
     }
 
     /** 解析成功钩子（DocumentService 调用）：开关开启才投异步任务；uid/role 捕获自触发者（个人级模型判权用） */
@@ -118,13 +124,25 @@ public class GraphRagBuildService {
                     log.warn("[GRAPH] 构建：文档 {} 抽取失败: {}", d.getId(), e.getMessage());
                 } finally {
                     p.done.incrementAndGet();
+                    publish(kbId, p, true);
                 }
             }
         } finally {
             p.running = false;
+            publish(kbId, p, false);
             log.info("[GRAPH] 构建（{}）完成：{}/{} 文档，三元组增量 {}，失败 {}",
                     kbId, p.done.get(), p.total, p.extracted, p.failed.get());
         }
+    }
+
+    private void publish(String kbId, GraphRagService.BuildProgress p, boolean building) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("kbId", kbId);
+        payload.put("building", building);
+        payload.put("done", p.done.get());
+        payload.put("total", p.total);
+        payload.put("failed", p.failed.get());
+        eventHub.publish(TaskChannels.graph(kbId), "graph", payload);
     }
 
     /**

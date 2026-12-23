@@ -8,6 +8,7 @@
 import { computed, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { startEvalRun, getEvalRun, getEvalRunResults, cancelEvalRun } from '../../api'
+import { openTaskStream } from '../../api/taskEvents.js'
 import { defaultGroup, groupDiff, isEvalCaseEvaluable, num, PRESETS } from './evalFormat'
 
 /**
@@ -22,7 +23,9 @@ import { defaultGroup, groupDiff, isEvalCaseEvaluable, num, PRESETS } from './ev
  * @param {(page?: number) => Promise<void>} deps.loadHistory 完成后重拉历史
  */
 function createLabRun({ experiment, groups, setInfo, overview, selectedCaseIds, loadOverview, loadHistory }) {
-  let runTimer = null
+  /** @type {{ close: () => void } | null} */
+  let runStream = null
+  let finishHandled = false
   async function runExperiment() {
     const active = groups.value.filter(g => g.enabled !== false)
     if (!active.length) { message.warning('至少启用一个参数组'); return }
@@ -65,7 +68,12 @@ function createLabRun({ experiment, groups, setInfo, overview, selectedCaseIds, 
   }
   function startRunPoll() {
     stopRunPoll()
+    const runId = experiment.runId
+    if (!runId) return
+    finishHandled = false
     const finishRun = async () => {
+      if (finishHandled) return
+      finishHandled = true
       stopRunPoll()
       try {
         if (experiment.group) await loadExperimentResults(experiment.group)
@@ -76,28 +84,40 @@ function createLabRun({ experiment, groups, setInfo, overview, selectedCaseIds, 
         message.warning('实验已完成，刷新结果时出错：' + (e?.message || '未知错误'))
       }
     }
-    const tick = async () => {
-      if (!experiment.runId) return
+    const refresh = async () => {
       try {
-        const r = await getEvalRun(experiment.runId)
-        if (r.success) {
-          experiment.detail = r.data
-          experiment.progress = r.data.progress || experiment.progress
-          experiment.running = !!r.data.progress?.running || r.data.run?.status === 'running'
-          if (!experiment.group && r.data.groups?.length) experiment.group = r.data.groups[0].name
-          if (!experiment.running) {
-            await finishRun()
-          }
+        const r = await getEvalRun(runId)
+        if (!r.success) return
+        experiment.detail = r.data
+        experiment.progress = r.data.progress || experiment.progress
+        experiment.running = !!r.data.progress?.running || r.data.run?.status === 'running'
+        if (!experiment.group && r.data.groups?.length) experiment.group = r.data.groups[0].name
+        if (!experiment.running) {
+          await finishRun()
         }
       } catch (e) {
         // 完成回调里 await 链抛出的异常不能冒泡到 Vue errorHandler：运行已落库，只提示刷新失败
-        message.warning('实验状态刷新失败，下次轮询重试：' + (e?.message || '未知错误'))
+        message.warning('实验状态刷新失败，下次推送重试：' + (e?.message || '未知错误'))
       }
     }
-    tick()
-    runTimer = setInterval(tick, 1500)
+    const stream = openTaskStream(`/eval/runs/${encodeURIComponent(runId)}/stream`, {
+      onEvent: async ev => {
+        if (experiment.runId !== runId) return
+        if (ev.type === 'ready') {
+          await refresh()
+        } else if (ev.type === 'eval_run') {
+          const p = ev.payload || {}
+          if (p.runId && p.runId !== runId) return
+          if (p.done != null) {
+            experiment.progress = { ...experiment.progress, done: p.done, total: p.total ?? experiment.progress.total }
+          }
+          if (p.running === false) await finishRun()
+        }
+      }
+    })
+    runStream = stream
   }
-  function stopRunPoll() { if (runTimer) { clearInterval(runTimer); runTimer = null } }
+  function stopRunPoll() { if (runStream) { runStream.close(); runStream = null } }
   async function stopExperiment() {
     if (!experiment.runId) return
     try {

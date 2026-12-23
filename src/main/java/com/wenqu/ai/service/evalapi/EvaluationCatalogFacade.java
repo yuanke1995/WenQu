@@ -106,11 +106,11 @@ public class EvaluationCatalogFacade {
                 : Integer.parseInt(String.valueOf(body.getCaseCount()));
         List<String> caseIds = body == null || body.getCaseIds() == null ? null
                 : body.getCaseIds().stream().map(String::valueOf).toList();
-        boolean started = evalService.startAnswerEval(caseCount, caseIds);
-        if (!started) {
+        String runId = evalService.startAnswerEval(caseCount, caseIds);
+        if (runId == null) {
             return ResultJson.error("已有答案评测在运行中，请等它跑完再启动");
         }
-        return ResultJson.ok(new EvalStartedVo(true));
+        return ResultJson.ok(new EvalStartedVo(true, runId));
     }
 
     public ResultJson<EvalAnswerStatusVo> answerEvalStatus() {

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.dto.EvalCaseQuery;
 import com.wenqu.ai.dto.EvalAddCaseRequest;
@@ -22,6 +23,8 @@ import com.wenqu.ai.dto.EvalRunRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.eval.RetrievalEvaluationService;
+import com.wenqu.ai.service.task.TaskChannels;
+import com.wenqu.ai.service.task.TaskEventHub;
 import com.wenqu.ai.service.evalapi.EvaluationCatalogFacade;
 import com.wenqu.ai.service.evalapi.EvaluationRunFacade;
 import com.wenqu.ai.service.evalapi.EvaluationSyncRunFacade;
@@ -63,6 +66,7 @@ public class EvaluationController {
     private final EvaluationCatalogFacade catalogFacade;
     private final EvaluationRunFacade runFacade;
     private final EvaluationSyncRunFacade syncRunFacade;
+    private final TaskEventHub taskEventHub;
 
     @Operation(summary = "检索评估总览", description = "健康度、最近运行、趋势、待处理题、评估集质量、自动体检与灰度应用状态")
     @Permission("eval:read")
@@ -266,6 +270,20 @@ public class EvaluationController {
     @GetMapping("/answer/report")
     public ResultJson<EvalAnswerStatusVo> answerEvalStatus() {
         return catalogFacade.answerEvalStatus();
+    }
+
+    @Operation(summary = "答案级评测状态流", description = "SSE 推送 progress/done；连上先回 ready 供前端对账")
+    @Permission("eval:read")
+    @GetMapping(value = "/answer/stream", produces = "text/event-stream;charset=UTF-8")
+    public SseEmitter answerEvalStream() {
+        return taskEventHub.subscribe(TaskChannels.EVAL_ANSWER);
+    }
+
+    @Operation(summary = "检索评估运行状态流", description = "按 runId 订阅异步实验进度与完成事件")
+    @Permission("eval:read")
+    @GetMapping(value = "/runs/{runId}/stream", produces = "text/event-stream;charset=UTF-8")
+    public SseEmitter evalRunStream(@PathVariable("runId") String runId) {
+        return taskEventHub.subscribe(TaskChannels.evalRun(runId));
     }
 
     @Operation(summary = "同步运行评估（兼容旧接口）", description = "参数组对比；新前端使用 /runs 异步端点")

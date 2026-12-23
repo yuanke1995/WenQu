@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.dto.AgentEvalBaselineRequest;
 import com.wenqu.ai.dto.AgentEvalCasesRequest;
 import com.wenqu.ai.dto.AgentEvalGateRequest;
@@ -16,6 +17,8 @@ import com.wenqu.ai.dto.AgentEvalSuiteRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.agentevalapi.AgentEvalWebService;
+import com.wenqu.ai.service.task.TaskChannels;
+import com.wenqu.ai.service.task.TaskEventHub;
 import com.wenqu.ai.vo.agenteval.AgentEvalBaselineVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalCancelVo;
 import com.wenqu.ai.vo.agenteval.AgentEvalCaseMutationVo;
@@ -45,12 +48,27 @@ import lombok.RequiredArgsConstructor;
 public class AgentEvalController {
 
     private final AgentEvalWebService webService;
+    private final TaskEventHub taskEventHub;
 
     @Operation(summary = "评测总览", description = "可见智能体逐行门禁状态 + 汇总统计 + 近 6 周通过率趋势 + 最近回归")
     @Permission("agentEval:read")
     @GetMapping("/summary")
     public ResultJson<AgentEvalSummaryVo> summary() {
         return webService.summary();
+    }
+
+    @Operation(summary = "评测总览状态流", description = "运行终态推送，前端据此刷新总览而不再定时轮询")
+    @Permission("agentEval:read")
+    @GetMapping(value = "/summary/stream", produces = "text/event-stream;charset=UTF-8")
+    public SseEmitter summaryStream() {
+        return taskEventHub.subscribe(TaskChannels.AGENT_EVAL_SUMMARY);
+    }
+
+    @Operation(summary = "单次运行状态流", description = "按 runId 订阅逐题进度与终态")
+    @Permission("agentEval:read")
+    @GetMapping(value = "/runs/{runId}/stream", produces = "text/event-stream;charset=UTF-8")
+    public SseEmitter runStream(@PathVariable("runId") String runId) {
+        return taskEventHub.subscribe(TaskChannels.agentEvalRun(runId));
     }
 
     @Operation(summary = "套件与用例", description = "无套件时 suite 为 null（未评测态）")

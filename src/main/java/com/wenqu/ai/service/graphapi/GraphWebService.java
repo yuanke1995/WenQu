@@ -2,6 +2,7 @@ package com.wenqu.ai.service.graphapi;
 
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.KnowledgeBase;
@@ -10,6 +11,8 @@ import com.wenqu.ai.service.knowledge.GraphRagService;
 import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import com.wenqu.ai.service.org.RoleService;
+import com.wenqu.ai.service.task.TaskChannels;
+import com.wenqu.ai.service.task.TaskEventHub;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.graph.GraphBuildVo;
 import com.wenqu.ai.vo.graph.GraphChunkVo;
@@ -34,6 +37,7 @@ public class GraphWebService {
     private final KnowledgeBaseService kbService;
     private final ResourceVisibilityService visibility;
     private final RoleService roleService;
+    private final TaskEventHub taskEventHub;
 
     public ResultJson<GraphBuildVo> build(String kbId) {
         requireManage(kbId);
@@ -43,6 +47,11 @@ public class GraphWebService {
     public ResultJson<GraphRebuildTypesVo> rebuildTypes(String kbId) {
         requireManage(kbId);
         return ResultJson.ok(graphRagService.rebuildTypes(kbId));
+    }
+
+    public SseEmitter stream(String kbId) {
+        requireRead(kbId);
+        return taskEventHub.subscribe(TaskChannels.graph(kbId));
     }
 
     public ResultJson<GraphStatusVo> status(String kbId) {

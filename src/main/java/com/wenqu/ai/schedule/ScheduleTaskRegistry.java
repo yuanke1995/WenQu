@@ -1,12 +1,15 @@
 package com.wenqu.ai.schedule;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntSupplier;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.config.ConfigSchemaService;
+import com.wenqu.ai.service.task.TaskChannels;
+import com.wenqu.ai.service.task.TaskEventHub;
 import com.wenqu.ai.thread.ThreadPoolManager;
 import com.wenqu.ai.vo.schedule.ScheduleTaskVo;
 import com.wenqu.ai.vo.schedule.ScheduleTriggerVo;
@@ -40,6 +43,7 @@ class ScheduleTaskRegistry {
     private final List<PeriodicTask> tasks = new ArrayList<>();
     private final ConfigSchemaService configSchemaService;
     private final ScheduleRunLogs runLogs;
+    private final TaskEventHub eventHub;
 
     List<PeriodicTask> tasks() {
         return tasks;
@@ -226,6 +230,11 @@ class ScheduleTaskRegistry {
         task.lastDurationMs = durationMs;
         task.lastError = error;
         (success ? task.successCount : task.failCount).incrementAndGet();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("name", task.name);
+        payload.put("success", success);
+        payload.put("trigger", task.lastTrigger);
+        eventHub.publish(TaskChannels.SCHEDULE, "schedule", payload);
         // ---- 执行日志落库（只落完成态，一次 insert；失败不影响任务本身，仅告警）----
         // 空跑不记：处理量=0 的成功自动轮（如解析队列扫描没抢到任务）不落行——10s 级任务空跑
         // 日积上万行会把失败/有效执行淹掉；手动触发必落（用户点了要看反馈），失败必落（error 上方已判）。

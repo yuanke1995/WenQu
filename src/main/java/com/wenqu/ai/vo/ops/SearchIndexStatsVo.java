@@ -10,5 +10,6 @@ public record SearchIndexStatsVo(
         @Schema(description = "不可用原因（可用为 null）") String unavailableReason,
         @Schema(description = "索引内文档数") long indexedCount,
         @Schema(description = "写入失败累计次数") long writeFailCount,
-        @Schema(description = "MySQL 侧有效分块数（-1=统计失败）") long mysqlCount) {
+        @Schema(description = "MySQL 侧有效分块数（-1=统计失败）") long mysqlCount,
+        @Schema(description = "全量重建是否进行中") boolean reindexing) {
 }

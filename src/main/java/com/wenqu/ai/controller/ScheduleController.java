@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.vo.schedule.ScheduleRunsClearedVo;
 import com.wenqu.ai.vo.schedule.ScheduleRunsPageVo;
 import com.wenqu.ai.vo.schedule.ScheduleTaskVo;
@@ -16,6 +17,8 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.ScheduleTriggerRequest;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.scheduleapi.ScheduleWebService;
+import com.wenqu.ai.service.task.TaskChannels;
+import com.wenqu.ai.service.task.TaskEventHub;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 public class ScheduleController {
 
     private final ScheduleWebService webService;
+    private final TaskEventHub taskEventHub;
 
     @Operation(summary = "任务快照", description = "全部注册任务的元数据与运行统计：实时间隔/暂停态、上次结果与耗时、"
             + "下次预期触发时间（now 为服务端当前时间，前端算倒计时用）")
@@ -35,6 +39,13 @@ public class ScheduleController {
     @GetMapping("/tasks")
     public ResultJson<List<ScheduleTaskVo>> tasks() {
         return webService.tasks();
+    }
+
+    @Operation(summary = "定时任务执行状态流", description = "任务执行完成推送；手动触发后据此刷新快照与日志")
+    @Permission("schedule:admin")
+    @GetMapping(value = "/stream", produces = "text/event-stream;charset=UTF-8")
+    public SseEmitter stream() {
+        return taskEventHub.subscribe(TaskChannels.SCHEDULE);
     }
 
     @Operation(summary = "手动触发一次", description = "body: {name:任务名}——复用同一防重叠与执行管线（trigger=manual 落日志）；"

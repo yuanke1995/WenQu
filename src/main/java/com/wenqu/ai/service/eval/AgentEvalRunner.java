@@ -1,6 +1,7 @@
 package com.wenqu.ai.service.eval;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -15,6 +16,8 @@ import com.wenqu.ai.model.AgentEvalCase;
 import com.wenqu.ai.model.AgentEvalRun;
 import com.wenqu.ai.model.AgentEvalSuite;
 import com.wenqu.ai.model.Notification;
+import com.wenqu.ai.service.task.TaskChannels;
+import com.wenqu.ai.service.task.TaskEventHub;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
 import com.wenqu.ai.service.org.NotificationService;
@@ -46,6 +49,7 @@ public class AgentEvalRunner {
     private final AgentEvalScorer scorer;
     private final NotificationService notificationService;
     private final AgentEvalCaseExecutor caseExecutor;
+    private final TaskEventHub eventHub;
 
     /** 运行注册表：runId → 取消标记 / 在跑会话 / 展示名（取消入口与执行体两端共用） */
     private final Map<String, RunCtx> active = new ConcurrentHashMap<>();
@@ -68,12 +72,14 @@ public class AgentEvalRunner {
     public AgentEvalRunner(AgentEvalRunMapper runMapper,
                            ChatRunRuntime chatRunRuntime, AgentEvalScorer scorer,
                            NotificationService notificationService,
-                           AgentEvalCaseExecutor caseExecutor) {
+                           AgentEvalCaseExecutor caseExecutor,
+                           TaskEventHub eventHub) {
         this.runMapper = runMapper;
         this.chatRunRuntime = chatRunRuntime;
         this.scorer = scorer;
         this.notificationService = notificationService;
         this.caseExecutor = caseExecutor;
+        this.eventHub = eventHub;
     }
 
     // ==================== 对外 ====================
@@ -111,6 +117,12 @@ public class AgentEvalRunner {
                 RequestUser.clear();
                 TenantContext.clear();
                 active.remove(run.getId());
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("runId", run.getId());
+                payload.put("agentId", run.getAgentId());
+                payload.put("running", false);
+                eventHub.publish(TaskChannels.agentEvalRun(run.getId()), "agent_eval_run", payload);
+                eventHub.publish(TaskChannels.AGENT_EVAL_SUMMARY, "agent_eval_summary", payload);
             }
         });
     }
@@ -156,6 +168,13 @@ public class AgentEvalRunner {
                 AgentEvalCaseExecutor.CaseTurn turn =
                         runCase(run, c, ctx, Math.min(perCaseTimeoutMs, deadline - caseStart));
                 executed++;
+                Map<String, Object> progress = new LinkedHashMap<>();
+                progress.put("runId", run.getId());
+                progress.put("agentId", run.getAgentId());
+                progress.put("running", true);
+                progress.put("done", executed);
+                progress.put("total", cases.size());
+                eventHub.publish(TaskChannels.agentEvalRun(run.getId()), "agent_eval_run", progress);
                 latencySum += turn.latencyMs();
                 tokensSum += turn.tokens();
                 if (turn.result().getPassed() != null && turn.result().getPassed() == 1){ passed++; }

@@ -5,12 +5,13 @@
 // 抽出理由：约 120 行，只关心「索引与库健康现在什么样、能修什么」；
 // 接口均仅管理员，非管理员进入时 403，状态留空显示为不可用即可，不弹错。
 
-import { ref, computed } from 'vue'
+import { ref, computed, onUnmounted } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   listKnowledgeBases, searchIndexStats, searchIndexReindex, searchIndexClear,
   vectorDiagnose, rebuildKbVectors, documentHealth
 } from '../../api'
+import { openTaskStream } from '../../api/taskEvents.js'
 
 export function useSettingsIndex() {
   const idxStats = ref(/** @type {any} */ ({}))
@@ -21,6 +22,10 @@ export function useSettingsIndex() {
   const diagLoading = ref(false)
   const diagRebuilding = ref(false)
   const idxKbOptions = ref([])
+  /** @type {{ ready: Promise<any>, close: () => void } | null} */
+  let idxStream = null
+  let idxArmed = false
+  const stopIdxStream = () => { if (idxStream) { idxStream.close(); idxStream = null }; idxArmed = false }
 
   const idxDrift = computed(() =>
     !!idxStats.value.available
@@ -42,13 +47,30 @@ export function useSettingsIndex() {
       idxKbOptions.value = (r.data || []).map(k => ({ value: k.id, label: k.name }))
     } catch (e) { /* 选择器留空 */ }
   }
+  const startIdxStream = () => {
+    stopIdxStream()
+    idxArmed = false
+    idxStream = openTaskStream('/search-index/stream', {
+      onEvent: ev => {
+        if (ev.type === 'ready') {
+          loadIndexOps().then(() => { if (idxArmed && !idxStats.value.reindexing) stopIdxStream() })
+        } else if (ev.type === 'search_index') {
+          const p = ev.payload || {}
+          loadIndexOps().then(() => { if (p.building === false) stopIdxStream() })
+        }
+      }
+    })
+    return idxStream
+  }
   const doIndexReindex = async () => {
     idxBusy.value = true
     try {
+      const stream = startIdxStream()
+      await stream.ready
       const r = await searchIndexReindex()
       message.success(r.data || '已提交全量重建')
-      setTimeout(loadIndexOps, 3000)
-    } catch (e) { message.error(e.message || '重建失败') }
+      idxArmed = true
+    } catch (e) { stopIdxStream(); message.error(e.message || '重建失败') }
     finally { idxBusy.value = false }
   }
   const doIndexClear = async () => {
@@ -93,6 +115,8 @@ export function useSettingsIndex() {
     } catch (e) { /* 非管理员/接口异常：表格显示空态 */ }
     finally { healthLoading.value = false }
   }
+
+  onUnmounted(stopIdxStream)
 
   return {
     idxStats, idxLoading, idxBusy, diagKbId, diag, diagLoading, diagRebuilding, idxKbOptions, idxDrift,

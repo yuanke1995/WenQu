@@ -16,6 +16,8 @@ import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.UserMcpMapper;
 import com.wenqu.ai.model.UserMcp;
+import com.wenqu.ai.service.task.TaskChannels;
+import com.wenqu.ai.service.task.TaskEventHub;
 import com.wenqu.ai.thread.ManagedPools;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -49,6 +51,7 @@ class McpConnectionCore {
     private final UserMcpMapper userMcpMapper;
     private final McpConnectionSupport support;
     private final McpConnectionWaiter waiter;
+    private final TaskEventHub eventHub;
 
     /** 连接池按用户隔离：uid → 该用户的连接与状态 */
     private final Map<String, McpUserPool> pools = new ConcurrentHashMap<>();
@@ -225,6 +228,7 @@ class McpConnectionCore {
                 return;
             }
             connectOne(uid, pool, target, 0);
+            publish(uid);
         }
     }
 
@@ -318,6 +322,7 @@ class McpConnectionCore {
                 }
                 log.info("[MCP] uid={} server {} 第 {} 次后台重试", uid, name, attempt);
                 connectOne(uid, pool, target, attempt);
+                publish(uid);
             }, delay, TimeUnit.SECONDS);
         } catch (Exception e) {
             // 调度器已 shutdown（应用关闭中）等情况：保持 failed 即可，不影响主流程
@@ -384,6 +389,7 @@ class McpConnectionCore {
             reconnectTarget(uid, target, ok, bad);
         }
         commitRetryResults(pool, targets, ok, bad);
+        publish(uid);
     }
 
     private List<McpUserPool.ConnectTarget> prepareRetryTargets(McpUserPool pool, List<McpSyncClient> stale) {
@@ -539,6 +545,10 @@ class McpConnectionCore {
             pool.tasks.add(connectExecutor.submit(() -> connectAsync(uid, pool, List.of(target))));
         }
         McpCodecs.closeQuietly(stale); // 旧连接锁外关闭：closeGracefully 是远程 IO，不进临界区
+    }
+
+    private void publish(String uid) {
+        eventHub.publish(TaskChannels.mcp(uid), "mcp_status", Map.of("uid", uid));
     }
 
     private void evictIdlePools() {

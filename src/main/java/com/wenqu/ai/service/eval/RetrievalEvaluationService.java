@@ -231,9 +231,9 @@ public class RetrievalEvaluationService {
      * 每条用例：检索 → 生成回答（复用评判模型 eval.judgeModel）→ 评判模型一次调用打两维分。
      * 计费敏感：手动触发、用例数硬上限 50，不进自动体检。
      *
-     * @return false = 已有评测在跑（前端提示稍后再试）
+     * @return runId；null = 已有评测在跑（前端提示稍后再试）
      */
-    public boolean startAnswerEval(int caseCount) {
+    public String startAnswerEval(int caseCount) {
         return startAnswerEval(caseCount, null);
     }
 
@@ -241,7 +241,7 @@ public class RetrievalEvaluationService {
      * 启动答案级评测；caseIds 非空时只评测所选用例（前端从检索落空/低分题带入），
      * 避免「永远只测前 N 条」。
      */
-    public synchronized boolean startAnswerEval(int caseCount, List<String> caseIds) {
+    public synchronized String startAnswerEval(int caseCount, List<String> caseIds) {
         return answerEvalService.startAnswerEval(caseCount, caseIds, this::load);
     }
 

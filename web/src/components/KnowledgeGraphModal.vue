@@ -44,6 +44,7 @@ import {
 import GraphLeftPanel from './knowledgegraph/GraphLeftPanel.vue'
 import GraphCenterPanel from './knowledgegraph/GraphCenterPanel.vue'
 import GraphRightPanel from './knowledgegraph/GraphRightPanel.vue'
+import { openTaskStream } from '../api/taskEvents.js'
 import GraphBuildBar from './knowledgegraph/GraphBuildBar.vue'
 import { useGraphChart } from './knowledgegraph/useGraphChart'
 import { ENTITY_TYPE_ORDER, typeColor, typeOf, tripleCols } from './knowledgegraph/graphFormat'
@@ -277,27 +278,43 @@ const buildPct = computed(() => {
   return total > 0 ? Math.min(100, Math.round(done * 100 / total)) : 0
 })
 
-let graphBuildTimer = 0
+/** @type {{ close: () => void } | null} */
+let graphStream = null
 const stopGraphBuildTimer = () => {
-  if (graphBuildTimer) { clearInterval(graphBuildTimer); graphBuildTimer = 0 }
+  if (graphStream) { graphStream.close(); graphStream = null }
+}
+
+const applyGraphStatus = (st, kb) => {
+  if (!st?.success || !props.open || kbId() !== kb) return
+  graphInfo.value = st.data || {}
+  if (!st.data?.building && graphStream) {
+    stopGraphBuildTimer()
+    message.success('图谱构建完成')
+    refreshGraph()
+  }
+}
+
+const subscribeGraphBuild = kb => {
+  stopGraphBuildTimer()
+  if (!kb) return
+  graphStream = openTaskStream(`/graph/${encodeURIComponent(kb)}/stream`, {
+    onEvent: ev => {
+      if (!props.open) return
+      if (ev.type !== 'ready' && ev.type !== 'graph') return
+      if (ev.type === 'graph' && ev.payload?.kbId && ev.payload.kbId !== kb) return
+      graphStatus(kb).then(st => applyGraphStatus(st, kb)).catch(() => { /* 等下一次事件 */ })
+    }
+  })
 }
 
 const doBuild = async (forceTypes = false) => {
   graphBuilding.value = true
   try {
-    const r = forceTypes ? await graphRebuildTypes(kbId()) : await graphBuild(kbId())
+    const kb = kbId()
+    const r = forceTypes ? await graphRebuildTypes(kb) : await graphBuild(kb)
     if (r.success) {
       message.success(forceTypes ? '已开始补全实体类型（重建抽取）' : '构建已开始')
-      stopGraphBuildTimer()
-      graphBuildTimer = setInterval(() => {
-        if (!props.open) { stopGraphBuildTimer(); return }
-        graphStatus(kbId()).then(st => {
-          if (st.success) {
-            graphInfo.value = st.data || {}
-            if (!st.data?.building) { stopGraphBuildTimer(); message.success('图谱构建完成'); refreshGraph() }
-          }
-        }).catch(() => stopGraphBuildTimer())
-      }, 3000)
+      subscribeGraphBuild(kb)
     } else message.error(r.msg || '构建启动失败')
   } catch (e) { message.error(e.message || '构建启动失败') }
   finally { graphBuilding.value = false }
@@ -347,8 +364,12 @@ watch(() => props.open, open => {
     graphView.value = 'graph'
     nodeLimit.value = 40
     searchQ.value = ''
-    nextTick(() => refreshGraph())
+    nextTick(async () => {
+      await refreshGraph()
+      if (props.open && graphInfo.value.building) subscribeGraphBuild(kbId())
+    })
   } else {
+    stopGraphBuildTimer()
     chart.disposeChart()
     selectedDetail.value = null
     focused.value = null
