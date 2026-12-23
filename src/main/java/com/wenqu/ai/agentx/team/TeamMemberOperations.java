@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.Session;
@@ -47,16 +46,12 @@ class TeamMemberOperations {
     private final TeamWakeService teamWakeService;
     private final UserIdentityService userIdentityService;
     private final TeamClient client;
-
-    /** 根会话最近一轮实际作答的 lead 智能体 id：会话行 agent_id 可能为空/过时，以每轮装配期记录为准。 */
-    private final Map<String, String> leadAgentByRoot = new ConcurrentHashMap<>();
+    /** 团队 lead 身份的唯一持久源（框架 meta.leadRef），不再用进程内缓存。 */
+    private final TeamLeadResolver leadResolver;
 
     /** 确保团队存在并把 lead 名册种下。幂等：已存在吞掉冲突。 */
     void ensureTeam(String rootSessionId, String leadAgentRef) {
         if (rootSessionId == null || rootSessionId.isBlank()){ return; }
-        if (leadAgentRef != null && !leadAgentRef.isBlank()) {
-            leadAgentByRoot.put(rootSessionId, leadAgentRef);
-        }
         try {
             client.createTeam(new TeamCreateSpec(WenquTeamGateway.teamName(rootSessionId),
                     WenquTeamGateway.namespace(),
@@ -131,10 +126,25 @@ class TeamMemberOperations {
         }
     }
 
+    /** 任务板每页大小；分页扫完全部任务，避免任务数超过首页时误判成员没有可认领任务。 */
+    private static final int TASK_SCAN_PAGE = 100;
+
+    private List<StoreItem> allTasks(String rootSessionId) {
+        List<String> ns = List.of("teams", WenquTeamGateway.namespace(),
+                WenquTeamGateway.teamName(rootSessionId), "tasks");
+        List<StoreItem> all = new ArrayList<>();
+        for (int offset = 0; ; offset += TASK_SCAN_PAGE) {
+            List<StoreItem> page = store.search(ns, TASK_SCAN_PAGE, offset);
+            if (page == null || page.isEmpty()){ break; }
+            all.addAll(page);
+            if (page.size() < TASK_SCAN_PAGE){ break; }
+        }
+        return all;
+    }
+
     private boolean hasClaimableTask(String rootSessionId, String memberName) {
         try {
-            List<StoreItem> tasks = store.search(List.of("teams", WenquTeamGateway.namespace(),
-                    WenquTeamGateway.teamName(rootSessionId), "tasks"), 100, 0);
+            List<StoreItem> tasks = allTasks(rootSessionId);
             java.util.Set<String> completed = new java.util.HashSet<>();
             for (StoreItem item : tasks) {
                 if ("completed".equals(item.value().get("state"))) {
@@ -205,9 +215,9 @@ class TeamMemberOperations {
                 "根会话没有可用的智能体，且平台没有默认智能体；未创建团队成员");
     }
 
-    /** 根会话当前 lead 身份：装配期记录的本轮智能体 → 会话行 → 平台默认智能体。 */
+    /** 根会话当前 lead 身份：团队持久化 meta.leadRef → 会话行 → 平台默认智能体（跨重启/换副本可恢复）。 */
     private String leadAgentId(Session root) {
-        String candidate = leadAgentByRoot.get(root.getId());
+        String candidate = leadResolver == null ? null : leadResolver.resolve(root.getUserId(), root.getId());
         if (candidate == null || candidate.isBlank()){ candidate = root.getAgentId(); }
         if (candidate != null && !candidate.isBlank()) {
             Agent a = agentService.resolveForTurn(candidate, null);

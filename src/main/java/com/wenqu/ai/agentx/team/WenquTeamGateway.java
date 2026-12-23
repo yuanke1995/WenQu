@@ -47,7 +47,7 @@ public class WenquTeamGateway {
         // 外层 WenquTeamClient：旁听任务/消息变更（账本 + 实时事件）+ 承接框架 spawnMember 的成员生命周期。
         this.client = TeamGatewayClientFactory.create(this, store, taskEvents, chatRunBus, sessionLiveHub);
         this.memberOps = new TeamMemberOperations(store, sessionService, agentService, teamWakeService,
-                userIdentityService, client);
+                userIdentityService, client, new TeamLeadResolver(userIdentityService, store));
         this.taskBoard = new TeamTaskBoard(store, client, taskEvents, chatRunBus, sessionLiveHub);
         this.messaging = new TeamMessagingOperations(client, store);
     }

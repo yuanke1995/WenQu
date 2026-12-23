@@ -34,6 +34,7 @@ class TeamMemberOperationsTest {
     private AgentService agentService;
     private TeamWakeService teamWakeService;
     private UserIdentityService userIdentityService;
+    private TeamLeadResolver leadResolver;
     private TeamClient client;
     private TeamMemberOperations ops;
 
@@ -44,9 +45,10 @@ class TeamMemberOperationsTest {
         agentService = mock(AgentService.class);
         teamWakeService = mock(TeamWakeService.class);
         userIdentityService = mock(UserIdentityService.class);
+        leadResolver = mock(TeamLeadResolver.class);
         client = mock(TeamClient.class);
         ops = new TeamMemberOperations(store, sessionService, agentService,
-                teamWakeService, userIdentityService, client);
+                teamWakeService, userIdentityService, client, leadResolver);
         doAnswer(inv -> {
             ((Runnable) inv.getArgument(1)).run();
             return null;
@@ -167,5 +169,52 @@ class TeamMemberOperationsTest {
         ops.spawnMemberSession("root-1", "reviewer", "sub-a");
 
         verify(teamWakeService, never()).wake(anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("lead 身份从持久化 meta 解析：会话行无 agent_id 也能按 meta.leadRef 校验委派清单")
+    void leadIdentityResolvedFromPersistedMeta() {
+        Agent lead = agent("lead-a", "主助手");
+        Agent stranger = agent("stranger", "野助手");
+        Session s = new Session();
+        s.setId("root-1");
+        s.setUserId("u1");
+        s.setAgentId(null);
+        when(sessionService.sessionById("root-1")).thenReturn(s);
+        when(sessionService.findTeamMember("root-1", "reviewer")).thenReturn(null);
+        when(sessionService.createTeamSession(eq("u1"), eq("root-1"), eq("root-1"),
+                eq("reviewer"), anyString())).thenReturn("child-1");
+        when(leadResolver.resolve("u1", "root-1")).thenReturn("lead-a");
+        when(agentService.resolveForTurn("lead-a", null)).thenReturn(lead);
+        when(agentService.resolveForTurn("stranger", null)).thenReturn(stranger);
+        when(agentService.consultCandidates("lead-a")).thenReturn(List.of());
+
+        assertThatThrownBy(() -> ops.spawnMemberSession("root-1", "reviewer", "stranger"))
+                .isInstanceOf(BizException.class)
+                .hasMessageContaining("未列入当前根智能体的委派清单");
+    }
+
+    @Test
+    @DisplayName("任务数超过一页时仍能分页找到成员的可认领任务并唤醒")
+    void claimableTaskBeyondFirstPageWakesMember() {
+        Agent lead = agent("lead-a", "主助手");
+        root("lead-a");
+        when(agentService.resolveForTurn("lead-a", null)).thenReturn(lead);
+        when(agentService.consultCandidates("lead-a")).thenReturn(List.of());
+        List<StoreItem> page1 = new java.util.ArrayList<>();
+        for (int i = 0; i < 100; i++) {
+            page1.add(new StoreItem("task-" + i,
+                    Map.of("taskId", "task-" + i, "owner", "other", "state", "completed"), 1L));
+        }
+        when(store.search(eq(List.of("teams", "default", "root-1", "tasks")), eq(100), eq(0)))
+                .thenReturn(page1);
+        when(store.search(eq(List.of("teams", "default", "root-1", "tasks")), eq(100), eq(100)))
+                .thenReturn(List.of(new StoreItem("task-200",
+                        Map.of("taskId", "task-200", "owner", "reviewer", "state", "pending",
+                                "blockedBy", List.of()), 1L)));
+
+        ops.spawnMemberSession("root-1", "reviewer", null);
+
+        verify(teamWakeService).wake(eq("u1"), eq("child-1"), eq("lead-a"), anyString());
     }
 }
