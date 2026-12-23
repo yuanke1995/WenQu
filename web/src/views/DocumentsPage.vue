@@ -396,7 +396,16 @@ const applyKbCfgDeepLink = async () => {
   if (route.query.kbcfg !== '1') return
   kbCfgFix.value = typeof route.query.fix === 'string' ? route.query.fix : ''
   // currentKb 要等 fetchKbs 回来；拿不到库行就开不出弹窗（组件按 kb 回填表单）
-  for (let i = 0; i < 30 && !currentKb.value; i++) await new Promise(r => setTimeout(r, 100))
+  if (!currentKb.value) {
+    await new Promise(resolve => {
+      let timer = 0
+      const stop = watch(currentKb, v => {
+        if (!v) return
+        stop(); clearTimeout(timer); resolve()
+      })
+      timer = setTimeout(() => { stop(); resolve() }, 3000)
+    })
+  }
   if (!currentKb.value) {
     message.warning('知识库信息没加载出来，请点右上角「知识库配置」重试')
     return

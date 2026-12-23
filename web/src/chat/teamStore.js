@@ -150,7 +150,7 @@ function ensureListeners () {
 }
 
 /**
- * 组件订阅某会话的团队状态：首挂加载 + 15s 兜底轮询 + 团队事件去抖刷新。
+ * 组件订阅某会话的团队状态：首挂加载 + 团队事件/聚焦/可见性去抖刷新（由会话级推送事件驱动，无定时轮询）。
  * @param {import('vue').Ref<string>|import('vue').ComputedRef<string>} sidRef
  */
 export function useTeamSync (sidRef) {

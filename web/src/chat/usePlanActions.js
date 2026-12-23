@@ -2,7 +2,7 @@
 // 计划模式动作（从 useChatEngine 抽出）：计划裁决（批准/取消/改稿）、旧轮收尾等待、
 // 「继续对话」重做计划、批准后调整（插话/停止并重新计划）。依赖全部经入参注入，
 // streamAnswer 以函数包装传入（它在本模块装配点之后才定义，惰性调用不触发 TDZ）。
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 import { submitPlanApproval as submitPlanApprovalImpl, revisePlanInPlace as revisePlanInPlaceImpl,
          steerPlanAdjustment as steerPlanAdjustmentImpl, adjustPlanAfterApproval as adjustPlanAfterApprovalImpl,
          replanAfterApproval as replanAfterApprovalImpl } from './planActions.js'
@@ -28,9 +28,12 @@ export const usePlanActions = ({
   const planRoundSettled = m => new Promise(resolve => {
     if (!m || m.restored) { setTimeout(resolve, 800); return }
     if (!m.loading) { resolve(); return }
-    const t0 = Date.now()
-    const tick = () => { if (!m.loading || Date.now() - t0 > 5000) resolve(); else setTimeout(tick, 150) }
-    tick()
+    let timer = 0
+    const stopWatch = watch(() => m.loading, v => {
+      if (v) return
+      stopWatch(); clearTimeout(timer); resolve()
+    })
+    timer = setTimeout(() => { stopWatch(); resolve() }, 5000)
   })
 
   /**

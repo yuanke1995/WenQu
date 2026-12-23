@@ -63,8 +63,18 @@ const createShare = (ctx, { notify, domWindow }) => {
     shareVisible.value = true
     await loadShare()
   }
+  /** 等消息加载完（分享入口来自别的页签时消息区可能还没铺）；用 watch + 超时替代 50ms 轮询 */
+  const waitMessagesLoaded = () => new Promise(resolve => {
+    if (ctx.messages().length) { resolve(); return }
+    let timer = 0
+    const stop = watch(() => ctx.messages().length, n => {
+      if (!n) return
+      stop(); clearTimeout(timer); resolve()
+    })
+    timer = setTimeout(() => { stop(); resolve() }, 2000)
+  })
   const consumeShareOpen = async () => {
-    for (let i = 0; i < 40 && !ctx.messages().length; i++) await new Promise(r => setTimeout(r, 50))
+    await waitMessagesLoaded()
     await openShare()
   }
   watch(() => ctx.sessionStore.shareOpenTick, () => { if (ctx.route.path === '/chat') consumeShareOpen() })

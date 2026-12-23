@@ -277,20 +277,26 @@ const buildPct = computed(() => {
   return total > 0 ? Math.min(100, Math.round(done * 100 / total)) : 0
 })
 
+let graphBuildTimer = 0
+const stopGraphBuildTimer = () => {
+  if (graphBuildTimer) { clearInterval(graphBuildTimer); graphBuildTimer = 0 }
+}
+
 const doBuild = async (forceTypes = false) => {
   graphBuilding.value = true
   try {
     const r = forceTypes ? await graphRebuildTypes(kbId()) : await graphBuild(kbId())
     if (r.success) {
       message.success(forceTypes ? '已开始补全实体类型（重建抽取）' : '构建已开始')
-      const timer = setInterval(() => {
-        if (!props.open) { clearInterval(timer); return }
+      stopGraphBuildTimer()
+      graphBuildTimer = setInterval(() => {
+        if (!props.open) { stopGraphBuildTimer(); return }
         graphStatus(kbId()).then(st => {
           if (st.success) {
             graphInfo.value = st.data || {}
-            if (!st.data?.building) { clearInterval(timer); message.success('图谱构建完成'); refreshGraph() }
+            if (!st.data?.building) { stopGraphBuildTimer(); message.success('图谱构建完成'); refreshGraph() }
           }
-        }).catch(() => clearInterval(timer))
+        }).catch(() => stopGraphBuildTimer())
       }, 3000)
     } else message.error(r.msg || '构建启动失败')
   } catch (e) { message.error(e.message || '构建启动失败') }
@@ -352,6 +358,7 @@ watch(() => props.open, open => {
 })
 
 onBeforeUnmount(() => {
+  stopGraphBuildTimer()
   window.removeEventListener('resize', chart.onWinResize)
   chart.disposeChart()
 })
