@@ -2,6 +2,7 @@ package com.wenqu.ai.service.workflow;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
@@ -52,7 +53,8 @@ public class WorkflowCodeNode {
             }
             String code = WorkflowNodeConfig.cfgStr(n, "code", true);
             int timeoutSeconds = WorkflowNodeConfig.cfgInt(n, "timeoutSeconds", 60, 1, 300);
-            String file = "/tmp/wf_" + n.getId() + "_" + System.currentTimeMillis() + ("python"
+            String file = "/tmp/wf_" + n.getId() + "_" + System.currentTimeMillis() + "_"
+                + UUID.randomUUID().toString().substring(0, 8) + ("python"
                 .equals(lang) ? ".py" : ".js");
             String cmd = ("python".equals(lang) ? "python3 " : "node ") + file;
             // 上游数据注入：开始节点入参（裸键，如 question）+ 各节点输出（wf:<id>.<key>）序列化成 JSON，

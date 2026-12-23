@@ -2,6 +2,7 @@ package com.wenqu.ai.service.sandbox;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SandboxRunRequest;
@@ -67,7 +68,8 @@ public class SandboxRunService {
     private ResultJson<SandboxRunResultVo> execute(String sessionId, String language, String code,
                                                    String[] lang, int timeout) {
         String uid = RequestUser.uid();
-        String file = "/tmp/wq_run_" + System.currentTimeMillis() + lang[1];
+        String file = "/tmp/wq_run_" + System.currentTimeMillis() + "_"
+                + UUID.randomUUID().toString().substring(0, 8) + lang[1];
         long began = System.currentTimeMillis();
         try {
             ProvisionerSandboxBackend backend = sandboxService.backend(sessionId, uid);

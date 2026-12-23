@@ -3,6 +3,7 @@ package com.wenqu.ai.service.workflow;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Supplier;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenqu.ai.common.BizException;
@@ -89,7 +90,8 @@ final class WorkflowSpaRenderer {
         } catch (Exception ex) {
             throw new BizException("节点「" + n.getId() + "」渲染 URL 序列化失败：" + ex.getMessage());
         }
-        String file = "/tmp/wf_render_" + n.getId() + "_" + System.currentTimeMillis() + ".py";
+        String file = "/tmp/wf_render_" + n.getId() + "_" + System.currentTimeMillis() + "_"
+                + UUID.randomUUID().toString().substring(0, 8) + ".py";
         // 超时：渲染含浏览器启动与 networkidle 等待，钳在 30~120s（timeoutMs 只配普通模式的 HTTP 超时）
         int timeoutSeconds = Math.max(30, Math.min(120, timeoutMs / 1000));
         ProvisionerSandboxBackend.ExecuteResponse resp = host.withReplay(ctx, () -> {
