@@ -195,11 +195,11 @@ public class SessionListQuery {
             wrapper.eq(Session::getProjectId, projectId);
         }
         if (kw != null) {
-            String esc = escapeLike(kw);
-            wrapper.and(w -> w.like(Session::getTitle, escapeLikeWildcard(kw))
-                    .or().inSql(Session::getId,
-                            "SELECT DISTINCT session_id FROM c_ai_message WHERE deleted=0 AND content LIKE '%"
-                                    + esc + "%'"));
+            String esc = escapeLikeWildcard(kw);
+            wrapper.and(w -> w.like(Session::getTitle, esc)
+                    .or().exists("SELECT 1 FROM c_ai_message m"
+                            + " WHERE m.session_id = c_ai_session.id"
+                            + " AND m.deleted = 0 AND m.content LIKE CONCAT('%', {0}, '%')", esc));
         }
         return wrapper;
     }
@@ -375,20 +375,8 @@ public class SessionListQuery {
 
 
     /**
-     * 转义 LIKE 特殊字符（% _ \）+ SQL 单引号（''），防止搜索词干扰匹配或注入 inSql 拼接
-     */
-    private String escapeLike(String keyword) {
-        return keyword.replace("\\", "\\\\")
-                .replace("'", "''")
-                .replace("%", "\\%")
-                .replace("_", "\\_");
-    }
-
-
-    /**
-     * MP 参数化 {@code like()} 的通配符转义：只转 LIKE 元字符（% _ \），单引号由参数化处理——
-     * 复用 {@link #escapeLike} 的引号加大会改变语义（搜「'」变成搜「''」）。与 inSql 内容搜索
-     * 路径保持同一通配符口径。
+     * 参数化 LIKE 的通配符转义：只转 LIKE 元字符（% _ \），单引号由参数化处理（不能转义引号，
+     * 否则搜「'」会变成搜「''」）。
      */
     private String escapeLikeWildcard(String keyword) {
         return keyword.replace("\\", "\\\\")
