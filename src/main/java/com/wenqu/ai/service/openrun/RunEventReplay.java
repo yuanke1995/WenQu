@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.util.RedisUtil;
@@ -33,6 +34,10 @@ public class RunEventReplay {
     private static final String STOP_PREFIX = "wenqu:run:stop:";
 
     private final RedisUtil redisUtil;
+
+    /** 追加计数与等待监视器：某个 run 有新帧时唤醒挂着的 SSE 流，不再靠定时轮询本缓冲。 */
+    private final ConcurrentHashMap<String, Long> ticks = new ConcurrentHashMap<>();
+    private final Object monitor = new Object();
 
     private static String key(String runId) {
         return KEY_PREFIX + runId;
@@ -63,6 +68,40 @@ public class RunEventReplay {
         String k = key(runId);
         redisUtil.listRightPush(k, JSON.toJSONString(frame));
         redisUtil.expire(k, RETENTION);
+        ticks.merge(runId, 1L, Long::sum);
+        synchronized (monitor) {
+            monitor.notifyAll();
+        }
+    }
+
+    /** 当前追加计数；配合 {@link #awaitChange} 避免读写之间漏掉新帧。 */
+    long tickOf(String runId) {
+        return ticks.getOrDefault(runId, 0L);
+    }
+
+    /**
+     * 等到该 run 出现新的追加（或超时）。单副本内存态唤醒；多副本时退化为超时后再查，
+     * 不会漏帧，只是慢一拍。
+     */
+    void awaitChange(String runId, long seenTick, long timeoutMs) {
+        if (timeoutMs <= 0L) {
+            return;
+        }
+        synchronized (monitor) {
+            if (tickOf(runId) != seenTick) {
+                return;
+            }
+            try {
+                monitor.wait(timeoutMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    /** SSE 流退出时清掉该 run 的计数，避免长驻进程按 run 数累积。 */
+    void forget(String runId) {
+        ticks.remove(runId);
     }
 
     /**

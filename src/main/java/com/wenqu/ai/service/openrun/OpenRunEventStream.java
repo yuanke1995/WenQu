@@ -37,6 +37,9 @@ public class OpenRunEventStream {
     /** 中断码：v1 自产（不是从 native 文案猜的），见 docs/errors */
     private static final String RUN_INTERRUPTED = "run_interrupted";
 
+    /** 无新帧时的等待切片：仅作跨副本/状态变化兜底，正常由 RunEventReplay.append 立即唤醒 */
+    private static final long WAIT_SLICE_MS = 5_000L;
+
     private final OpenRunMapper mapper;
     private final RunEventReplay replay;
 
@@ -74,11 +77,13 @@ public class OpenRunEventStream {
         long deadline = System.currentTimeMillis() + RunEventReplay.RETENTION.toMillis();
         try {
             while (System.currentTimeMillis() < deadline) {
+                long seenTick = replay.tickOf(runId);
                 List<Map<String, Object>> frames = replay.since(runId, cursor);
                 if (frames == null) {
                     sendResumeExpired(runId, cursor, emitter);
                     break;
                 }
+                boolean terminal = false;
                 for (Map<String, Object> f : frames) {
                     long id = f.get("id") instanceof Number n ? n.longValue() : cursor;
                     emitter.send(SseEmitter.event()
@@ -86,17 +91,20 @@ public class OpenRunEventStream {
                             .name(String.valueOf(f.get("event")))
                             .data(String.valueOf(f.get("data"))));
                     cursor = id;
+                    String ev = String.valueOf(f.get("event"));
+                    if ("run.done".equals(ev) || "run.error".equals(ev)){ terminal = true; }
                 }
+                if (terminal){ break; }
                 OpenRun row = mapper.selectById(runId);
                 if (row != null && !"running".equals(row.getStatus()) && frames.isEmpty()){ break; }
-                Thread.sleep(150L);
+                if (!frames.isEmpty()){ continue; }
+                replay.awaitChange(runId, seenTick, WAIT_SLICE_MS);
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
         } catch (Exception e) {
             // 客户端断开是 SSE 常态；其余异常留痕，不静默
             log.debug("[OPEN-RUN] 事件流结束 run={} cursor={}: {}", runId, cursor, e.getMessage());
         } finally {
+            replay.forget(runId);
             try {
                 emitter.complete();
             } catch (Exception ignored) {
