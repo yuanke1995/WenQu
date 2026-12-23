@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.BiConsumer;
 import org.springframework.ai.document.Document;
@@ -20,6 +19,7 @@ import com.wenqu.ai.model.KnowledgeQa;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.document.DocumentAclTags;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -66,11 +66,7 @@ public class QaGenerationPipeline {
         int concurrency = Math.max(1, Math.min(8, configService.getInt("parse.qaConcurrency", 4)));
         List<KnowledgeQa> rows = new ArrayList<>();
         List<Document> vectors = new ArrayList<>();
-        ExecutorService pool = Executors.newFixedThreadPool(concurrency, r -> {
-            Thread t = new Thread(r, "qa-gen");
-            t.setDaemon(true);
-            return t;
-        });
+        ExecutorService pool = ManagedPools.fixed("qa-gen", concurrency, true);
         GenerationBatch batch = new GenerationBatch(docId, blocks, perChunk, model, concurrency,
                 rows, vectors, progress);
         int failedBlocks;

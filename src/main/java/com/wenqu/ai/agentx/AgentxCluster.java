@@ -8,6 +8,7 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.service.session.ReplicaCoordination;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -72,11 +73,7 @@ public class AgentxCluster {
     void start() {
         myReplyChannel = coord.replyChannel(CH_ANSWER_REP);
         coord.listen(CH_ANSWER, this::onAnswer);
-        leaser = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "agentx-lease");
-            t.setDaemon(true);
-            return t;
-        });
+        leaser = ManagedPools.singleScheduled("agentx-lease", true);
         leaser.scheduleWithFixedDelay(this::renewLeases,
                 LEASE_TICK.toMillis(), LEASE_TICK.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
     }

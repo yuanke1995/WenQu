@@ -16,6 +16,7 @@ import com.wenqu.ai.model.Knowledge;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.retrieval.RetrievalEligibilityService;
 import com.wenqu.ai.service.retrieval.RetrievalFilter;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -64,13 +65,14 @@ public class KeywordRecallService {
      * 也不用共享池：队列满时共享池的拒绝策略会阻塞调用方，把压力反弹成请求延迟。
      * 本池队列满即 AbortPolicy 拒绝 → 调用方降级为空结果（关键词路本身就是可选增强）。
      */
-    private final ThreadPoolExecutor keywordFallbackPool = new ThreadPoolExecutor(
+    private final ThreadPoolExecutor keywordFallbackPool = ManagedPools.register("keyword-mysql",
+            new ThreadPoolExecutor(
             2, 2, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(16),
             r -> {
                 Thread t = new Thread(r, "keyword-mysql");
                 t.setDaemon(true);
                 return t;
-            }, new ThreadPoolExecutor.AbortPolicy());
+            }, new ThreadPoolExecutor.AbortPolicy()));
 
     @jakarta.annotation.PreDestroy
     void shutdownPool() {

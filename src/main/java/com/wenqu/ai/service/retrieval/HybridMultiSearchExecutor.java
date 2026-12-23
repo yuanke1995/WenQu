@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -42,12 +43,13 @@ public class HybridMultiSearchExecutor {
      * （searchMulti 入口对齐）：深度思考每轮最多并行 maxSubQueries 路，固定 4 线程在百级并发下
      * 让多路检索退化成串行、整段撞 8s 总超时后只保留首路——多路召回名存实亡
      */
-    private final ThreadPoolExecutor multiSearchPool = new ThreadPoolExecutor(4, 4, 0L, TimeUnit.MILLISECONDS,
+    private final ThreadPoolExecutor multiSearchPool = ManagedPools.register("multi-search",
+            new ThreadPoolExecutor(4, 4, 0L, TimeUnit.MILLISECONDS,
             new LinkedBlockingQueue<>(), r -> {
         Thread t = new Thread(r, "multi-search");
         t.setDaemon(true);
         return t;
-    });
+    }));
 
     /** 与 chat.pipelineThreads 对齐（每次多路检索前校一次，int 比较开销可忽略）：单路检索是
      *  亚秒~秒级任务，给流水线同等并发即可让 N 路 × M 轮的任务波次摊平 */

@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
@@ -23,6 +22,7 @@ import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.util.RedisUtil;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -124,11 +124,7 @@ public class ReplicaCoordination {
      * 存活键是这两者之间唯一可靠的判据。
      */
     private void startReplicaHeartbeat() {
-        replicaHeartbeat = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "wenqu-replica-heartbeat");
-            t.setDaemon(true);
-            return t;
-        });
+        replicaHeartbeat = ManagedPools.singleScheduled("wenqu-replica-heartbeat", true);
         replicaHeartbeat.scheduleWithFixedDelay(this::beatReplicaAlive,
                 0, REPLICA_HEARTBEAT_MS, TimeUnit.MILLISECONDS);
     }

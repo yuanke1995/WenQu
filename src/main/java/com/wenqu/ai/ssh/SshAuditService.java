@@ -3,11 +3,13 @@ package com.wenqu.ai.ssh;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import jakarta.annotation.PreDestroy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -38,15 +40,14 @@ public class SshAuditService {
     private final JdbcTemplate jdbc;
     private final BlockingQueue<Entry> queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
     private final AtomicLong dropped = new AtomicLong();
-    private final Thread worker;
+    private final ExecutorService worker;
 
     private volatile boolean running = true;
 
     public SshAuditService(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
-        this.worker = new Thread(this::drainLoop, "ssh-audit");
-        this.worker.setDaemon(true);
-        this.worker.start();
+        this.worker = ManagedPools.single("ssh-audit", true);
+        this.worker.execute(this::drainLoop);
     }
 
     /** 一条 SSH 执行审计的输入参数包。 */
@@ -117,8 +118,9 @@ public class SshAuditService {
     @PreDestroy
     public void stop() {
         running = false;
+        worker.shutdownNow();
         try {
-            worker.join(3000);
+            worker.awaitTermination(3, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

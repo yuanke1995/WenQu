@@ -5,7 +5,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import jakarta.annotation.PostConstruct;
@@ -13,6 +12,7 @@ import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -52,11 +52,7 @@ public class SessionLiveHub {
 
     @PostConstruct
     void start() {
-        heartbeat = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "session-live-heartbeat");
-            t.setDaemon(true);
-            return t;
-        });
+        heartbeat = ManagedPools.singleScheduled("session-live-heartbeat", true);
         heartbeat.scheduleWithFixedDelay(this::heartbeat, HEARTBEAT_MS, HEARTBEAT_MS, TimeUnit.MILLISECONDS);
     }
 

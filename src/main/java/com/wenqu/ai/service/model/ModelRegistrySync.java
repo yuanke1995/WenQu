@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.wenqu.ai.util.RedisUtil;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import redis.clients.jedis.Jedis;
@@ -80,7 +81,7 @@ class ModelRegistrySync {
 
     /** 多实例同步：daemon 线程订阅变更广播（模式同 ConfigService），Redis 不可用仅告警 */
     private void startRedisSync() {
-        Thread t = new Thread(() -> {
+        ManagedPools.single("provider-redis-sync", true).execute(() -> {
             while (!Thread.currentThread().isInterrupted()) {
                 try (Jedis jedis = new Jedis(redisProperties.getHost(), redisProperties.getPort(), 5000)) {
                     if (redisProperties.getPassword() != null && !redisProperties.getPassword().isBlank()) {
@@ -101,8 +102,6 @@ class ModelRegistrySync {
                     }
                 }
             }
-        }, "provider-redis-sync");
-        t.setDaemon(true);
-        t.start();
+        });
     }
 }

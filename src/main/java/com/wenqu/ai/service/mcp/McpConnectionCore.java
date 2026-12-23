@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -17,6 +16,7 @@ import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.UserMcpMapper;
 import com.wenqu.ai.model.UserMcp;
+import com.wenqu.ai.thread.ManagedPools;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpSchema;
 import lombok.RequiredArgsConstructor;
@@ -58,18 +58,10 @@ class McpConnectionCore {
      * 请求线程等。cached 池按需起线程，
      * 任务数以「正在重建连接的用户数」为上界，不会失控。
      */
-    private final ExecutorService connectExecutor = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "mcp-connect");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ExecutorService connectExecutor = ManagedPools.cached("mcp-connect", true);
 
     /** 失败重试调度：单线程串行足够——重试是低频后台行为，串行天然温和（不 burst 远端） */
-    private final ScheduledExecutorService retryScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "mcp-retry");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService retryScheduler = ManagedPools.singleScheduled("mcp-retry", true);
 
     void shutdown() {
         connectExecutor.shutdownNow();

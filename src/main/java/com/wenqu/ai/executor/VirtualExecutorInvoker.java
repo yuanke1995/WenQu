@@ -4,12 +4,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -26,11 +26,7 @@ final class VirtualExecutorInvoker {
     /** 虚拟执行器的按需装配口（SSH 主机服务）；没有 SSH 能力时保持 null，行为与原来一致。 */
     private volatile ExecutorRegistry.VirtualExecutorProvider virtualProvider;
     /** 虚拟执行器调用线程池：SSH 网络 IO 不能占住调用方线程，超时由 future 控制。 */
-    private final ExecutorService virtualPool = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "executor-virtual");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ExecutorService virtualPool = ManagedPools.cached("executor-virtual", true);
 
     void setProvider(ExecutorRegistry.VirtualExecutorProvider provider) {
         this.virtualProvider = provider;

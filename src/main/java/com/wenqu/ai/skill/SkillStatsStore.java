@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import jakarta.annotation.PreDestroy;
@@ -22,6 +21,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.sandbox.SandboxPaths;
 import com.wenqu.ai.util.TextIo;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -66,11 +66,7 @@ public class SkillStatsStore {
     private final ConcurrentHashMap<String, Map<String, Object>> memory = new ConcurrentHashMap<>();
     /** 内存里已变更、尚未落盘的 uid；没变化就不重写文件。 */
     private final Set<String> dirty = ConcurrentHashMap.newKeySet();
-    private final ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "skill-stats-io");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService io = ManagedPools.singleScheduled("skill-stats-io", true);
 
     public SkillStatsStore(
             @Value("${wenqu.skills.stats-dir:user-data/skill-stats}") String statsDir) {

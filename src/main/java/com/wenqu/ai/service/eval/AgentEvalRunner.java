@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.stereotype.Service;
@@ -19,6 +18,7 @@ import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
 import com.wenqu.ai.service.org.NotificationService;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -63,11 +63,7 @@ public class AgentEvalRunner {
     }
 
     /** daemon 池：2 线程 = 全局并发 2（plan §3.5）。评测是分钟级批任务，勿并入共享池 */
-    private final ExecutorService pool = Executors.newFixedThreadPool(2, r -> {
-        Thread t = new Thread(r, "agent-eval");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ExecutorService pool = ManagedPools.fixed("agent-eval", 2, true);
 
     public AgentEvalRunner(AgentEvalRunMapper runMapper,
                            ChatRunRuntime chatRunRuntime, AgentEvalScorer scorer,

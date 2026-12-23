@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -16,6 +15,7 @@ import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.sandbox.SandboxTools;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -38,11 +38,7 @@ class RunCodeProgressBoard {
      * 子调用线程只置脏位，ticker 每秒最多合并成一帧。
      */
     private static final ScheduledExecutorService RUN_PROGRESS_POOL =
-            Executors.newScheduledThreadPool(2, r -> {
-                Thread t = new Thread(r, "runcode-progress");
-                t.setDaemon(true);
-                return t;
-            });
+            ManagedPools.scheduled("runcode-progress", 2, true);
 
     /** 面板刷新间隔：1s 一跳，与卡片上那份实时耗时同拍，扇出再密也不会把通道刷成洪水 */
     private static final long RUN_PROGRESS_INTERVAL_MS = 1000L;

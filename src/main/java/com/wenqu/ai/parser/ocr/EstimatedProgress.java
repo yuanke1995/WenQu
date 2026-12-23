@@ -1,6 +1,10 @@
 package com.wenqu.ai.parser.ocr;
 
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import com.wenqu.ai.parser.DocumentParser;
+import com.wenqu.ai.thread.ManagedPools;
 
 /**
  * 版面引擎（MinerU / PP-StructureV3）整份提交期间的<b>时间估算进度</b>。
@@ -24,8 +28,9 @@ final class EstimatedProgress implements AutoCloseable {
     private final long estimateMs;
     private final int fromPct;
     private final int toPct;
+    private static final ScheduledExecutorService TIMER = ManagedPools.singleScheduled("ocr-estimate", true);
     private final long t0 = System.currentTimeMillis();
-    private final Thread thread;
+    private volatile ScheduledFuture<?> timerFuture;
     private volatile boolean done;
 
     private EstimatedProgress(DocumentParser.ParseProgress cb, String engineLabel, long estimateMs,
@@ -35,8 +40,6 @@ final class EstimatedProgress implements AutoCloseable {
         this.estimateMs = estimateMs;
         this.fromPct = fromPct;
         this.toPct = toPct;
-        this.thread = new Thread(this::tick, "ocr-estimate-" + engineLabel);
-        this.thread.setDaemon(true);
     }
 
     /**
@@ -68,28 +71,25 @@ final class EstimatedProgress implements AutoCloseable {
         long est = Math.max(5_000L, pages * (long) perPageMs);
         cb.onProgress(fromPct, engineLabel + " 版面解析中（" + pages + " 页，预计约 " + fmt(est) + "）");
         EstimatedProgress ep = new EstimatedProgress(cb, engineLabel, est, fromPct, toPct);
-        ep.thread.start();
+        ep.timerFuture = TIMER.scheduleAtFixedRate(ep::tick, 10_000L, 10_000L, TimeUnit.MILLISECONDS);
         return ep;
     }
 
     private void tick() {
-        while (!done) {
-            try {
-                Thread.sleep(10_000L);
-            } catch (InterruptedException e) {
-                return;
-            }
-            long elapsed = System.currentTimeMillis() - t0;
-            int percent = (int) Math.min(toPct, fromPct + (long) (toPct - fromPct) * elapsed / estimateMs);
-            cb.onProgress(percent, engineLabel + " 版面解析中（已等待 " + elapsed / 1000
-                    + "s / 预计约 " + fmt(estimateMs) + "）");
+        if (done) {
+            return;
         }
+        long elapsed = System.currentTimeMillis() - t0;
+        int percent = (int) Math.min(toPct, fromPct + (long) (toPct - fromPct) * elapsed / estimateMs);
+        cb.onProgress(percent, engineLabel + " 版面解析中（已等待 " + elapsed / 1000
+                + "s / 预计约 " + fmt(estimateMs) + "）");
     }
 
     @Override
     public void close() {
         done = true;
-        thread.interrupt();
+        ScheduledFuture<?> f = timerFuture;
+        if (f != null) { f.cancel(false); }
     }
 
     private static String fmt(long ms) {

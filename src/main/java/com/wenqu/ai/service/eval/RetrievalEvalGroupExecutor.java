@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -16,6 +15,7 @@ import com.wenqu.ai.model.RetrievalEvalCase;
 import com.wenqu.ai.model.RetrievalEvalRun;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -35,11 +35,7 @@ public class RetrievalEvalGroupExecutor {
     private final ConfigService configService;
     private final RetrievalEvalCasePersister casePersister;
 
-    private final ExecutorService pool = Executors.newFixedThreadPool(2, r -> {
-        Thread t = new Thread(r, "retrieval-eval-run");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ExecutorService pool = ManagedPools.fixed("retrieval-eval-run", 2, true);
 
     /** 单个参数组的执行结果。 */
     public record GroupExec(String name, String mode,

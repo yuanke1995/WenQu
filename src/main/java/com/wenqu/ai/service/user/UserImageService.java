@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -36,13 +37,14 @@ public class UserImageService {
         this.properties = properties;
         // 用户图片并发处理（解码/落盘很快，并发上限留小防大图洪峰；固定为平台常量 2）。
         // 有界队列（20）+ 满即拒绝：避免大图洪峰无限积压
-        this.imageExecutor = new ThreadPoolExecutor(ConfigDefaults.VISION_USER_IMAGE_CONCURRENCY,
+        this.imageExecutor = ManagedPools.register("user-image",
+                new ThreadPoolExecutor(ConfigDefaults.VISION_USER_IMAGE_CONCURRENCY,
                 ConfigDefaults.VISION_USER_IMAGE_CONCURRENCY, 0L, TimeUnit.MILLISECONDS,
                 new LinkedBlockingQueue<>(20), r -> {
             Thread t = new Thread(r, "user-image");
             t.setDaemon(true);
             return t;
-        }, new ThreadPoolExecutor.AbortPolicy());
+        }, new ThreadPoolExecutor.AbortPolicy()));
     }
 
     /**

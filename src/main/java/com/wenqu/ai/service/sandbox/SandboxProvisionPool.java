@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
 import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.thread.ManagedPools;
 import io.agentscope.harness.agent.sandbox.SandboxContext;
 import lombok.extern.slf4j.Slf4j;
 
@@ -41,27 +42,27 @@ class SandboxProvisionPool {
      * 当场返回 null），<b>绝不回落到调用线程同步等</b>——那正是要避免的卡顿。
      * 线程里跑的是 HTTP create，超时后不取消任务：让它把容器建完、进 provider 缓存，下一轮可用。
      */
-    private final ThreadPoolExecutor attachPool = new ThreadPoolExecutor(
+    private final ThreadPoolExecutor attachPool = ManagedPools.register("sandbox-attach", new ThreadPoolExecutor(
             2, 2, 60, TimeUnit.SECONDS, new ArrayBlockingQueue<>(8),
             r -> {
                 Thread t = new Thread(r, "sandbox-attach");
                 t.setDaemon(true);
                 return t;
             },
-            new ThreadPoolExecutor.AbortPolicy());
+            new ThreadPoolExecutor.AbortPolicy()));
 
     /**
      * 热池预热的后台装配池：独立单线程 + 有界队列 + 全局在飞上限，
      * 不占问答 attachPool。
      */
-    private final ThreadPoolExecutor provisionPool = new ThreadPoolExecutor(
+    private final ThreadPoolExecutor provisionPool = ManagedPools.register("sandbox-provision", new ThreadPoolExecutor(
             1, 1, 60, TimeUnit.SECONDS, new ArrayBlockingQueue<>(4),
             r -> {
                 Thread t = new Thread(r, "sandbox-provision");
                 t.setDaemon(true);
                 return t;
             },
-            new ThreadPoolExecutor.AbortPolicy());
+            new ThreadPoolExecutor.AbortPolicy()));
     private final AtomicInteger provisionInFlight = new AtomicInteger();
     private final Set<String> provisioning = ConcurrentHashMap.newKeySet();
 

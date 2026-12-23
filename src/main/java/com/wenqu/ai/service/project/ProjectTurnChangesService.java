@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.executor.ExecutorFiles;
@@ -17,6 +16,7 @@ import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.ProjectRoot;
 import com.wenqu.ai.model.Session;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -47,11 +47,7 @@ public class ProjectTurnChangesService {
     private final SessionMapper sessionMapper;
 
     /** 单线程发轮前快照：不阻塞问答主链路，FIFO 保证快照先于本轮第一次写到达执行器队列。 */
-    private final ExecutorService pool = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "turn-changes");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ExecutorService pool = ManagedPools.single("turn-changes", true);
 
     /** sessionId → 本轮 turnId：{@code ExecutorFilesystem} 调用期读取，给写类调用带上 turnId。 */
     private final ConcurrentHashMap<String, String> activeTurns = new ConcurrentHashMap<>();

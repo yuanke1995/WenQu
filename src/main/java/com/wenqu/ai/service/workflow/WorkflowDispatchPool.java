@@ -4,6 +4,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import com.wenqu.ai.config.ConfigDefaults;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -44,14 +45,14 @@ final class WorkflowDispatchPool {
         synchronized (this) {
             if (pool == null) {
                 int concurrency = Math.max(1, host.maxConcurrentRuns());
-                pool = new ThreadPoolExecutor(concurrency, concurrency,
+                pool = ManagedPools.register("wf-async", new ThreadPoolExecutor(concurrency, concurrency,
                         60L, TimeUnit.SECONDS,
                         new CapacityQueue(host),
                         r -> {
                             Thread t = new Thread(r, "wf-async");
                             t.setDaemon(true);
                             return t;
-                        });
+                        }));
             }
             return pool;
         }

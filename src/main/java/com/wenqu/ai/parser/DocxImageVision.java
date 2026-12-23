@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.service.agents.VisionService;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -39,12 +40,13 @@ public class DocxImageVision {
         // 有界线程池（替代 cached：图片多时 cached 会为每张图建阻塞线程，线程数随图片数膨胀）
         // CallerRunsPolicy：队列满时由提交线程（doc-parse）直接执行 → 天然背压，任务不丢、不降级无描述；
         // 并发仍由信号量限流（c 个许可），不会无界堆积内存
-        this.visionExecutor = new ThreadPoolExecutor(initC, initC, 0L, TimeUnit.MILLISECONDS,
+        this.visionExecutor = ManagedPools.register("vision-desc",
+                new ThreadPoolExecutor(initC, initC, 0L, TimeUnit.MILLISECONDS,
                 new ArrayBlockingQueue<>(Math.max(4, initC * 2)), r -> {
             Thread t = new Thread(r, "vision-desc");
             t.setDaemon(true);
             return t;
-        }, new ThreadPoolExecutor.CallerRunsPolicy());
+        }, new ThreadPoolExecutor.CallerRunsPolicy()));
     }
 
     /** 动态并发信号量：配置变更时重建（保存即生效）；以配置值判断而非 availablePermits，避免运行期误判 */

@@ -1,12 +1,12 @@
 package com.wenqu.ai.schedule;
 
 import java.util.List;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -37,11 +37,7 @@ public class ScheduleCenter {
     private final ScheduleTaskRegistry registry;
 
     /** 仅负责计时（daemon，随 JVM 退出），任务体都在 ThreadPoolManager 里跑 */
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "ai-schedule");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService scheduler = ManagedPools.singleScheduled("ai-schedule", true);
 
     @EventListener(ApplicationReadyEvent.class)
     public void start() {

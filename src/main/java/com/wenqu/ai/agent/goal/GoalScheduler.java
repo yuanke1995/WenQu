@@ -5,7 +5,6 @@ import java.net.InetAddress;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -15,6 +14,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -47,11 +47,7 @@ public class GoalScheduler {
     /** 实例标识：写进租约，恢复时据此判断「是不是自己」。 */
     private final String owner = buildOwner();
 
-    private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "goal-scheduler");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService ticker = ManagedPools.singleScheduled("goal-scheduler", true);
 
     private final ExecutorService workers;
 
@@ -60,11 +56,7 @@ public class GoalScheduler {
     public GoalScheduler(GoalService goals, GoalSettings settings) {
         this.goals = goals;
         this.settings = settings;
-        this.workers = Executors.newFixedThreadPool(settings.workers(), r -> {
-            Thread t = new Thread(r, "goal-worker");
-            t.setDaemon(true);
-            return t;
-        });
+        this.workers = ManagedPools.fixed("goal-worker", settings.workers(), true);
     }
 
     @EventListener(ApplicationReadyEvent.class)

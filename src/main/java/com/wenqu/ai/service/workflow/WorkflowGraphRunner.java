@@ -4,7 +4,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -12,6 +11,7 @@ import org.springframework.stereotype.Component;
 import com.alibaba.cloud.ai.graph.CompiledGraph;
 import com.alibaba.cloud.ai.graph.OverAllState;
 import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -36,11 +36,7 @@ public class WorkflowGraphRunner {
      * run 级执行线程池（硬超时用）：cached + daemon，并发量 = 同时在跑的工作流数，线程随用随建、空闲即回收。
      */
     private static final ExecutorService RUN_POOL =
-            Executors.newCachedThreadPool(r -> {
-                Thread t = new Thread(r, "wf-run");
-                t.setDaemon(true);
-                return t;
-            });
+            ManagedPools.cached("wf-run", true);
 
     private final ConfigService configService;
 

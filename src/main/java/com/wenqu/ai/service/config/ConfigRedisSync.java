@@ -6,6 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import com.wenqu.ai.util.RedisUtil;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPubSub;
@@ -61,7 +62,7 @@ class ConfigRedisSync {
      * （订阅断线期间错过的变更由轮询补齐，每 5 分钟）已移至 schedule 包 ScheduleCenter。
      */
     void start(Runnable reloadAction) {
-        Thread t = new Thread(() -> {
+        ManagedPools.single("config-redis-sync", true).execute(() -> {
             while (!Thread.currentThread().isInterrupted()) {
                 try (Jedis jedis = new Jedis(redisProperties.getHost(), redisProperties.getPort(), 5000)) {
                     if (redisProperties.getPassword() != null && !redisProperties.getPassword().isBlank()) {
@@ -83,8 +84,6 @@ class ConfigRedisSync {
                     }
                 }
             }
-        }, "config-redis-sync");
-        t.setDaemon(true);
-        t.start();
+        });
     }
 }

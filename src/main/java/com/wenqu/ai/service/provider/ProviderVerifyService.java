@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -22,6 +21,7 @@ import com.wenqu.ai.service.model.ModelQuotaGuard;
 import com.wenqu.ai.service.model.ModelQuotaService;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.vo.provider.ProviderVerifyVo;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -77,11 +77,7 @@ public class ProviderVerifyService {
     /** 在途核验去重（同 providerId 并发只打一次网关） */
     private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
 
-    private final ExecutorService pool = Executors.newFixedThreadPool(4, r -> {
-        Thread t = new Thread(r, "provider-verify");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ExecutorService pool = ManagedPools.fixed("provider-verify", 4, true);
 
     public ProviderVerifyService(ProviderMapper providerMapper, ModelRegistryService registry,
                                  ConfigCryptoService crypto, ModelQuotaService quotaService) {

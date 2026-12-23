@@ -12,6 +12,7 @@ import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.org.NotificationService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -70,7 +71,8 @@ public class TurnNotifyService {
      * 满了丢最旧那条并记 WARN：投递侧的取舍与业务侧无关，不参与背压。
      */
     private final java.util.concurrent.ExecutorService executor =
-            new java.util.concurrent.ThreadPoolExecutor(1, 1, 60L, java.util.concurrent.TimeUnit.SECONDS,
+            ManagedPools.register("turn-notify",
+                    new java.util.concurrent.ThreadPoolExecutor(1, 1, 60L, java.util.concurrent.TimeUnit.SECONDS,
                     new java.util.concurrent.LinkedBlockingQueue<>(QUEUE_CAP),
                     r -> {
                         Thread t = new Thread(r, "turn-notify");
@@ -84,7 +86,7 @@ public class TurnNotifyService {
                             pool.getQueue().poll();
                             pool.execute(task);
                         }
-                    });
+                    }));
 
     @PreDestroy
     public void shutdown() {

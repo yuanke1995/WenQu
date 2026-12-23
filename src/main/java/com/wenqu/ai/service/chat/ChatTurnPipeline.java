@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import com.wenqu.ai.service.agents.AskUserTools;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -95,12 +96,13 @@ public class ChatTurnPipeline {
     private void syncPipelineSize() {
         int n = Math.max(2, configService.getInt("chat.pipelineThreads", 32));
         if (pipelineExecutor == null) {
-            pipelineExecutor = new ThreadPoolExecutor(n, n, 0L, TimeUnit.MILLISECONDS,
+            pipelineExecutor = ManagedPools.register("chat-pipeline",
+                    new ThreadPoolExecutor(n, n, 0L, TimeUnit.MILLISECONDS,
                     new ArrayBlockingQueue<>(200), r -> {
                 Thread t = new Thread(r, "chat-pipeline");
                 t.setDaemon(true);
                 return t;
-            }, new ThreadPoolExecutor.AbortPolicy());
+            }, new ThreadPoolExecutor.AbortPolicy()));
             log.info("[Chat] 问答流水线线程池创建: {} 线程", n);
         } else if (n != pipelineExecutor.getCorePoolSize()) {
             pipelineExecutor.setCorePoolSize(n);

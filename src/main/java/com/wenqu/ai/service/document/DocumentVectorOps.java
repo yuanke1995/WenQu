@@ -18,6 +18,7 @@ import com.wenqu.ai.service.knowledge.KbVectorStoreRegistry;
 import com.wenqu.ai.service.knowledge.KnowledgeChunkIndexer;
 import com.wenqu.ai.service.knowledge.KnowledgeExtrasIndex;
 import com.wenqu.ai.service.knowledge.KnowledgeVectorDocs;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -102,7 +103,7 @@ public class DocumentVectorOps {
      * @param docIds 该库全部文档 ID（调用方经 KnowledgeBaseService.docIdsOf 取好；空库=仅建/删索引）
      */
     public void reembedKbAsync(String kbId, List<String> docIds, String oldRef, String newRef) {
-        Thread t = new Thread(() -> {
+        ManagedPools.cached("doc-vector", true).execute(() -> {
             String lease = reembedLock.acquire();
             if (lease == null) {
                 log.warn("[FAIL-LOUD] [KB-Reembed] 全量重嵌入正在进行，知识库 {} 的按库重嵌未执行（请稍后重试）", kbId);
@@ -115,9 +116,7 @@ public class DocumentVectorOps {
             } finally {
                 reembedLock.release(lease);
             }
-        }, "reembed-kb-" + kbId);
-        t.setDaemon(true);
-        t.start();
+        });
     }
 
     /**
@@ -139,7 +138,7 @@ public class DocumentVectorOps {
      * 并发调用时后来者直接跳过并告警，不会两实例同时 DROP 同一索引。
      */
     public void rebuildKbVectorsAsync(String kbId) {
-        Thread t = new Thread(() -> {
+        ManagedPools.cached("doc-vector", true).execute(() -> {
             String lease = reembedLock.acquire();
             if (lease == null) {
                 log.warn("[FAIL-LOUD] [KB-Rebuild] 全量重嵌入正在进行，知识库 {} 的重建未执行（请稍后重试）", kbId);
@@ -167,9 +166,7 @@ public class DocumentVectorOps {
             } finally {
                 reembedLock.release(lease);
             }
-        }, "rebuild-kb-" + kbId);
-        t.setDaemon(true);
-        t.start();
+        });
     }
 
     private void reembedKb(String kbId, List<String> docIds, String oldRef, String newRef) {
@@ -256,7 +253,7 @@ public class DocumentVectorOps {
      * 从原库索引删除该文档向量，按新库模型重新向量化写入；两库模型相同则无需调用。
      */
     public void migrateDocAsync(String docId, String fromKbId, String toKbId) {
-        Thread t = new Thread(() -> {
+        ManagedPools.cached("doc-vector", true).execute(() -> {
             try {
                 String fromRef = kbRefOf(fromKbId);
                 String toRef = kbRefOf(toKbId);
@@ -284,9 +281,7 @@ public class DocumentVectorOps {
                 log.error("[FAIL-LOUD] [DOC-MIGRATE] 文档 {} 跨库向量迁移失败（新库仅关键词可召回，可重新解析补齐）: {}",
                         docId, e.getMessage(), e);
             }
-        }, "migrate-doc-" + docId);
-        t.setDaemon(true);
-        t.start();
+        });
     }
 
     /** 库 ID → 其绑定向量模型引用（后台线程调用，无请求态；kbId 空/库不存在/未绑定一律返回空串，由调用方跳过向量迁移） */

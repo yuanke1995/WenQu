@@ -26,6 +26,7 @@ import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.vo.notify.WebPushDeviceVo;
 import com.wenqu.ai.vo.notify.WebPushKeysVo;
 import com.wenqu.ai.vo.notify.WebPushTestResultVo;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -69,7 +70,8 @@ public class WebPushNotifier {
     private static final int QUEUE_CAP = 200;
 
     private final java.util.concurrent.ExecutorService executor =
-            new java.util.concurrent.ThreadPoolExecutor(1, 1, 60L, java.util.concurrent.TimeUnit.SECONDS,
+            ManagedPools.register("web-push",
+                    new java.util.concurrent.ThreadPoolExecutor(1, 1, 60L, java.util.concurrent.TimeUnit.SECONDS,
                     new java.util.concurrent.LinkedBlockingQueue<>(QUEUE_CAP),
                     r -> {
                         Thread t = new Thread(r, "web-push");
@@ -82,7 +84,7 @@ public class WebPushNotifier {
                             pool.getQueue().poll();
                             pool.execute(task);
                         }
-                    });
+                    }));
 
     public WebPushNotifier(AppProperties appProperties, WebPushSubscriptionMapper mapper,
                            ConfigService configService, ObjectMapper objectMapper) {

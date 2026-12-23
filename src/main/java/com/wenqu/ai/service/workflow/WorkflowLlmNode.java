@@ -8,6 +8,7 @@ import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import com.alibaba.cloud.ai.graph.OverAllState;
 import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.thread.ManagedPools;
 
 /**
  * LLM 节点执行（从 {@link WorkflowEngine} 抽出）：渲染 prompt → 单步调用 → 回答 + token 用量。
@@ -34,11 +35,7 @@ final class WorkflowLlmNode {
 
     /** LLM 节点的超时等待池：非流式调用丢进来带时限等待（daemon cached，并发 = 并发 LLM 节点数） */
     private static final java.util.concurrent.ExecutorService LLM_POOL =
-            java.util.concurrent.Executors.newCachedThreadPool(r -> {
-                Thread t = new Thread(r, "wf-llm");
-                t.setDaemon(true);
-                return t;
-            });
+            ManagedPools.cached("wf-llm", true);
 
     /** 宿主出口：模型客户端与引用解析（都在 WorkflowEngine 上）。 */
     interface Host {

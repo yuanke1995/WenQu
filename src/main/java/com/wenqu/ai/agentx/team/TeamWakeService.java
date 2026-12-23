@@ -15,6 +15,7 @@ import com.wenqu.ai.service.user.UserIdentityService;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import com.wenqu.ai.service.chat.TurnSource;
 import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -62,14 +63,15 @@ public class TeamWakeService {
         this.wakeDeferrer = wakeDeferrer;
         this.leadResolver = leadResolver;
         java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
-        this.executor = new java.util.concurrent.ThreadPoolExecutor(4, 16, 60L, TimeUnit.SECONDS,
+        this.executor = ManagedPools.register("team-wake",
+                new java.util.concurrent.ThreadPoolExecutor(4, 16, 60L, TimeUnit.SECONDS,
                 new java.util.concurrent.LinkedBlockingQueue<>(256),
                 r -> {
                     Thread t = new Thread(r, "team-wake-" + n.incrementAndGet());
                     t.setDaemon(true);
                     return t;
                 },
-                (r, pool) -> log.warn("[TEAM] 唤醒队列已满，放弃一次自动唤醒（消息仍在收件箱，下一轮或手动发消息可捞回）"));
+                (r, pool) -> log.warn("[TEAM] 唤醒队列已满，放弃一次自动唤醒（消息仍在收件箱，下一轮或手动发消息可捞回）")));
     }
 
     /** 由问答侧绑定「起一轮」入口（chatService::chat），避免 TeamWakeService ↔ ChatService 构造环。 */

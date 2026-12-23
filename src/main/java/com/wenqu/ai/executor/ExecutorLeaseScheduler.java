@@ -1,10 +1,10 @@
 package com.wenqu.ai.executor;
 
 import java.time.Duration;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import com.wenqu.ai.util.RedisUtil;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -27,11 +27,7 @@ final class ExecutorLeaseScheduler {
 
     void start(Runnable resultPump, Runnable deliveryReaper) {
         refreshReplicaLease();
-        ScheduledExecutorService pool = Executors.newScheduledThreadPool(3, r -> {
-            Thread t = new Thread(r, "executor-redis-" + r.hashCode());
-            t.setDaemon(true);
-            return t;
-        });
+        ScheduledExecutorService pool = ManagedPools.scheduled("executor-redis-", 3, true);
         pool.scheduleWithFixedDelay(this::refreshReplicaLease, 5, 5, TimeUnit.SECONDS);
         pool.execute(resultPump);
         pool.scheduleWithFixedDelay(deliveryReaper, 2, 2, TimeUnit.SECONDS);

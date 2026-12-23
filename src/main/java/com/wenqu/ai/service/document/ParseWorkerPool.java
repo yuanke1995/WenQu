@@ -4,6 +4,7 @@ import java.net.InetAddress;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -69,13 +70,14 @@ final class ParseWorkerPool {
     }
 
     private ThreadPoolExecutor newParseExecutor(int c, String workerId) {
-        return new ThreadPoolExecutor(c, c, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(1024),
+        return ManagedPools.register("doc-parse",
+                new ThreadPoolExecutor(c, c, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(1024),
                 r -> {
                     Thread t = new Thread(r, "doc-parse-" + workerId);
                     t.setDaemon(false);
                     return t;
                 },
                 // 兜底绝不丢任务：队列满时让提交方（扫描器）自己慢下来，下一轮再捞
-                new ThreadPoolExecutor.CallerRunsPolicy());
+                new ThreadPoolExecutor.CallerRunsPolicy()));
     }
 }

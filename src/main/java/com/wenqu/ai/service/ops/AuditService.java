@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import jakarta.annotation.PostConstruct;
@@ -24,6 +25,7 @@ import com.wenqu.ai.model.AuditEvent;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.session.ReplicaCoordination;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.thread.ManagedPools;
 import com.wenqu.ai.vo.audit.AuditPageVo;
 import lombok.extern.slf4j.Slf4j;
 
@@ -68,7 +70,7 @@ public class AuditService {
     private final AtomicLong dropped = new AtomicLong();
     private volatile long lastDropWarnAt;
     private volatile boolean running = true;
-    private Thread writerThread;
+    private ExecutorService writerPool;
     /** 链状态（序号与链尾哈希）只由 {@link #persist} 一处推进：写线程与收尾冲队列都会进来，故它必须加锁 */
     private long seq;
     private String headHash;
@@ -90,22 +92,21 @@ public class AuditService {
             headHash = GENESIS;
             log.warn("[AUDIT] 链尾恢复失败，本副本从新链开始（历史链仍可从库里逐段验）: {}", e.getMessage());
         }
-        writerThread = new Thread(this::drainLoop, "audit-writer");
-        writerThread.setDaemon(true);
-        writerThread.start();
+        writerPool = ManagedPools.single("audit-writer", true);
+        writerPool.execute(this::drainLoop);
         log.info("[AUDIT] 审计事件总线已启动 replica={} 链尾 seq={}", coord.replicaId(), seq);
     }
 
     @PreDestroy
     void stop() {
         running = false;
-        if (writerThread != null) {
-            writerThread.interrupt();
+        if (writerPool != null) {
+            writerPool.shutdownNow();
             try {
                 // 必须先等写线程真的停下来，再自己上手冲队列。若 interrupt 后不等待就 drainOnce，
                 // 收尾那一瞬两个线程同时在改 seq 与链尾：链上会多出「序号断裂 + 链头不接」——
                 // 而这恰好是「事后有人删了行」的形状，等于每次重启都可能自己造出一条假篡改证据。
-                writerThread.join(2000);
+                writerPool.awaitTermination(2, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }

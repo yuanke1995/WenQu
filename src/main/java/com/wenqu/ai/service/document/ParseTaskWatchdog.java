@@ -2,9 +2,9 @@ package com.wenqu.ai.service.document;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -20,11 +20,7 @@ final class ParseTaskWatchdog {
     /** 任务运行句柄：taskId → 线程/起点，看门狗据此判定超时并中断 */
     private final Map<String, TaskHandle> handles = new ConcurrentHashMap<>();
 
-    private final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "doc-parse-watchdog");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService watchdog = ManagedPools.singleScheduled("doc-parse-watchdog", true);
 
     ParseTaskWatchdog(ParseQueueSettings settings) {
         this.settings = settings;

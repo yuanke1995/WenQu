@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -22,6 +21,7 @@ import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.session.RunBusCluster;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -271,11 +271,7 @@ public class ChatRunBus {
 
     @PostConstruct
     void start() {
-        sweeper = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "chat-run-bus");
-            t.setDaemon(true);
-            return t;
-        });
+        sweeper = ManagedPools.singleScheduled("chat-run-bus", true);
         sweeper.scheduleWithFixedDelay(this::tick, SWEEP_MS, SWEEP_MS, TimeUnit.MILLISECONDS);
         // 宿主侧能力挂给跨副本层：远端观众要快照、别的副本要叫停，都得由本副本（这一轮的主人）来答
         cluster.bind(this::snapshotForRemote, this::onRemoteCommand,

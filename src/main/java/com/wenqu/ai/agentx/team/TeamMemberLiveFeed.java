@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -17,6 +16,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.engine.RunEvent;
 import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.engine.RunEventType;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -123,11 +123,7 @@ public class TeamMemberLiveFeed {
     private final Map<String, List<java.util.function.BiConsumer<String, String>>> liveListeners =
             new ConcurrentHashMap<>();
     /** 一个 daemon 线程足够：心跳与回收都是低频小活。 */
-    private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "team-live-feed");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService timer = ManagedPools.singleScheduled("team-live-feed", true);
 
     /** 会话级事件流：根会话唤醒轮起止也经这里转发（成员轮仍走本类的逐帧直播台）。 */
     private final SessionLiveHub sessionLiveHub;

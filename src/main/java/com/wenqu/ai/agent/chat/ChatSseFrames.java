@@ -1,6 +1,5 @@
 package com.wenqu.ai.agent.chat;
 
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -13,6 +12,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.engine.RunEventType;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -218,30 +218,18 @@ final class ChatSseFrames {
 
     /** 停止兜底关流的单线程池：与心跳/看门狗分池，慢客户端的 send 不能拖住这里。 */
     private static final ScheduledExecutorService STOP_CLOSE_POOL =
-            Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "sse-stop-close");
-                t.setDaemon(true);
-                return t;
-            });
+            ManagedPools.singleScheduled("sse-stop-close", true);
 
     /** SSE 心跳调度池（2 线程，守护）：仅供 15s keepalive 注释行下发。与看门狗分池——心跳是
      *  高频周期任务（百级并发 = 每 15s 约两百次 send），看门狗是整轮截断的安全网：同队时一个
      *  慢客户端卡住的 send 会连看门狗一起停摆，全平台的截断机制失效 */
     private static final ScheduledExecutorService TOOL_HEARTBEAT_POOL =
-            Executors.newScheduledThreadPool(2, r -> {
-                Thread t = new Thread(r, "sse-keepalive");
-                t.setDaemon(true);
-                return t;
-            });
+            ManagedPools.scheduled("sse-keepalive", 2, true);
 
     /** 整轮存活看门狗（独立单线程，与心跳分池见上）：检查本身无 IO。到点的截断收尾虽有阻塞
      *  send，但失联客户端快速抛错、健康客户端 send 极短，独占线程不与两百次/15s 的心跳互相放大 */
     private static final ScheduledExecutorService TURN_WATCHDOG_POOL =
-            Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "turn-watchdog");
-                t.setDaemon(true);
-                return t;
-            });
+            ManagedPools.singleScheduled("turn-watchdog", true);
 
     /** 提前收轮的那几条支路共用的兜底关流：到点仍没被引擎关掉才关，重复 complete 是无害的。 */
     static void scheduleClose(ChatRunRuntime runtime, SseEmitter emitter) {

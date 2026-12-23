@@ -15,5 +15,6 @@ public class ThreadPoolLifecycle {
     @PreDestroy
     void shutdown() {
         ThreadPoolManager.shutdown();
+        ManagedPools.shutdownAll();
     }
 }

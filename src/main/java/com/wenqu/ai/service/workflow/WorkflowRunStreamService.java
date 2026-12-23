@@ -7,7 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import jakarta.annotation.PostConstruct;
@@ -17,6 +16,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.model.WorkflowRun;
 import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -88,11 +88,7 @@ public class WorkflowRunStreamService {
 
     @PostConstruct
     void startKeepalive() {
-        keepalive = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "wf-stream-keepalive");
-            t.setDaemon(true);
-            return t;
-        });
+        keepalive = ManagedPools.singleScheduled("wf-stream-keepalive", true);
         keepalive.scheduleWithFixedDelay(this::tickKeepalive, KEEPALIVE_MS, KEEPALIVE_MS, TimeUnit.MILLISECONDS);
     }
 

@@ -10,12 +10,12 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.service.session.SessionService;
+import com.wenqu.ai.thread.ManagedPools;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -156,7 +156,7 @@ public class SandboxProcService {
         Map<String, Set<String>> tagsBySession = new ConcurrentHashMap<>();
         AtomicInteger failed = new AtomicInteger();
         List<CompletableFuture<Void>> futures = new ArrayList<>();
-        ExecutorService pool = Executors.newFixedThreadPool(Math.max(1, backends.size()));
+        ExecutorService pool = ManagedPools.fixed("pool", Math.max(1, backends.size()), false);
         try {
             for (ProvisionerSandboxBackend backend : backends) {
                 futures.add(CompletableFuture.runAsync(() -> scanBackend(backend, tagsBySession, failed), pool));
