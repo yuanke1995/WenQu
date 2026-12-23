@@ -22,7 +22,7 @@
       <span class="ap-ic">!</span>
       <span class="ap-main">
         <span class="ap-t">{{ firstPending.memberName || '成员' }} · 等待确认</span>
-        <span class="ap-s">{{ firstPending.label || firstPending.tool || '工具调用' }} · {{ relTime(firstPending.createdAt) }}</span>
+        <span class="ap-s">{{ toolLabel(firstPending.tool || '', firstPending.label) || '工具调用' }} · {{ relTime(firstPending.createdAt) }}</span>
       </span>
       <span class="ap-btn">去确认{{ pending.length > 1 ? ' ' + pending.length : '' }}</span>
     </button>
@@ -32,6 +32,7 @@
 <script setup>
 import { computed } from 'vue'
 import { relTime } from '../../chat/teamStatus.js'
+import { toolLabel } from '../../chat/projections'
 
 const props = defineProps({
   sessionTitle: { type: String, default: '' },

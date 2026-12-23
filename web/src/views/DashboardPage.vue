@@ -85,7 +85,7 @@
                   <div class="dt-label">工具调用（{{ (detail.message.toolCalls || []).length }}）· Token（{{ detail.message.tokens?.total || 0 }}）</div>
                   <div v-for="(t, i) in detail.message.toolCalls" :key="i" class="dt-tool">
                     <div class="dt-tool-head" @click="t._open = !t._open">
-                      <span class="dt-tool-name">{{ t.label || t.name }}</span>
+                      <span class="dt-tool-name">{{ toolLabel(t.name, t.label) }}</span>
                       <span v-if="t.label && t.label !== t.name" class="dt-meta">{{ t.name }}</span>
                       <a-tag :color="toolStatusColor(t.status)">{{ toolStatusLabel(t.status) }}</a-tag>
                       <span v-if="t.elapsedMs != null" class="dt-meta">{{ t.elapsedMs }} ms</span>
@@ -214,6 +214,7 @@ import {
   runTraceSampling, getTraceStats
 } from '../api'
 import { fmtClock } from '../utils/format'
+import { toolLabel } from '../chat/projections'
 import { downloadBlob } from '../utils/download'
 import {
   accentColor, fmtInt, deltaText, deltaClass, sparkOf, fmtAgo, clockLocal

@@ -161,7 +161,7 @@
                   </div>
                   <div v-if="s.tools.length || s.artifacts.length" class="pv-tl-tools">
                     <span v-for="(t, ti) in s.tools" :key="'t' + ti" class="pv-tchip" :class="t.status">
-                      {{ t.label || t.name }}<em v-if="t.status === 'error'">失败</em>
+                      {{ toolLabel(t.name, t.label) }}<em v-if="t.status === 'error'">失败</em>
                     </span>
                     <span v-for="(a, ai) in s.artifacts" :key="'a' + ai" class="pv-tchip out">{{ a.name }}</span>
                   </div>
@@ -175,7 +175,7 @@
               <div class="pv-other-lab">工具调用 · 未按步骤归类</div>
               <div class="pv-tl-tools">
                 <span v-for="(t, ti) in exec.tools" :key="ti" class="pv-tchip" :class="t.status">
-                  {{ t.label || t.name }}<em v-if="t.status === 'error'">失败</em>
+                  {{ toolLabel(t.name, t.label) }}<em v-if="t.status === 'error'">失败</em>
                 </span>
               </div>
             </div>
@@ -183,7 +183,7 @@
               <div class="pv-other-lab">未归入步骤的工具调用</div>
               <div class="pv-tl-tools">
                 <span v-for="(t, ti) in exec.others" :key="ti" class="pv-tchip" :class="t.status">
-                  {{ t.label || t.name }}<em v-if="t.status === 'error'">失败</em>
+                  {{ toolLabel(t.name, t.label) }}<em v-if="t.status === 'error'">失败</em>
                 </span>
               </div>
             </div>
@@ -272,6 +272,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { CloseOutlined } from '@ant-design/icons-vue'
 import { renderMd } from '../utils/markdown'
 import { planOutline, planChain, diffSteps, planExecDetail } from '../chat/plan'
+import { toolLabel } from '../chat/projections'
 import { planViewerVersionOf, setPlanViewerVersion } from '../chat/planUiState'
 
 const props = defineProps({

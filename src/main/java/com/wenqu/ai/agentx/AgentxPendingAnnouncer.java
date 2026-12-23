@@ -97,7 +97,7 @@ public class AgentxPendingAnnouncer {
                     cmd.getSessionId(), entry.getKey());
         }
         if (!"confirmation".equals(kind)) {
-            announceAskCard(ctx, tool);
+            announceAskCard(ctx);
             return;
         }
         announceApprovalCard(ctx, tool, args);
@@ -156,7 +156,7 @@ public class AgentxPendingAnnouncer {
     }
 
     /** 智能体提问 → askUser 卡（载荷与手写侧 askArgsJson 同形，恢复端点可直接复用）。 */
-    private void announceAskCard(PendingCtx ctx, String tool) {
+    private void announceAskCard(PendingCtx ctx) {
         Map.Entry<String, SessionEvent> entry = ctx.entry();
         ChatCommand cmd = ctx.cmd();
         RunChannel channel = ctx.channel();
@@ -164,7 +164,7 @@ public class AgentxPendingAnnouncer {
         String turnId = ctx.turnId();
         Map<String, Object> data = ctx.data();
         Object call = firstNonNull(data.get("call"), data);
-        String askPayload = askCardBuilder.askCard(entry.getKey(), toolInputOf(call), tool);
+        String askPayload = askCardBuilder.askCard(entry.getKey(), toolInputOf(call));
         channel.emit(RunEventType.ASK_USER, askPayload);
         sessions.recordPending(new FrameworkSessions.PendingReq(cmd, sessionKey, turnId,
                 entry.getKey(), "askUser", askPayload, null));

@@ -39,7 +39,7 @@
             <div class="md-pending-top">
               <span class="ap-ic">!</span>
               <div class="md-pending-main">
-                <div class="md-pending-t">待确认 · {{ selectedPending[0].label || selectedPending[0].tool }}</div>
+                <div class="md-pending-t">待确认 · {{ toolLabel(selectedPending[0].tool || '', selectedPending[0].label) }}</div>
                 <div v-if="selectedPending[0].hint || selectedPending[0].reason" class="md-pending-s">{{ selectedPending[0].hint || selectedPending[0].reason }}</div>
               </div>
               <button class="md-btn warn" type="button" @click="expand">展开处理</button>
@@ -66,7 +66,7 @@
                   <div class="md-a-name">{{ displayNameOf(selected) }} · 成员会话</div>
                   <div v-for="(t, ti) in (m.toolCalls || [])" :key="ti" class="tool-card">
                     <span class="ok" :class="t.status || ''">{{ t.status === 'error' || t.status === 'denied' ? '×' : '✓' }}</span>
-                    <span>{{ t.name || t.label || '工具调用' }}</span>
+                    <span>{{ toolLabel(t.name || '', t.label) || '工具调用' }}</span>
                   </div>
                   <div class="md-a-text">{{ m.content }}<span v-if="m.live && m.loading" class="cursor"></span></div>
                 </div>
@@ -95,6 +95,7 @@ import AgentAvatar from '../AgentAvatar.vue'
 import { subscribeMemberLive } from '../../api'
 import { createMemberLive } from '../../chat/memberLive.js'
 import { createMemberLiveState } from '../../chat/memberLiveState.js'
+import { toolLabel } from '../../chat/projections'
 import {
   teamDrawer, teamStateOf, loadTeam, closeMemberDrawer, sendTeamMsg, interruptTeamMember
 } from '../../chat/teamStore'

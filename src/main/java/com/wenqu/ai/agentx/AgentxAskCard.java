@@ -22,7 +22,7 @@ public class AgentxAskCard {
 
     private final ConfigService configService;
 
-    public String askCard(String askId, Object input, String toolName) {
+    public String askCard(String askId, Object input) {
         Object questions;
         if (input instanceof Map<?, ?> in) {
             Object askList = in.get("questions");
@@ -31,9 +31,9 @@ public class AgentxAskCard {
                 questions = list;
             } else {
                 Map<String, Object> one = new LinkedHashMap<>();
+                // topic 为空就不下发（前端回落「向用户提问」），拿工具名 askUser 当话题标签会把英文名露给用户
                 String inTopic = str(in.get("topic"));
-                one.put("topic", !inTopic.isBlank() ? inTopic
-                        : (toolName == null || toolName.isBlank() ? "确认" : toolName));
+                if (!inTopic.isBlank()){ one.put("topic", inTopic); }
                 one.put("question", str(in.get("question")));
                 Object options = in.get("options");
                 one.put("options", options instanceof List<?> l ? l : List.of());

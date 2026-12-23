@@ -1,6 +1,8 @@
 // @ts-check
 // 工具执行审批动作（actions 层）：批准/拒绝，后端以结果回给模型继续回答。
 // scope='session' = 本次会话都允许（同一工具后续不再弹卡），其余情况只批这一步。
+import { toolLabel } from './tools.js'
+
 const resolveApprovalTarget = (m, card) =>
   // 多卡：调用方传具体那张；兼容只传 (m, approved) 的旧调用点（取第一张）
   card && card.id ? card : (m && (m.approvals || [])[0])
@@ -10,7 +12,7 @@ const autoResolvedOf = r =>
 
 const applySessionScopeResult = (r, approved, scope, a, ctx) => {
   if (!(approved && scope === 'session')) return
-  ctx.notify.success(`已设为本次会话都允许：「${a.label || a.tool}」后续不再询问`)
+  ctx.notify.success(`已设为本次会话都允许：「${toolLabel(a.tool || '', a.label)}」后续不再询问`)
   // 后端把同根会话下同工具已挂着的卡一并批了：把这些卡一起收掉，别留可点的僵尸卡
   const auto = autoResolvedOf(r)
   if (auto.length && ctx.dropApprovals) ctx.dropApprovals(auto)

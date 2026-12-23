@@ -166,7 +166,7 @@ function askUserNode (data, base) {
 }
 
 function approvalNode (data, base) {
-  const who = oneLine((data && (data.label || data.tool)) || '')
+  const who = oneLine(toolLabel((data && data.tool) || '', data && data.label) || '')
   return { kind: 'event', ...base, title: '等待你批准', summary: who }
 }
 

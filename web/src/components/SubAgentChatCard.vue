@@ -26,7 +26,7 @@
         <div v-for="(s, i) in stepsView" :key="i"
              class="sac-step" :class="{ err: s.st === 'error', denied: s.denied }">
           <span class="sac-step-dot">{{ s.st === 'error' ? '✕' : '✓' }}</span>
-          <span class="sac-step-name" :title="s.name">{{ s.label || s.name }}</span>
+          <span class="sac-step-name" :title="s.name">{{ toolLabel(s.name, s.label) }}</span>
           <span v-if="s.denied" class="sac-step-tag">被挡下</span>
           <span v-if="s.ms" class="sac-step-ms">{{ stepMs(s.ms) }}</span>
         </div>
@@ -95,7 +95,7 @@ import { CaretRightOutlined } from '@ant-design/icons-vue'
 import AgentAvatar from './AgentAvatar.vue'
 import AnswerBody from './AnswerBody.vue'
 import SubAgentRunFrames from './SubAgentRunFrames.vue'
-import { consultChatView } from '../chat/projections'
+import { consultChatView, toolLabel } from '../chat/projections'
 import { getSessionEvents } from '../api'
 import { resolveImg } from '../utils/markdown'
 

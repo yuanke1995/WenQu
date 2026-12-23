@@ -52,7 +52,7 @@
           <li v-for="(s, i) in steps" :key="'s' + i" :data-answer-step="i"
               :class="{ hit: active === i }" @click="focus(i)">
             <span class="ev-no">{{ i + 1 }}</span>
-            <span class="ev-step-name">{{ s.name }}</span>
+            <span class="ev-step-name">{{ toolLabel(s.name, s.label) }}</span>
             <span class="ev-step-state" :class="s.status === 'error' ? 'bad' : 'ok'">{{ stepState(s.status) }}</span>
             <span v-if="s.elapsedMs" class="ev-step-ms" :title="s.elapsedMs + ' ms（这一次调用实际跑掉的时长，等人作答不算）'"
             >{{ toolDuration(s.elapsedMs) }}</span>
@@ -169,7 +169,7 @@ import { getSessionEvents } from '../api'
 import { copyText } from '../utils/clipboard'
 // 时长文案与工具卡同一把尺（<1s 用 ms、1~60s 一位小数、更长换成 m/s）：账本里另写一套
 // 「180000ms」会让同一个数在两处长得不一样，读的人先要怀疑是不是数错了
-import { toolDuration } from '../chat/projections'
+import { toolDuration, toolLabel } from '../chat/projections'
 import { buildTurnView, describeTurn } from '../chat/processEvents'
 import AnswerBody from './AnswerBody.vue'
 import SubAgentRunFrames from './SubAgentRunFrames.vue'
