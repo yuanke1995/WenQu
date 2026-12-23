@@ -106,6 +106,40 @@ export function createSessionRowOps ({ sessionStore, rebuildFlat, rowOrder }) {
     insertRemoteRow(p, sid)
   }
 
+  /** 增量同步行（完整 SessionInfo）：已存在则原地更新/按新工作区迁移，不存在且所属工作区在屏则插入。 */
+  function applyDeltaRows (rows, removed) {
+    let changed = false
+    for (const sid of (removed || []).map(String).filter(Boolean)) {
+      for (const space of [...sessionStore.spaces, ...sessionStore.archived]) {
+        if (detachRow(space, sid)) { changed = true; break }
+      }
+    }
+    for (const row of (rows || [])) {
+      const sid = String(row && row.id || '')
+      if (!sid) continue
+      const next = { ...row, id: sid, projectId: row.projectId || '' }
+      const hit = locateRow(sid)
+      if (hit) {
+        Object.assign(hit.space.items[hit.idx], next)
+        if (isProjectChanged(hit.space, next)) {
+          moveRowToSpace(hit, sid, next.projectId)
+        } else {
+          hit.space.items.sort(rowOrder)
+        }
+        changed = true
+        continue
+      }
+      const space = findSpace(next.projectId)
+      if (!space) continue
+      space.items.unshift(next)
+      space.firstCount = (space.firstCount || 0) + 1
+      space.count = (space.count || 0) + 1
+      changed = true
+    }
+    if (changed) rebuildFlat()
+    return changed
+  }
+
   function applyRemoteDrop (ids) {
     let changed = false
     for (const sid of (ids || []).map(String).filter(Boolean)) {
@@ -116,5 +150,5 @@ export function createSessionRowOps ({ sessionStore, rebuildFlat, rowOrder }) {
     if (changed) rebuildFlat()
   }
 
-  return { localRows, locateRow, detachRow, carryLocalRows, applyRemoteRow, applyRemoteDrop }
+  return { localRows, locateRow, detachRow, carryLocalRows, applyRemoteRow, applyRemoteDrop, applyDeltaRows }
 }

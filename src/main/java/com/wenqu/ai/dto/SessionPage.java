@@ -28,4 +28,7 @@ public class SessionPage {
 
     @Schema(description = "会话总数（仅统计有消息的会话）")
     private Long total;
+
+    @Schema(description = "服务器本次列表快照时间戳（毫秒），回前台增量同步的游标")
+    private Long serverTime;
 }

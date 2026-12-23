@@ -26,6 +26,21 @@ public interface SessionMapper extends BaseMapper<Session> {
     @Delete("DELETE FROM c_ai_session WHERE deleted = 1 AND update_time < #{cutoff}")
     int purgeDeletedOlderThan(@Param("cutoff") LocalDateTime cutoff);
 
+    /** 增量同步：已从主列表移出的会话 id（软删/归档/内部会话/空会话），含已逻辑删除行，故用原生 SQL */
+    @Select("SELECT id FROM c_ai_session WHERE user_id = #{uid} AND update_time >= #{since} "
+            + "AND update_time <= #{until} AND (deleted = 1 OR archived = 1 "
+            + "OR kind IN ('temp','team') OR COALESCE(message_count, 0) <= 0) LIMIT #{limit}")
+    List<String> selectDeltaRemoved(@Param("uid") String uid,
+                                    @Param("since") LocalDateTime since,
+                                    @Param("until") LocalDateTime until,
+                                    @Param("limit") int limit);
+
+    /** 增量同步：本人主列表活动会话按工作区分组计数（project_id 可为 NULL） */
+    @Select("SELECT project_id AS pid, COUNT(*) AS cnt FROM c_ai_session "
+            + "WHERE user_id = #{uid} AND deleted = 0 AND archived = 0 "
+            + "AND kind NOT IN ('temp','team') AND message_count > 0 GROUP BY project_id")
+    List<java.util.Map<String, Object>> selectActiveCountsByProject(@Param("uid") String uid);
+
     /** 物理删除指定 id 的会话行（归档管理「永久删除」；消息行由 SessionArchiveService 连带处理） */
     @Delete("<script>DELETE FROM c_ai_session WHERE id IN "
             + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")

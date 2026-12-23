@@ -67,6 +67,7 @@ public class SessionListQuery {
      */
     public SessionPage listSessions(String userId, String keyword, String cursor, int size, String projectId) {
         final String uid = requireUser(userId);
+        final long serverTime = System.currentTimeMillis();
         final int pageSize = Math.max(1, Math.min(size, 100));
         final String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
         // 「不属于任何真实工作区」：在真没挂工作区之外，并入该用户的 implicit 兜底容器。
@@ -82,7 +83,9 @@ public class SessionListQuery {
         rows.forEach(s -> items.add(toInfo(s)));
         markShared(items);
         fillLastMessage(items);
-        return assemble(items, rows, hasMore, groupCounts);
+        SessionPage page = assemble(items, rows, hasMore, groupCounts);
+        page.setServerTime(serverTime);
+        return page;
     }
 
     /** 分组计数：窄列查询（is_pinned/update_time/message_count）+ Java 分桶，一次查询覆盖全部桶。 */
@@ -212,7 +215,7 @@ public class SessionListQuery {
      * 直连 {@link SessionShareMapper} 而非注入 {@code SessionShareService}：后者依赖本类，
      * 反向注入会构成循环依赖。查询失败按"无标记"处理：标记是辅助信息，不该让整个列表打不开。
      */
-    private void markShared(List<SessionInfo> items) {
+    void markShared(List<SessionInfo> items) {
         if (items == null || items.isEmpty()){ return; }
         try {
             Set<String> active = sessionShareMapper.selectList(
@@ -238,7 +241,7 @@ public class SessionListQuery {
      * 只认**用户**最后一句：回答可能又长又是排版过的，一句提问才是「这条在做什么」的最短概括。
      * 失败按无预览处理：辅助信息，不该让整个列表打不开。
      */
-    private void fillLastMessage(List<SessionInfo> items) {
+    void fillLastMessage(List<SessionInfo> items) {
         if (items == null || items.isEmpty()){ return; }
         try {
             List<String> ids = items.stream().map(SessionInfo::getId).filter(Objects::nonNull).toList();

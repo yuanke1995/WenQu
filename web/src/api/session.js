@@ -81,6 +81,10 @@ export const listSessions = (keyword = '', cursor = '', size, projectId = '') =>
   return request('/sessions' + (qs.length ? '?' + qs.join('&') : ''))
 }
 
+/** 回前台增量对齐：since 毫秒后的变更/移除会话与各工作区计数 */
+export const getSessionDelta = since =>
+  request('/sessions/delta?since=' + encodeURIComponent(String(since || 0)))
+
 /** 置顶/取消置顶会话 */
 export const pinSession = (sid, pinned) =>
   said(request(`/session/${sid}/pin`, { method: 'PUT', body: JSON.stringify({ pinned }) }),

@@ -20,6 +20,7 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SessionPage;
 import com.wenqu.ai.service.sessionapi.ChatSessionWebService;
 import com.wenqu.ai.vo.session.SessionBatchDeleteVo;
+import com.wenqu.ai.vo.session.SessionDeltaVo;
 import com.wenqu.ai.vo.session.SessionNewVo;
 import com.wenqu.ai.vo.session.SessionWorkspaceVo;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -46,6 +47,13 @@ public class ChatSessionController {
             @RequestParam(value = "projectId", required = false) String projectId,
             HttpServletRequest httpRequest) {
         return sessionWebService.listSessions(keyword, cursor, size, projectId);
+    }
+
+    @GetMapping("/sessions/delta")
+    public ResultJson<SessionDeltaVo> deltaSessions(
+            @Parameter(description = "上次同步游标（毫秒）")
+            @RequestParam(value = "since", required = false) Long since) {
+        return sessionWebService.deltaSessions(since);
     }
 
     @PutMapping("/session/{sessionId}/pin")

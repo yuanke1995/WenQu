@@ -12,9 +12,11 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SessionPage;
 import com.wenqu.ai.service.retrieval.ImageUrlSigner;
 import com.wenqu.ai.service.knowledge.QaLogService;
+import com.wenqu.ai.service.session.SessionDeltaQuery;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.session.SessionBatchDeleteVo;
+import com.wenqu.ai.vo.session.SessionDeltaVo;
 import com.wenqu.ai.vo.session.SessionNewVo;
 import com.wenqu.ai.vo.session.SessionWorkspaceVo;
 import lombok.RequiredArgsConstructor;
@@ -26,9 +28,14 @@ public class ChatSessionWebService {
     private final SessionService sessionService;
     private final ImageUrlSigner imageUrlSigner;
     private final QaLogService qaLogService;
+    private final SessionDeltaQuery sessionDeltaQuery;
 
     public ResultJson<SessionPage> listSessions(String keyword, String cursor, int size, String projectId) {
         return ResultJson.ok(sessionService.listSessions(RequestUser.uid(), keyword, cursor, size, projectId));
+    }
+
+    public ResultJson<SessionDeltaVo> deltaSessions(Long since) {
+        return ResultJson.ok(sessionDeltaQuery.deltaSessions(RequestUser.uid(), since));
     }
 
     public ResultJson<String> updatePin(String sessionId, ChatSessionFlagRequest body) {

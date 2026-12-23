@@ -10,7 +10,7 @@
 //   store 负责「按工作区取数 + 重新摊平」，视图只决定怎么渲染。
 import { ref, reactive, shallowReactive } from 'vue'
 import { message } from 'ant-design-vue'
-import { listSessions, listProjects, listScheduledJobs, getNewSessionProject, setNewSessionProject } from '../api'
+import { listSessions, listProjects, listScheduledJobs, getNewSessionProject, setNewSessionProject, getSessionDelta } from '../api'
 import { announce, onAnnounce } from '../utils/tabSync'
 import { getToken } from '../utils/auth'
 import { resetTeamPanelCache } from '../chat/teamPanelCache'
@@ -193,7 +193,8 @@ async function fetchSpacePage (space, keyword, size) {
     items,
     count: Number(d.total || 0),
     nextCursor: d.nextCursor || '',
-    hasMore: !!d.hasMore
+    hasMore: !!d.hasMore,
+    serverTime: Number(d.serverTime) || 0
   }
 }
 
@@ -323,7 +324,7 @@ export async function loadSessions (keyword, { refreshProjects = false } = {}) {
     })
     sessionStore.archived = projects.filter(p => p.status === 'archived' && !p.isImplicit && projectOnThisComputer(p)).map(spaceOfProject)
     sessionStore.archivedLoaded = false
-    lastSyncAt = Date.now()
+    lastSyncAt = loaded.reduce((m, s) => Math.max(m, Number(s.serverTime) || 0), 0) || Date.now()
     rebuildFlat()
 
     // 已归档分区如果是展开态，按新数据重新取一遍（搜索态不显示归档，也就没必要取）
@@ -435,7 +436,7 @@ export function toggleArchived () {
 // 只有工作区结构变了、或收到认不出的喊话，才走 resyncSessions 的静默对齐。
 
 const {
-  localRows, locateRow, carryLocalRows, applyRemoteRow, applyRemoteDrop,
+  localRows, locateRow, carryLocalRows, applyRemoteRow, applyRemoteDrop, applyDeltaRows,
 } = createSessionRowOps({ sessionStore, rebuildFlat, rowOrder })
 
 const RESYNC_DEBOUNCE_MS = 1200
@@ -503,6 +504,7 @@ export async function resyncSessions ({ withProjects = false } = {}) {
         if (gen !== loadGen) return
         page.items.forEach(s => localRows.delete(s.id))
         space.items = page.items
+        space.serverTime = page.serverTime || 0
         space.firstCount = Math.min(head, page.items.length)
         space.count = page.count
         space.hasMore = page.hasMore
@@ -516,12 +518,65 @@ export async function resyncSessions ({ withProjects = false } = {}) {
       } catch (e) { /* 保留上一次的数据 */ }
     }))
     if (gen !== loadGen) return
-    lastSyncAt = Date.now()
+    lastSyncAt = targets.reduce((m, s) => Math.max(m, Number(s.serverTime) || 0), 0) || Date.now()
     rebuildFlat()
     if (!sessionStore.tasksLoaded) loadTasks()
   } finally {
     resyncInFlight = false
     if (resyncQueued) { resyncQueued = false; queueResync({ withProjects }) }
+  }
+}
+
+/**
+ * 回前台增量对齐（#15）：只拉 since 之后的变更/移除会话与各工作区计数，不再整表重拉每个工作区。
+ * 游标缺失/搜索态/增量过大（truncated）时退回静默整窗对齐，保证不丢数据。
+ */
+function normalizeDeltaRows (rows) {
+  const implicitId = (projectsCache.find(p => p.isImplicit) || {}).id || ''
+  return (rows || []).map(row => ({
+    ...row,
+    projectId: row.projectId && row.projectId !== implicitId ? row.projectId : ''
+  }))
+}
+
+function applyDeltaCounts (counts) {
+  for (const space of sessionStore.spaces) {
+    if (space.key === '') continue
+    const count = Number(counts[space.key] || 0)
+    space.count = count
+    space.hasMore = count > space.items.length
+    if (!space.expanded) space.firstHasMore = count > (space.firstCount || 0)
+  }
+}
+
+async function syncSessionDelta () {
+  if (resyncInFlight) { resyncQueued = true; return }
+  if (sessionStore.loading) { clearTimeout(resyncTimer); resyncTimer = setTimeout(syncSessionDelta, RESYNC_DEBOUNCE_MS); return }
+  if (!lastSyncAt || !projectsLoaded || sessionStore.keyword) {
+    resyncSessions({ withProjects: false })
+    return
+  }
+  resyncInFlight = true
+  let fallback = false
+  try {
+    const r = await getSessionDelta(lastSyncAt)
+    const d = (r && r.data) || {}
+    if (!r || r.success === false || d.truncated) {
+      fallback = true
+      return
+    }
+    applyDeltaRows(normalizeDeltaRows(d.changed), d.removed || [])
+    applyDeltaCounts(d.spaceCounts || {})
+    if (d.serverTime) lastSyncAt = Number(d.serverTime)
+    rebuildFlat()
+  } catch (e) {
+    /* 增量对齐失败保留现状，下次回前台再试 */
+  } finally {
+    resyncInFlight = false
+    if (fallback || resyncQueued) {
+      resyncQueued = false
+      resyncSessions({ withProjects: false })
+    }
   }
 }
 
@@ -546,7 +601,7 @@ export function startSessionTabSync () {
   })
   onTabVisible = () => {
     if (document.visibilityState !== 'visible') return
-    if (Date.now() - lastSyncAt > STALE_AFTER_MS) resyncSessions({ withProjects: true })
+    if (Date.now() - lastSyncAt > STALE_AFTER_MS) syncSessionDelta()
   }
   document.addEventListener('visibilitychange', onTabVisible)
 }
