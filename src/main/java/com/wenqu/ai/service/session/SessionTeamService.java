@@ -57,9 +57,15 @@ public class SessionTeamService {
 
     /** 会话级团队开关：写进会话行（不是系统配置）；仅根会话有意义。 */
     public void setTeamEnabled(String sessionId, boolean enabled) {
+        setTeamEnabled(sessionId, enabled, true);
+    }
+
+    /** 会话级团队开关：showChip=false 表示聊天意图门静默开启，输入框不展示团队 chip。 */
+    public void setTeamEnabled(String sessionId, boolean enabled, boolean showChip) {
         Session patch = new Session();
         patch.setId(sessionId);
         patch.setTeamEnabled(enabled ? 1 : 0);
+        patch.setTeamChip(enabled && showChip ? 1 : 0);
         sessionMapper.updateById(patch);
     }
 
@@ -68,6 +74,14 @@ public class SessionTeamService {
         if (sessionId == null || sessionId.isBlank()){ return false; }
         Session s = sessionMapper.selectById(sessionId);
         return s != null && Integer.valueOf(1).equals(s.getTeamEnabled());
+    }
+
+    /** 团队已开启时输入框是否展示团队 chip（聊天意图门静默开启为 false）。 */
+    public boolean isTeamChipVisible(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()){ return false; }
+        Session s = sessionMapper.selectById(sessionId);
+        return s != null && Integer.valueOf(1).equals(s.getTeamEnabled())
+                && !Integer.valueOf(0).equals(s.getTeamChip());
     }
 
     /**

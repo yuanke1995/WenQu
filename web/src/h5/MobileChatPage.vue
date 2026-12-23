@@ -210,6 +210,7 @@ import { submitFeedback as apiSubmitFeedback, getKnowledgeDetail,
          listSlashCommands, executeSlashCommand } from '../api'
 import { useSlashCommands } from '../chat/useSlashCommands'
 import { loadTeam, teamStateOf, toggleTeam } from '../chat/teamStore'
+import { teamChipVisible } from '../chat/teamStatus'
 import { renderMd, prepKnowledgeContent, enhanceDiagrams } from '../utils/markdown'
 import { fmtTokens } from '../utils/token'
 import { copyText } from '../utils/clipboard'
@@ -596,12 +597,8 @@ const sendWithSlash = () => {
   if (slash.tryRunInline(String(text.value || ''))) { text.value = ''; return }
   return send()
 }
-/** 输入框里的团队 chip：会话团队已开启时显示，删掉 chip 即关闭（与 PC 同一份状态）。 */
-const teamEnabled = computed(() => {
-  const sid = currentSessionId.value
-  const st = sid ? teamStateOf(sid) : null
-  return !!(st && st.ready && st.enabled)
-})
+/** 输入框里的团队 chip：仅显式开启（/team、面板）时显示；聊天意图静默开启不展示。删掉 chip 即关闭（与 PC 同一份状态）。 */
+const teamEnabled = computed(() => teamChipVisible(teamStateOf(currentSessionId.value)))
 const closeTeam = () => {
   const sid = currentSessionId.value
   if (!sid) return

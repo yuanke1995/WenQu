@@ -65,7 +65,14 @@ public class AgentTeamService {
      * （对齐 DSH「关掉只隐藏工具、保留数据」）。重新开启把挂起/停止的成员恢复为空闲。
      */
     public void setEnabled(String uid, String sessionId, boolean enabled) {
-        sessionService.setTeamEnabled(uid, sessionId, enabled);
+        setEnabled(uid, sessionId, enabled, true);
+    }
+
+    /**
+     * 设置会话团队开关；showChip=false 用于聊天意图门静默开启（输入框不展示团队 chip）。
+     */
+    public void setEnabled(String uid, String sessionId, boolean enabled, boolean showChip) {
+        sessionService.setTeamEnabled(uid, sessionId, enabled, showChip);
         try {
             frameworkSessions.evictSession(uid, sessionId);
         } catch (Exception e) {

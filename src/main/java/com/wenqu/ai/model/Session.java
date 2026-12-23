@@ -94,6 +94,9 @@ public class Session {
     /** 会话级团队开关：1=本会话开启智能体团队（仅根会话有意义，成员恒为 0）；0=关闭。 */
     private Integer teamEnabled;
 
+    /** 团队开启时输入框是否展示团队 chip：1=显式开启（/team、面板）；0=聊天意图门静默开启。 */
+    private Integer teamChip;
+
     /** 所属团队根会话 id（父子传递；根会话自身为 NULL）。 */
     private String rootSessionId;
 

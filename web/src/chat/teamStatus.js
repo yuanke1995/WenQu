@@ -82,3 +82,8 @@ export function avatarClass (i) {
   const n = Number.isFinite(i) ? i : 0
   return AVATAR_CLASSES[((n % AVATAR_CLASSES.length) + AVATAR_CLASSES.length) % AVATAR_CLASSES.length]
 }
+
+/** 输入框团队 chip 是否展示：仅显式开启（/team、面板）时展示；聊天意图静默开启不展示。 */
+export function teamChipVisible (st) {
+  return !!(st && st.ready && st.chip)
+}

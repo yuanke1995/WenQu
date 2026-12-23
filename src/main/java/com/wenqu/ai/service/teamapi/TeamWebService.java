@@ -46,7 +46,8 @@ public class TeamWebService {
     public ResultJson<TeamEnabledVo> isEnabled(String sessionId) {
         String uid = RequestUser.uid();
         sessionService.assertOwned(sessionId, uid);
-        return ResultJson.ok(new TeamEnabledVo(sessionService.isTeamEnabled(sessionId)));
+        return ResultJson.ok(new TeamEnabledVo(sessionService.isTeamEnabled(sessionId),
+                sessionService.isTeamChipVisible(sessionId)));
     }
 
     public ResultJson<TeamToggleVo> setEnabled(String sessionId, boolean enabled) {

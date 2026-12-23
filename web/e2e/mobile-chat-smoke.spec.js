@@ -78,7 +78,7 @@ const ROUTES = [
     match: (m, p) => m === 'POST' && p === '/slash-commands/execute',
     reply: () => { teamOn = true; return json({ kind: 'success', text: '已开启智能体团队', effects: { team: true } }) }
   },
-  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/enabled$/.test(p), reply: () => json({ enabled: teamOn }) },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/enabled$/.test(p), reply: () => json({ enabled: teamOn, chip: teamOn }) },
   {
     match: (m, p) => m === 'POST' && /^\/team\/[^/]+\/enabled$/.test(p),
     reply: () => { teamOn = false; return json({ enabled: false }) }

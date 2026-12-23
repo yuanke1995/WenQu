@@ -38,13 +38,13 @@ class ModeIntentServiceTest {
     }
 
     @Test
-    @DisplayName("团队短语：本轮开启并标记 teamJustEnabled")
+    @DisplayName("团队短语：本轮开启（不展示团队 chip）并标记 teamJustEnabled")
     void teamIntentEnables() {
         when(sessionService.isTeamEnabled(SID)).thenReturn(false);
         ModeIntentService.Result r = service.applyForTurn(cmd("用团队模式解决这个问题"));
         assertTrue(r.teamJustEnabled());
         assertFalse(r.teamFailed());
-        verify(teamService).setEnabled(UID, SID, true);
+        verify(teamService).setEnabled(UID, SID, true, false);
     }
 
     @Test
@@ -53,11 +53,11 @@ class ModeIntentServiceTest {
         when(sessionService.isTeamEnabled(SID)).thenReturn(true);
         ModeIntentService.Result on = service.applyForTurn(cmd("用团队模式解决这个问题"));
         assertFalse(on.teamJustEnabled());
-        verify(teamService, never()).setEnabled(anyString(), anyString(), anyBoolean());
+        verify(teamService, never()).setEnabled(anyString(), anyString(), anyBoolean(), anyBoolean());
 
         when(sessionService.isTeamEnabled(SID)).thenReturn(false);
         org.mockito.Mockito.doThrow(new RuntimeException("db down"))
-                .when(teamService).setEnabled(UID, SID, true);
+                .when(teamService).setEnabled(UID, SID, true, false);
         ModeIntentService.Result fail = service.applyForTurn(cmd("用团队模式解决这个问题"));
         assertTrue(fail.teamFailed());
         assertFalse(fail.teamJustEnabled());
@@ -76,7 +76,7 @@ class ModeIntentServiceTest {
         when(sessionService.isTeamEnabled(SID)).thenReturn(false);
         ModeIntentService.Result r = service.applyForTurn(explicit);
         assertTrue(r.teamJustEnabled());
-        verify(teamService).setEnabled(UID, SID, true);
+        verify(teamService).setEnabled(UID, SID, true, false);
     }
 
     @Test
@@ -101,6 +101,6 @@ class ModeIntentServiceTest {
             assertFalse(r.teamJustEnabled());
             assertFalse(r.command().isPlanMode());
         }
-        verify(teamService, never()).setEnabled(anyString(), anyString(), anyBoolean());
+        verify(teamService, never()).setEnabled(anyString(), anyString(), anyBoolean(), anyBoolean());
     }
 }

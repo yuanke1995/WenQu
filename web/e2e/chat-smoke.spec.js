@@ -36,19 +36,46 @@ const SSE_FRAMES = [
   },
 ]
 
+// 自然语言触发团队：服务端开轮前门发 team_state 帧（静默开启，不展示输入框 chip）
+const TEAM_INTENT_FRAMES = [
+  { type: 'turn_start', content: { wallMs: 0, prepMs: 1 } },
+  { type: 'team_state', content: '{"enabled":true}' },
+  { type: 'token', content: ANSWER },
+  {
+    type: 'done',
+    content: JSON.stringify({
+      finalContent: ANSWER,
+      messageId: 'm-ai',
+      turnId: 't-1',
+      model: MODEL_REF,
+      sources: [],
+      related: [],
+      turnWallMs: 1200,
+    }),
+  },
+]
+
 const HISTORY_ROWS = [
   { role: 'user', content: '冒烟提问', messageId: 'm-user' },
   { role: 'ai', content: ANSWER, messageId: 'm-ai', turnId: 't-1', model: MODEL_REF },
 ]
 
-// 团队开关的假后端状态：/team 命令开启，删输入框里的 chip（POST enabled=false）关闭
+// 团队开关的假后端状态：/team 命令开启（展示 chip），聊天意图开启（静默，不展示 chip）
 let teamOn = false
+let teamChip = false
+let chatFrames = SSE_FRAMES
 
 // 假后端路由表：match(method, path) → fulfill 参数。用表而不是 if 链，既压住圈复杂度，
 // 也让“这个冒烟依赖哪些端点”一眼可数。
 const ROUTES = [
   // ---- 问答流：这是 smoke 的主角 ----
-  { match: (m, p) => m === 'POST' && p === '/chat', reply: () => sse(SSE_FRAMES) },
+  {
+    match: (m, p) => m === 'POST' && p === '/chat',
+    reply: () => {
+      if (chatFrames === TEAM_INTENT_FRAMES) { teamOn = true; teamChip = false }
+      return sse(chatFrames)
+    },
+  },
   {
     match: (m, p) => p.startsWith('/chat/resume'),
     reply: () => sse([{ type: 'snapshot', content: JSON.stringify({ running: false }) }]),
@@ -90,12 +117,12 @@ const ROUTES = [
   },
   {
     match: (m, p) => m === 'POST' && p === '/slash-commands/execute',
-    reply: () => { teamOn = true; return json({ kind: 'success', text: '已开启智能体团队', effects: { team: true } }) },
+    reply: () => { teamOn = true; teamChip = true; return json({ kind: 'success', text: '已开启智能体团队', effects: { team: true } }) },
   },
-  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/enabled$/.test(p), reply: () => json({ enabled: teamOn }) },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/enabled$/.test(p), reply: () => json({ enabled: teamOn, chip: teamChip }) },
   {
     match: (m, p) => m === 'POST' && /^\/team\/[^/]+\/enabled$/.test(p),
-    reply: () => { teamOn = false; return json({ enabled: false }) },
+    reply: () => { teamOn = false; teamChip = false; return json({ enabled: false }) },
   },
   { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/tasks$/.test(p), reply: () => json({ nodes: [], edges: [] }) },
   { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/(members|pending|feed)$/.test(p), reply: () => json([]) },
@@ -109,6 +136,8 @@ const apiReply = (method, path) => {
 
 test.beforeEach(async ({ page }) => {
   teamOn = false
+  teamChip = false
+  chatFrames = SSE_FRAMES
   // 登录态：路由守卫与 api.js 都只认 localStorage 里的令牌
   await page.addInitScript(() => localStorage.setItem('ai_token', 'smoke-token'))
 
@@ -217,5 +246,26 @@ test('斜杠命令：/team 走命令接口，不进入问答流，聊天窗出�
   await chip.locator('.cchip-del').click()
   await offReq
   await expect(chip).toHaveCount(0)
+  expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
+})
+
+test('聊天意图触发团队：输入框不出现团队 chip', async ({ page }) => {
+  const pageErrors = []
+  page.on('pageerror', e => pageErrors.push(e.message))
+  chatFrames = TEAM_INTENT_FRAMES
+
+  const prefLoaded = page.waitForResponse(r => r.url().endsWith('/user/preference'))
+  await page.goto('/chat')
+  await prefLoaded
+  const editor = page.locator('.composer-edit')
+  await expect(editor).toBeVisible()
+
+  const teamReload = page.waitForResponse(r => /\/team\/[^/]+\/enabled$/.test(r.url()))
+  await editor.fill('用团队模式解决这个问题')
+  await editor.press('Enter')
+  await teamReload
+  await expect(page.getByText(ANSWER, { exact: false }).first()).toBeVisible()
+  await expect(editor.locator('.cchip-team')).toHaveCount(0)
+  expect(teamOn).toBe(true)
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })

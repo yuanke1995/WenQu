@@ -4,7 +4,7 @@ import {
   buildWorkItems, buildTaskFlow, feedDisplayItems, teamSummary, pendingOfMember,
   currentTaskOf, displayNameOf, avatarAgentOfMember
 } from '../src/chat/teamView.js'
-import { memberIsBusy, taskStateLabel, taskStateBarClass, memberStateLabel } from '../src/chat/teamStatus.js'
+import { memberIsBusy, taskStateLabel, taskStateBarClass, memberStateLabel, teamChipVisible } from '../src/chat/teamStatus.js'
 
 const members = [
   { sessionId: 'm1', name: '取数助手', memberName: '取数助手', state: 'WAITING' },
@@ -32,6 +32,13 @@ test('状态词单一真源：WAITING 视为执行中、STOPPED 非忙碌', () =
   assert.equal(memberStateLabel('SUSPENDED'), '已暂停')
   assert.equal(taskStateLabel('IN_PROGRESS'), '执行中')
   assert.equal(taskStateBarClass('PENDING'), 'wait')
+})
+
+test('输入框团队 chip：仅显式开启展示，聊天意图静默开启不展示', () => {
+  assert.equal(teamChipVisible({ ready: true, enabled: true, chip: true }), true)
+  assert.equal(teamChipVisible({ ready: true, enabled: true, chip: false }), false)
+  assert.equal(teamChipVisible({ ready: false, enabled: true, chip: true }), false)
+  assert.equal(teamChipVisible(null), false)
 })
 
 test('总览正在发生：忙碌或有待确认的成员入选，副行给出待确认/当前事件', () => {

@@ -148,12 +148,20 @@ public class SessionService {
     }
 
     public void setTeamEnabled(String userId, String sessionId, boolean enabled) {
+        setTeamEnabled(userId, sessionId, enabled, true);
+    }
+
+    public void setTeamEnabled(String userId, String sessionId, boolean enabled, boolean showChip) {
         assertOwned(sessionId, userId);
-        teamService.setTeamEnabled(sessionId, enabled);
+        teamService.setTeamEnabled(sessionId, enabled, showChip);
     }
 
     public boolean isTeamEnabled(String sessionId) {
         return teamService.isTeamEnabled(sessionId);
+    }
+
+    public boolean isTeamChipVisible(String sessionId) {
+        return teamService.isTeamChipVisible(sessionId);
     }
 
     public String parentBriefOf(String parentSessionId, int maxChars) {

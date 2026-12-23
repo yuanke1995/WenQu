@@ -108,6 +108,7 @@ import { debugRetrieval, deleteMessageGroup, submitFeedback as apiSubmitFeedback
          openProjectFolder, updateProjectItem, createSkill, setUserPreference,
          listSlashCommands, executeSlashCommand } from '../api'
 import { loadTeam, teamStateOf, toggleTeam } from '../chat/teamStore'
+import { teamChipVisible } from '../chat/teamStatus'
 import { useSlashCommands } from '../chat/useSlashCommands'
 import { renderMd, resolveImg, onImgError } from '../utils/markdown'
 import { loadSessions, sessionStore } from './store'
@@ -467,12 +468,8 @@ const slash = useSlashCommands({
   notify: message,
   onTeamRefresh: sid => { if (sid) loadTeam(sid, { force: true }) }
 })
-/** 输入框里的团队 chip：会话团队已开启时显示，删掉 chip 即关闭（与 /team 同一份状态）。 */
-const teamEnabled = computed(() => {
-  const sid = currentSessionId.value
-  const st = sid ? teamStateOf(sid) : null
-  return !!(st && st.ready && st.enabled)
-})
+/** 输入框里的团队 chip：仅显式开启（/team、面板）时显示；聊天意图静默开启不展示。删掉 chip 即关闭。 */
+const teamEnabled = computed(() => teamChipVisible(teamStateOf(currentSessionId.value)))
 const closeTeam = () => {
   const sid = currentSessionId.value
   if (!sid) return
