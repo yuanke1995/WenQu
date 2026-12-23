@@ -128,7 +128,8 @@ final class WorkflowTriggerService {
             WorkflowRun run = runScheduledSync(host, workflowId);
             if (run == null){ return; }
             if (attempt < SCHEDULE_MAX_RETRY
-                    && ("failed".equals(run.getStatus()) || "timeout".equals(run.getStatus()))) {
+                    && (WorkflowRunStatus.FAILED.equals(run.getStatus())
+                    || WorkflowRunStatus.TIMEOUT.equals(run.getStatus()))) {
                 log.warn("[WORKFLOW] 定时运行失败将重试一次：workflow={} run={} err={}",
                         workflowId, run.getId(), run.getError());
                 runScheduled(host, workflowId, attempt + 1);

@@ -31,6 +31,9 @@ final class ExecutorCallChannel {
     private static final String WAITING_KEY = P + "waiting:";
     private static final String RESULTS_KEY = P + "results:";
     private static final String REPLICA_KEY = P + "replica:";
+    private static final String STATUS_PENDING = "pending";
+    private static final String STATUS_COMPLETED = "completed";
+    private static final String STATUS_CANCELLED = "cancelled";
 
     /** 原子入队：队列到上限就拒绝，避免多副本并发下 LLEN 判断与 LPUSH 之间被插队。 */
     private static final DefaultRedisScript<Long> ENQUEUE = new DefaultRedisScript<>(
@@ -79,8 +82,8 @@ final class ExecutorCallChannel {
         String id = o.getString("id");
         Map<String, String> meta = callMeta(id);
         if (meta == null){ return null; }
-        String status = meta.getOrDefault("status", "pending");
-        if (!"pending".equals(status)){ return null; }
+        String status = meta.getOrDefault("status", STATUS_PENDING);
+        if (!STATUS_PENDING.equals(status)){ return null; }
         String owner = meta.get("owner");
         if (!ownerAlive(owner)) {
             cancelMeta(id, "等待方已离线");
@@ -213,11 +216,11 @@ final class ExecutorCallChannel {
                     call.future.complete(ExecutorRegistry.Result.fail("E_CANCELLED", "调用元数据已失效"));
                     continue;
                 }
-                if ("completed".equals(meta.get("status"))) {
+                if (STATUS_COMPLETED.equals(meta.get("status"))) {
                     // 结果可能正在 owner 的结果队列里，resultPump 会完成 future；这里不能提前删
                     continue;
                 }
-                if ("cancelled".equals(meta.get("status"))) {
+                if (STATUS_CANCELLED.equals(meta.get("status"))) {
                     pending.remove(call.id, call);
                     call.future.complete(ExecutorRegistry.Result.fail("E_TIMEOUT", "调用已取消"));
                     continue;

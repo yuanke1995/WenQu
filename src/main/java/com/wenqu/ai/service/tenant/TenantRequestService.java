@@ -143,7 +143,7 @@ public class TenantRequestService {
         r.setSsoRequested(req.ssoRequested() != null && req.ssoRequested() == 1 ? 1 : 0);
         r.setMaterials(form.materials());
         r.setResubmitOf(form.resubmit());
-        r.setStatus("pending");
+        r.setStatus(TenantRequestStatus.PENDING);
         r.setCreateTime(LocalDateTime.now());
         r.setUpdateTime(r.getCreateTime());
         return r;
@@ -161,7 +161,7 @@ public class TenantRequestService {
 
     private boolean pendingOn(String org, String email) {
         Long n = mapper.selectCount(new LambdaQueryWrapper<TenantRequest>()
-                .eq(TenantRequest::getStatus, "pending")
+                .eq(TenantRequest::getStatus, TenantRequestStatus.PENDING)
                 .and(w -> w.eq(TenantRequest::getOrgName, org).or().eq(TenantRequest::getContactEmail, email)));
         return n != null && n > 0;
     }
@@ -182,7 +182,7 @@ public class TenantRequestService {
     public long pendingCount() {
         try {
             Long n = mapper.selectCount(new LambdaQueryWrapper<TenantRequest>()
-                .eq(TenantRequest::getStatus, "pending"));
+                .eq(TenantRequest::getStatus, TenantRequestStatus.PENDING));
             return n == null ? 0 : n;
         } catch (Exception e) {
             log.warn("[TENANT] 待审申请计数失败（角标按 0 显示，不影响申请本身）: {}", e.getMessage());
@@ -226,7 +226,7 @@ public class TenantRequestService {
         rateLimitService.checkRateLimit("apply-status", "ip:" + (clientIp == null
             || clientIp.isBlank() ? "unknown" : clientIp));
         TenantRequest r = match(id, email);
-        if (!"rejected".equals(r.getStatus())) {
+        if (!TenantRequestStatus.REJECTED.equals(r.getStatus())) {
             throw new BizException("只有已驳回的申请可以重新提交");
         }
         return new TenantResubmitPreviewVo(
@@ -268,7 +268,7 @@ public class TenantRequestService {
 
     public TenantRequestRowVo reject(String id, String reviewer, String note) {
         TenantRequest r = requirePending(id);
-        r.setStatus("rejected");
+        r.setStatus(TenantRequestStatus.REJECTED);
         r.setReviewer(reviewer);
         r.setReviewNote(trimTo(note, 500));
         r.setReviewedAt(LocalDateTime.now());
@@ -290,7 +290,7 @@ public class TenantRequestService {
     private TenantRequest requirePending(String id) {
         TenantRequest r = mapper.selectById(id);
         if (r == null){ throw new BizException("申请单不存在"); }
-        if (!"pending".equals(r.getStatus())) {
+        if (!TenantRequestStatus.PENDING.equals(r.getStatus())) {
             throw new BizException("这一单已经处理过了（当前状态：" + statusLabel(r.getStatus()) + "），不重复处理");
         }
         return r;
@@ -311,7 +311,7 @@ public class TenantRequestService {
         try {
             LocalDateTime now = LocalDateTime.now();
             List<TenantRequest> rows = mapper.selectList(new LambdaQueryWrapper<TenantRequest>()
-                    .eq(TenantRequest::getStatus, "pending")
+                    .eq(TenantRequest::getStatus, TenantRequestStatus.PENDING)
                     .lt(TenantRequest::getCreateTime, now.minusHours(24))
                     .and(w -> w.isNull(TenantRequest::getRemindedAt)
                             .or().lt(TenantRequest::getRemindedAt, now.minusHours(24))));
@@ -376,9 +376,9 @@ public class TenantRequestService {
 
     private static String statusLabel(String s) {
         return switch (s == null ? "" : s) {
-            case "pending" -> "待审";
-            case "approved" -> "已开通";
-            case "rejected" -> "已驳回";
+            case TenantRequestStatus.PENDING -> "待审";
+            case TenantRequestStatus.APPROVED -> "已开通";
+            case TenantRequestStatus.REJECTED -> "已驳回";
             default -> s;
         };
     }

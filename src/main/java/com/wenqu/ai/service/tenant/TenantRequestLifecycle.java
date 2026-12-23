@@ -85,7 +85,7 @@ public class TenantRequestLifecycle {
     public TenantDeliverResultVo deliver(String id, boolean resetPassword) {
         TenantRequest r = mapper.selectById(id);
         if (r == null){ throw new BizException("申请单不存在"); }
-        if (!"approved".equals(r.getStatus()) || r.getOpenedTenant() == null) {
+        if (!TenantRequestStatus.APPROVED.equals(r.getStatus()) || r.getOpenedTenant() == null) {
             throw new BizException("这一单还未开通，不能交付凭据");
         }
         String adminUid = r.getAdminUid() == null || r.getAdminUid().isBlank()
@@ -147,7 +147,7 @@ public class TenantRequestLifecycle {
                 r.setDeliveredAt(LocalDateTime.now());
                 mapper.updateById(r);
             }
-            return new TenantApplyResultVo(r.getId(), "approved", true, delivery.tenantId(), sent,
+            return new TenantApplyResultVo(r.getId(), TenantRequestStatus.APPROVED, true, delivery.tenantId(), sent,
                     sent
                             ? "已自动开通，工作区地址与管理员凭据已发送到 " + email
                             : "已自动开通，但凭据邮件未发出，请联系平台管理员");
@@ -161,7 +161,7 @@ public class TenantRequestLifecycle {
     private TenantRequest requirePending(String id) {
         TenantRequest r = mapper.selectById(id);
         if (r == null){ throw new BizException("申请单不存在"); }
-        if (!"pending".equals(r.getStatus())) {
+        if (!TenantRequestStatus.PENDING.equals(r.getStatus())) {
             throw new BizException("这一单已经处理过了（当前状态：" + statusLabel(r.getStatus()) + "），不重复处理");
         }
         return r;
@@ -196,7 +196,7 @@ public class TenantRequestLifecycle {
                     null, List.of("admin"), password);
         } catch (Exception e) {
             // 租户已开出来，账号没建成：把两件事分开说清楚，别让人以为整单失败了去重复批准
-            r.setStatus("approved");
+            r.setStatus(TenantRequestStatus.APPROVED);
             r.setOpenedTenant(t.getId());
             r.setReviewer(reviewer);
             r.setReviewedAt(LocalDateTime.now());
@@ -211,7 +211,7 @@ public class TenantRequestLifecycle {
         // 这里显式把它挪进新租户——与界面上「先建成员再改归属」同一条路，不另开第二套写法
         tenantService.moveMember(admin.uid(), t.getId());
 
-        r.setStatus("approved");
+        r.setStatus(TenantRequestStatus.APPROVED);
         r.setOpenedTenant(t.getId());
         r.setAdminUid(admin.uid());
         r.setReviewer(reviewer);
@@ -258,9 +258,9 @@ public class TenantRequestLifecycle {
 
     private static String statusLabel(String s) {
         return switch (s == null ? "" : s) {
-            case "pending" -> "待审";
-            case "approved" -> "已开通";
-            case "rejected" -> "已驳回";
+            case TenantRequestStatus.PENDING -> "待审";
+            case TenantRequestStatus.APPROVED -> "已开通";
+            case TenantRequestStatus.REJECTED -> "已驳回";
             default -> s;
         };
     }

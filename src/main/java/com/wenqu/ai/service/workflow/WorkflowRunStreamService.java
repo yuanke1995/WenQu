@@ -122,8 +122,8 @@ public class WorkflowRunStreamService {
 
     /** 运行是否已终态（终态不再有增量事件） */
     public static boolean isTerminal(String status) {
-        return "success".equals(status) || "failed".equals(status)
-                || "timeout".equals(status) || "cancelled".equals(status);
+        return WorkflowRunStatus.SUCCESS.equals(status) || WorkflowRunStatus.FAILED.equals(status)
+                || WorkflowRunStatus.TIMEOUT.equals(status) || WorkflowRunStatus.CANCELLED.equals(status);
     }
 
     /**
@@ -146,7 +146,7 @@ public class WorkflowRunStreamService {
     private Map<String, Object> snapshot(String k) {
         Map<String, Object> snap = new LinkedHashMap<>();
         Buffer b = buffers.get(k);
-        snap.put("running", bus.running(k) != null);
+        snap.put(WorkflowRunStatus.RUNNING, bus.running(k) != null);
         if (b == null){ return snap; }
         snap.put("status", b.status);
         if (b.message != null){ snap.put("message", b.message); }
@@ -190,7 +190,7 @@ public class WorkflowRunStreamService {
     /** 没有在跑（已结束、或服务重启过）：按 run 行一次性回放时间线后关闭 */
     private void replayFromRunRow(SseEmitter em, String k, String status, List<Map<String, Object>> traces) {
         Map<String, Object> snap = new LinkedHashMap<>();
-        snap.put("running", false);
+        snap.put(WorkflowRunStatus.RUNNING, false);
         snap.put("status", status);
         snap.put("traces", traces == null ? List.of() : traces);
         try {

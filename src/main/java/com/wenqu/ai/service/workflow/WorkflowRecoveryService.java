@@ -69,7 +69,7 @@ final class WorkflowRecoveryService {
      */
     WorkflowRun approve(Host host, String workflowId, String runId, boolean approved) {
         WorkflowRun run = host.getRun(workflowId, runId);
-        if (!"waiting_approval".equals(run.getStatus())) {
+        if (!WorkflowRunStatus.WAITING_APPROVAL.equals(run.getStatus())) {
             throw new BizException("该运行不在等待审批状态（当前：" + run.getStatus() + "）");
         }
         if (!RequestUser.uid().equals(run.getTriggeredBy())) {
@@ -102,7 +102,7 @@ final class WorkflowRecoveryService {
             if (result.isEmpty()) {
                 throw new BizException("恢复执行未返回终态（可能被步数上限截断，workflow.maxSteps=" + ctx.maxSteps + "）");
             }
-            run.setStatus("success");
+            run.setStatus(WorkflowRunStatus.SUCCESS);
             run.setOutputs(JSON.toJSONString(host.engine().extractOutputs(dsl, result.get())));
             run.setStateSnapshot(null);
             return host.finish(run, ctx, null);
@@ -116,7 +116,7 @@ final class WorkflowRecoveryService {
     private static WorkflowRun finishApprovalFailure(Host host, WorkflowRun run, WorkflowRunCtx ctx,
                                                      RuntimeException e) {
         if (host.isTimeout(e)) {
-            run.setStatus("timeout");
+            run.setStatus(WorkflowRunStatus.TIMEOUT);
             return host.finish(run, ctx, "恢复执行超时（" + host.timeoutSecondsOf(e)
                     + " 秒未跑完，workflow.runTimeoutSeconds，0=不限制）");
         }
@@ -132,7 +132,7 @@ final class WorkflowRecoveryService {
      */
     WorkflowRun resume(Host host, String workflowId, String runId) {
         WorkflowRun run = host.getRun(workflowId, runId);
-        if (!"failed".equals(run.getStatus()) && !"timeout".equals(run.getStatus())) {
+        if (!WorkflowRunStatus.FAILED.equals(run.getStatus()) && !WorkflowRunStatus.TIMEOUT.equals(run.getStatus())) {
             throw new BizException("仅失败（failed）或超时（timeout）的运行可续跑（当前：" + run.getStatus()
                     + "；待审批请走审批接口）");
         }
@@ -161,7 +161,7 @@ final class WorkflowRecoveryService {
             if (result.isEmpty()) {
                 throw new BizException("续跑未返回终态（可能被步数上限截断，workflow.maxSteps=" + ctx.maxSteps + "）");
             }
-            run.setStatus("success");
+            run.setStatus(WorkflowRunStatus.SUCCESS);
             run.setOutputs(JSON.toJSONString(host.engine().extractOutputs(dsl, result.get())));
             run.setStateSnapshot(null);
             run.setError(null);
@@ -178,7 +178,7 @@ final class WorkflowRecoveryService {
 
     private static WorkflowRun finishResumeFailure(Host host, WorkflowRun run, WorkflowRunCtx ctx, RuntimeException e) {
         if (host.isTimeout(e)) {
-            run.setStatus("timeout");
+            run.setStatus(WorkflowRunStatus.TIMEOUT);
             host.writeCheckpoint(run, ctx);
             return host.finish(run, ctx, "续跑超时（" + host.timeoutSecondsOf(e)
                     + " 秒未跑完，workflow.runTimeoutSeconds，0=不限制）");
@@ -193,7 +193,7 @@ final class WorkflowRecoveryService {
     /** 续跑撞上人工审核节点（如审批超时终止后的续跑）：落回 waiting_approval，走正常审批流。 */
     private static WorkflowRun suspendAgain(Host host, WorkflowRun run, WorkflowRunCtx ctx,
                                             WorkflowSuspendException suspend) {
-        run.setStatus("waiting_approval");
+        run.setStatus(WorkflowRunStatus.WAITING_APPROVAL);
         Map<String, Object> snap = new LinkedHashMap<>();
         snap.put("outputs", ctx.fullOutputs);
         snap.put("pendingNode", suspend.nodeId);

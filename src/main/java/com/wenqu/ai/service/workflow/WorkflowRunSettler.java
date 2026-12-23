@@ -35,7 +35,9 @@ final class WorkflowRunSettler {
 
     /** 收口：写终态 + trace + 耗时（error 非空时仅在 run 还在 running 才置 failed——timeout 等终态由调用方先行设定） */
     WorkflowRun finish(WorkflowRun run, WorkflowRunCtx ctx, String error) {
-        if (error != null && "running".equals(run.getStatus())){ run.setStatus("failed"); }
+        if (error != null && WorkflowRunStatus.RUNNING.equals(run.getStatus())){
+            run.setStatus(WorkflowRunStatus.FAILED);
+        }
         run.setError(error == null ? null : WorkflowRunCtx.abbreviate(error, 1000));
         run.setNodeTraces(JSON.toJSONString(ctx.tracesSnapshot()));
         run.setFinishedAt(LocalDateTime.now());
@@ -62,18 +64,19 @@ final class WorkflowRunSettler {
      */
     private void notifyRunOutcome(WorkflowRun run) {
         String status = run.getStatus();
-        if ("waiting_approval".equals(status)) {
+        if (WorkflowRunStatus.WAITING_APPROVAL.equals(status)) {
             notificationService.create(new NotificationService.NotifyCmd(run.getTriggeredBy(),
                     Notification.TYPE_WORKFLOW_APPROVAL,
                     "工作流「" + workflowName(run.getWorkflowId()) + "」运行挂起待审核",
                     "运行已在人工审核节点暂停，前往工作流画布查看并裁决。",
                     "workflow", run.getWorkflowId(), "approve:" + run.getId(), run.getId()));
-        } else if (("failed".equals(status) || "timeout".equals(status))
+        } else if ((WorkflowRunStatus.FAILED.equals(status) || WorkflowRunStatus.TIMEOUT.equals(status))
                 && !"manual".equals(run.getTriggerType())) {
-            String type = "timeout".equals(status)
+            String type = WorkflowRunStatus.TIMEOUT.equals(status)
                     ? Notification.TYPE_WORKFLOW_TIMEOUT : Notification.TYPE_WORKFLOW_FAILED;
             notificationService.create(new NotificationService.NotifyCmd(run.getTriggeredBy(), type,
-                    "工作流「" + workflowName(run.getWorkflowId()) + "」运行" + ("timeout".equals(status) ? "超时" : "失败"),
+                    "工作流「" + workflowName(run.getWorkflowId()) + "」运行"
+                            + (WorkflowRunStatus.TIMEOUT.equals(status) ? "超时" : "失败"),
                     (run.getError() == null || run.getError().isBlank()) ? null : run.getError(),
                     "workflow", run.getWorkflowId(), "wf:" + run.getWorkflowId(), null));
         }
