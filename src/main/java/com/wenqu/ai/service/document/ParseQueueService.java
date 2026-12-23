@@ -6,6 +6,8 @@ import jakarta.annotation.PreDestroy;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.ParseTaskMapper;
@@ -60,7 +62,23 @@ public class ParseQueueService {
      * @param priority 优先级（大者优先；手动重解析可临时提权插队）
      */
     public String enqueue(String docId, String kbId, int priority) {
-        return store.enqueue(docId, kbId, priority);
+        String taskId = store.enqueue(docId, kbId, priority);
+        triggerScanAfterCommit();
+        return taskId;
+    }
+
+    /** 入队后立刻触发扫描（有事务则等提交后）；周期扫描保留为崩溃对账兜底。 */
+    private void triggerScanAfterCommit() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    runner.kick();
+                }
+            });
+        } else {
+            runner.kick();
+        }
     }
 
     /** 重解析/重新上传前清掉该文档的全部既有任务行（含作废/孤儿行） */

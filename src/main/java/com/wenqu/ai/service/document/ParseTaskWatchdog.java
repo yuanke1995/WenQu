@@ -59,6 +59,11 @@ final class ParseTaskWatchdog {
         }, WATCHDOG_INTERVAL_MS, WATCHDOG_INTERVAL_MS, TimeUnit.MILLISECONDS);
     }
 
+    /** 在同一个单线程调度器上排一次性任务（入队即时触发扫描等短延迟动作用）。 */
+    void scheduleOnce(Runnable task, long delayMs) {
+        watchdog.schedule(task, delayMs, TimeUnit.MILLISECONDS);
+    }
+
     void shutdown() {
         watchdog.shutdownNow();
     }

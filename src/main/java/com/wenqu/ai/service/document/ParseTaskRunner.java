@@ -39,6 +39,8 @@ final class ParseTaskRunner {
     /** 本实例在解析中的任务 id：scan 每 5s 一轮，避免仍在解析的任务被重复投递 */
     private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean scanning = new AtomicBoolean(false);
+    /** 入队触发的即时扫描去抖标记（延迟很短，合并同批入队）。 */
+    private final AtomicBoolean kickQueued = new AtomicBoolean();
 
     ParseTaskRunner(ParseTaskMapper parseTaskMapper, DocumentService documentService,
                     AiDocumentMapper aiDocumentMapper, KnowledgeBaseMapper knowledgeBaseMapper,
@@ -73,6 +75,19 @@ final class ParseTaskRunner {
 
     void syncConcurrency() {
         pool.syncConcurrency(settings.concurrency());
+    }
+
+    /** 入队后立刻触发一次扫描（短延迟去抖），5s 周期扫描保留为对账兜底。 */
+    void kick() {
+        if (!kickQueued.compareAndSet(false, true)){ return; }
+        watchdog.scheduleOnce(() -> {
+            kickQueued.set(false);
+            try {
+                scan();
+            } catch (Exception e) {
+                log.warn("[PARSE-QUEUE] 入队触发扫描失败（交给周期扫描）: {}", e.getMessage());
+            }
+        }, 50L);
     }
 
     ParseQueueStatsVo queueStats() {
