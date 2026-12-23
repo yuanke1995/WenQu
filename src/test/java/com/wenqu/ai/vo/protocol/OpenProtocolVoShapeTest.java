@@ -59,6 +59,19 @@ class OpenProtocolVoShapeTest {
     }
 
     @Test
+    void scimResourcesKeepRfcShape() throws Exception {
+        assertEquals("{\"schemas\":[\"s\"],\"id\":\"u1\",\"userName\":\"u1\",\"displayName\":\"U\","
+                        + "\"active\":true,\"meta\":{\"resourceType\":\"User\",\"location\":\"/Users/u1\"}}",
+                om.writeValueAsString(new ScimUserVo(List.of("s"), "u1", "u1", "U", true, null,
+                        new ScimMetaVo("User", "/Users/u1"))));
+        assertEquals("{\"schemas\":[\"s\"],\"startIndex\":1,\"itemsPerPage\":0,\"totalResults\":0,"
+                        + "\"Resources\":[]}",
+                om.writeValueAsString(new ScimListVo<>(List.of("s"), 1, 0, 0, List.of())));
+        assertEquals("{\"schemas\":[\"e\"],\"status\":\"404\",\"detail\":\"x\"}",
+                om.writeValueAsString(new ScimErrorVo(List.of("e"), "404", "x")));
+    }
+
+    @Test
     void openApiMeUsageOmitsAbsentBranchOnly() throws Exception {
         String ok = om.writeValueAsString(new OpenApiMeUsageVo(true, 3L, 10L, null));
         assertEquals("{\"available\":true,\"calls\":3,\"tokens\":10}", ok);

@@ -1,8 +1,7 @@
 package com.wenqu.ai.controller;
 
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -22,6 +21,17 @@ import com.wenqu.ai.model.IdentityProvider;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.service.auth.ScimService;
 import com.wenqu.ai.service.tenant.TenantService;
+import com.wenqu.ai.vo.protocol.ScimAuthSchemeVo;
+import com.wenqu.ai.vo.protocol.ScimBulkSupportVo;
+import com.wenqu.ai.vo.protocol.ScimErrorVo;
+import com.wenqu.ai.vo.protocol.ScimFilterSupportVo;
+import com.wenqu.ai.vo.protocol.ScimGroupVo;
+import com.wenqu.ai.vo.protocol.ScimListVo;
+import com.wenqu.ai.vo.protocol.ScimSchemaListVo;
+import com.wenqu.ai.vo.protocol.ScimSchemaResourceVo;
+import com.wenqu.ai.vo.protocol.ScimServiceProviderConfigVo;
+import com.wenqu.ai.vo.protocol.ScimSupportVo;
+import com.wenqu.ai.vo.protocol.ScimUserVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -29,8 +39,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * SCIM 2.0 入站端点（RFC 7644，供 Entra/Okta 等 IdP 推送用户与组）。
- * <p>
- * 路径挂 {@code /api/ai/scim/v2/**}——刻意不在 {@code /api/ai/auth/} 前缀下（auth 前缀
+ * <p>路径挂 {@code /api/ai/scim/v2/**}——刻意不在 {@code /api/ai/auth/} 前缀下（auth 前缀
  * 只做精确枚举）；鉴权不走登录令牌：整条拦截链对本路径豁免，由 {@link ScimService#authenticate}
  * 在每个入口用独立 Bearer（认证源 config.bearerToken）强校验，认不出即 401。
  * 响应是 SCIM JSON（不是本系统的 ResultJson 包装），状态码按 RFC 7644（201/200/204/400/404/409）。
@@ -53,47 +62,34 @@ public class ScimController {
 
     @Operation(summary = "ServiceProviderConfig", description = "SCIM 能力声明（filter 支持、PATCH 支持）")
     @GetMapping("/ServiceProviderConfig")
-    public ResponseEntity<Map<String, Object>> serviceProviderConfig(jakarta.servlet.http.HttpServletRequest request) {
-        return handle(request, p -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("patch", Map.of("supported", true));
-            m.put("filter", Map.of("supported", true, "maxResults", 200));
-            m.put("bulk", Map.of("supported", false, "maxOperations", 0, "maxPayloadSize", 0));
-            m.put("etag", Map.of("supported", false));
-            m.put("authenticationSchemes", List.of(Map.of(
-                    "type", "oauthbearertoken",
-                    "name", "OAuth Bearer Token",
-                    "description", "认证源配置中的 SCIM Bearer Token")));
-            return m;
-        });
+    public ResponseEntity<Object> serviceProviderConfig(jakarta.servlet.http.HttpServletRequest request) {
+        return handle(request, p -> new ScimServiceProviderConfigVo(
+                new ScimSupportVo(true),
+                new ScimFilterSupportVo(true, 200),
+                new ScimBulkSupportVo(false, 0, 0),
+                new ScimSupportVo(false),
+                List.of(new ScimAuthSchemeVo("oauthbearertoken", "OAuth Bearer Token",
+                        "认证源配置中的 SCIM Bearer Token"))));
     }
 
     @Operation(summary = "Schemas", description = "支持的资源 schema 声明")
     @GetMapping("/Schemas")
-    public ResponseEntity<Map<String, Object>> schemas(jakarta.servlet.http.HttpServletRequest request) {
-        return handle(request, p -> Map.of(
-                "itemsPerPage", 2, "totalResults", 2, "startIndex", 1,
-                "Resources", List.of(
-                        Map.of("id", ScimService.SCIM_USER_SCHEMA, "name", "User",
-                                "endpoint", "/Users", "schemas",
-                                    List.of("urn:ietf:params:scim:schemas:core:2.0:Schema")),
-                        Map.of("id", ScimService.SCIM_GROUP_SCHEMA, "name", "Group",
-                                "endpoint", "/Groups", "schemas",
-                                    List.of("urn:ietf:params:scim:schemas:core:2.0:Schema")))));
+    public ResponseEntity<Object> schemas(jakarta.servlet.http.HttpServletRequest request) {
+        return handle(request, p -> new ScimSchemaListVo(2, 2, 1, List.of(
+                new ScimSchemaResourceVo(ScimService.SCIM_USER_SCHEMA, "User", "/Users",
+                        List.of("urn:ietf:params:scim:schemas:core:2.0:Schema")),
+                new ScimSchemaResourceVo(ScimService.SCIM_GROUP_SCHEMA, "Group", "/Groups",
+                        List.of("urn:ietf:params:scim:schemas:core:2.0:Schema")))));
     }
 
     @Operation(summary = "ResourceTypes", description = "User/Group 资源类型声明")
     @GetMapping("/ResourceTypes")
-    public ResponseEntity<Map<String, Object>> resourceTypes(jakarta.servlet.http.HttpServletRequest request) {
-        return handle(request, p -> Map.of(
-                "itemsPerPage", 2, "totalResults", 2, "startIndex", 1,
-                "Resources", List.of(
-                        Map.of("id", "User", "name", "User", "endpoint", "/Users",
-                                "schema", ScimService.SCIM_USER_SCHEMA,
-                                "schemas", List.of("urn:ietf:params:scim:schemas:core:2.0:ResourceType")),
-                        Map.of("id", "Group", "name", "Group", "endpoint", "/Groups",
-                                "schema", ScimService.SCIM_GROUP_SCHEMA,
-                                "schemas", List.of("urn:ietf:params:scim:schemas:core:2.0:ResourceType")))));
+    public ResponseEntity<Object> resourceTypes(jakarta.servlet.http.HttpServletRequest request) {
+        return handle(request, p -> new ScimSchemaListVo(2, 2, 1, List.of(
+                new ScimSchemaResourceVo("User", "User", "/Users", ScimService.SCIM_USER_SCHEMA,
+                        List.of("urn:ietf:params:scim:schemas:core:2.0:ResourceType")),
+                new ScimSchemaResourceVo("Group", "Group", "/Groups", ScimService.SCIM_GROUP_SCHEMA,
+                        List.of("urn:ietf:params:scim:schemas:core:2.0:ResourceType")))));
     }
 
     // ==================== Users ====================
@@ -101,28 +97,23 @@ public class ScimController {
     @Operation(summary = "查询用户列表", description = "支持 filter=userName eq \"x\" / externalId eq"
             + " \"x\"，startIndex/count 分页")
     @GetMapping("/Users")
-    public ResponseEntity<Map<String, Object>> listUsers(
+    public ResponseEntity<Object> listUsers(
             @RequestParam(value = "filter", required = false) String filter,
             @RequestParam(value = "startIndex", defaultValue = "1") int startIndex,
             @RequestParam(value = "count", defaultValue = "100") int count,
             jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> {
-            List<Map<String, Object>> resources = new java.util.ArrayList<>();
+            List<ScimUserVo> resources = new ArrayList<>();
             User hit = scimService.findByFilter(p, filter);
             if (hit != null){ resources.add(scimService.toScimUser(hit)); }
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("schemas", List.of(ScimService.SCIM_LIST_SCHEMA));
-            out.put("startIndex", startIndex);
-            out.put("itemsPerPage", resources.size());
-            out.put("totalResults", resources.size());
-            out.put("Resources", resources);
-            return out;
+            return new ScimListVo<>(List.of(ScimService.SCIM_LIST_SCHEMA), startIndex,
+                    resources.size(), resources.size(), resources);
         });
     }
 
     @Operation(summary = "按 id 查用户")
     @GetMapping("/Users/{id}")
-    public ResponseEntity<Map<String, Object>> getUser(@PathVariable String id,
+    public ResponseEntity<Object> getUser(@PathVariable String id,
         jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> {
             User u = require(scimService, p, id);
@@ -132,7 +123,7 @@ public class ScimController {
 
     @Operation(summary = "建号（POST /Users）", description = "userName 必填；不设密码；默认角色取认证源配置；active=false 直接建成禁用")
     @PostMapping("/Users")
-    public ResponseEntity<Map<String, Object>> createUser(@RequestBody JsonNode body,
+    public ResponseEntity<Object> createUser(@RequestBody JsonNode body,
         jakarta.servlet.http.HttpServletRequest request) {
         return handleStatus(request, HttpStatus.CREATED, p ->
                 scimService.toScimUser(scimService.createScimUser(p, body)));
@@ -140,8 +131,8 @@ public class ScimController {
 
     @Operation(summary = "全量更新用户（PUT /Users/{id}）")
     @PutMapping("/Users/{id}")
-    public ResponseEntity<Map<String, Object>> putUser(@PathVariable String id, @RequestBody JsonNode body,
-                                                       jakarta.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<Object> putUser(@PathVariable String id, @RequestBody JsonNode body,
+                                          jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> {
             require(scimService, p, id);
             return scimService.toScimUser(scimService.updateScimUser(p, id, body));
@@ -151,8 +142,8 @@ public class ScimController {
     @Operation(summary = "增量更新用户（PATCH /Users/{id}）",
             description = "支持 replace active（Entra/Okta 禁用/启用走这里）与 displayName")
     @PatchMapping("/Users/{id}")
-    public ResponseEntity<Map<String, Object>> patchUser(@PathVariable String id, @RequestBody JsonNode body,
-                                                         jakarta.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<Object> patchUser(@PathVariable String id, @RequestBody JsonNode body,
+                                            jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> {
             require(scimService, p, id);
             return scimService.toScimUser(scimService.patchScimUser(p, id, body));
@@ -161,7 +152,7 @@ public class ScimController {
 
     @Operation(summary = "销户（DELETE /Users/{id}）", description = "D4 决策：禁用（可恢复）而非物理删除；身份绑定保留")
     @DeleteMapping("/Users/{id}")
-    public ResponseEntity<Map<String, Object>> deleteUser(@PathVariable String id,
+    public ResponseEntity<Object> deleteUser(@PathVariable String id,
         jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> {
             require(scimService, p, id);
@@ -174,33 +165,28 @@ public class ScimController {
 
     @Operation(summary = "查询组列表")
     @GetMapping("/Groups")
-    public ResponseEntity<Map<String, Object>> listGroups(
+    public ResponseEntity<Object> listGroups(
             @RequestParam(value = "startIndex", defaultValue = "1") int startIndex,
             @RequestParam(value = "count", defaultValue = "100") int count,
             jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> {
-            List<Map<String, Object>> resources = scimService.listGroups(p).stream()
+            List<ScimGroupVo> resources = scimService.listGroups(p).stream()
                     .map(scimService::toScimGroup).toList();
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("schemas", List.of(ScimService.SCIM_LIST_SCHEMA));
-            out.put("startIndex", startIndex);
-            out.put("itemsPerPage", resources.size());
-            out.put("totalResults", resources.size());
-            out.put("Resources", resources);
-            return out;
+            return new ScimListVo<>(List.of(ScimService.SCIM_LIST_SCHEMA), startIndex,
+                    resources.size(), resources.size(), resources);
         });
     }
 
     @Operation(summary = "按 id 查组", description = "组 id = IdP 侧组名（displayName）")
     @GetMapping("/Groups/{id}")
-    public ResponseEntity<Map<String, Object>> getGroup(@PathVariable String id,
+    public ResponseEntity<Object> getGroup(@PathVariable String id,
         jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> scimService.toScimGroup(scimService.requireGroup(p, id)));
     }
 
     @Operation(summary = "建组（幂等）：登记组名 + 成员落事实源；已配置映射则即时授角色")
     @PostMapping("/Groups")
-    public ResponseEntity<Map<String, Object>> createGroup(@RequestBody JsonNode body,
+    public ResponseEntity<Object> createGroup(@RequestBody JsonNode body,
         jakarta.servlet.http.HttpServletRequest request) {
         return handleStatus(request, HttpStatus.CREATED, p ->
                 scimService.toScimGroup(scimService.createGroup(p, body)));
@@ -208,8 +194,8 @@ public class ScimController {
 
     @Operation(summary = "全量对齐组（PUT /Groups/{id}）：members diff 增删")
     @PutMapping("/Groups/{id}")
-    public ResponseEntity<Map<String, Object>> putGroup(@PathVariable String id, @RequestBody JsonNode body,
-                                                        jakarta.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<Object> putGroup(@PathVariable String id, @RequestBody JsonNode body,
+                                           jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> {
             requireGroup(scimService, p, id);
             return scimService.toScimGroup(scimService.updateGroup(p, id, body));
@@ -218,8 +204,8 @@ public class ScimController {
 
     @Operation(summary = "增量更新组（PATCH /Groups/{id}）：add/remove members", description = "Entra/Okta 的成员变更推送")
     @PatchMapping("/Groups/{id}")
-    public ResponseEntity<Map<String, Object>> patchGroup(@PathVariable String id, @RequestBody JsonNode body,
-                                                          jakarta.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<Object> patchGroup(@PathVariable String id, @RequestBody JsonNode body,
+                                             jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> {
             requireGroup(scimService, p, id);
             return scimService.toScimGroup(scimService.patchGroup(p, id, body));
@@ -228,7 +214,7 @@ public class ScimController {
 
     @Operation(summary = "删组：清映射与成员，回收该组授予的 idp 角色")
     @DeleteMapping("/Groups/{id}")
-    public ResponseEntity<Map<String, Object>> deleteGroup(@PathVariable String id,
+    public ResponseEntity<Object> deleteGroup(@PathVariable String id,
         jakarta.servlet.http.HttpServletRequest request) {
         return handle(request, p -> {
             requireGroup(scimService, p, id);
@@ -240,16 +226,16 @@ public class ScimController {
     // ==================== 骨架 ====================
 
     private interface ScimHandler {
-        Map<String, Object> apply(IdentityProvider p);
+        Object apply(IdentityProvider p);
     }
 
     /** 统一入口：Bearer 鉴权 → 业务 → 200/204；异常转 SCIM error JSON */
-    private ResponseEntity<Map<String, Object>> handle(jakarta.servlet.http.HttpServletRequest request, ScimHandler h) {
+    private ResponseEntity<Object> handle(jakarta.servlet.http.HttpServletRequest request, ScimHandler h) {
         return handleStatus(request, HttpStatus.OK, h);
     }
 
-    private ResponseEntity<Map<String, Object>> handleStatus(jakarta.servlet.http.HttpServletRequest request,
-                                                             HttpStatus success, ScimHandler h) {
+    private ResponseEntity<Object> handleStatus(jakarta.servlet.http.HttpServletRequest request,
+                                                HttpStatus success, ScimHandler h) {
         IdentityProvider p;
         try {
             p = scimService.authenticate(request.getHeader("Authorization"));
@@ -264,7 +250,7 @@ public class ScimController {
             // 整条拦截链对本路径豁免 ⇒ 线程上没有租户绑定，而「未绑定」在租户拦截器里等于「不过滤」：
             // GET/PUT/PATCH/DELETE /Users/{id} 会按 uid 直接命中别家租户的成员。认证源自己归属哪个租户，
             // 这一段就跑在哪个租户里（as() 跑完恢复原值，池化线程上不留残留）。
-            Map<String, Object> body = com.wenqu.ai.util.TenantContext.as(
+            Object body = com.wenqu.ai.util.TenantContext.as(
                     p.getTenantId() == null || p.getTenantId().isBlank()
                             ? com.wenqu.ai.util.TenantContext.DEFAULT_TENANT : p.getTenantId(),
                     () -> h.apply(p));
@@ -282,12 +268,10 @@ public class ScimController {
         }
     }
 
-    private static ResponseEntity<Map<String, Object>> error(ScimService.ScimException e) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("schemas", List.of(ScimService.SCIM_ERROR_SCHEMA));
-        m.put("status", String.valueOf(e.status));
-        m.put("detail", e.getMessage());
-        return ResponseEntity.status(e.status).body(m);
+    private static ResponseEntity<Object> error(ScimService.ScimException e) {
+        ScimErrorVo body = new ScimErrorVo(List.of(ScimService.SCIM_ERROR_SCHEMA),
+                String.valueOf(e.status), e.getMessage());
+        return ResponseEntity.status(e.status).body(body);
     }
 
     private static User require(ScimService s, IdentityProvider p, String id) {

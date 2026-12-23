@@ -3,9 +3,7 @@ package com.wenqu.ai.service.auth;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -15,6 +13,9 @@ import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.GroupRoleMapping;
 import com.wenqu.ai.model.IdentityProvider;
 import com.wenqu.ai.model.User;
+import com.wenqu.ai.vo.protocol.ScimMetaVo;
+import com.wenqu.ai.vo.protocol.ScimUserVo;
+import com.wenqu.ai.vo.protocol.ScimGroupVo;
 import com.wenqu.ai.service.config.ConfigCryptoService;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.service.user.UserRoleService;
@@ -123,21 +124,12 @@ public class ScimService {
     }
 
     /** User → SCIM 资源（id=本地 uid；externalId 从身份绑定回填） */
-    public Map<String, Object> toScimUser(User u) {
+    public ScimUserVo toScimUser(User u) {
         var bindings = identityService.listOf(u.getUid());
         String externalId = bindings.isEmpty() ? null : bindings.get(0).getExternalId();
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("schemas", List.of(SCIM_USER_SCHEMA));
-        m.put("id", u.getUid());
-        m.put("userName", u.getUid());
-        m.put("displayName", u.getUsername());
-        m.put("active", u.getStatus() == null || u.getStatus() == 1);
-        if (externalId != null){ m.put("externalId", externalId); }
-        Map<String, Object> meta = new LinkedHashMap<>();
-        meta.put("resourceType", "User");
-        meta.put("location", BASE_PATH + "/Users/" + u.getUid());
-        m.put("meta", meta);
-        return m;
+        return new ScimUserVo(List.of(SCIM_USER_SCHEMA), u.getUid(), u.getUid(), u.getUsername(),
+                u.getStatus() == null || u.getStatus() == 1, externalId,
+                new ScimMetaVo("User", BASE_PATH + "/Users/" + u.getUid()));
     }
 
     /**
@@ -380,7 +372,7 @@ public class ScimService {
     // ==================== Groups ====================
 
     /** 组 → SCIM 资源（id=external_group；members 从成员事实源回填） */
-    public Map<String, Object> toScimGroup(GroupRoleMapping g) {
+    public ScimGroupVo toScimGroup(GroupRoleMapping g) {
         return groupSupport.toScimGroup(g);
     }
 

@@ -1,9 +1,7 @@
 package com.wenqu.ai.service.auth;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -13,6 +11,9 @@ import com.wenqu.ai.mapper.GroupRoleMappingMapper;
 import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.model.GroupMember;
 import com.wenqu.ai.model.GroupRoleMapping;
+import com.wenqu.ai.vo.protocol.ScimGroupMemberVo;
+import com.wenqu.ai.vo.protocol.ScimGroupVo;
+import com.wenqu.ai.vo.protocol.ScimMetaVo;
 import com.wenqu.ai.model.IdentityProvider;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.service.ops.AuditService;
@@ -37,24 +38,17 @@ class ScimGroupSupport {
     private final ScimSyncLogger syncLogger;
 
     /** 组 → SCIM 资源（id=external_group；members 从成员事实源回填） */
-    Map<String, Object> toScimGroup(GroupRoleMapping g) {
+    ScimGroupVo toScimGroup(GroupRoleMapping g) {
         List<GroupMember> members = groupMemberMapper.selectList(new LambdaQueryWrapper<GroupMember>()
                 .eq(GroupMember::getProviderId, g.getProviderId())
                 .eq(GroupMember::getExternalGroup, g.getExternalGroup()));
-        List<Map<String, Object>> mems = new ArrayList<>();
+        List<ScimGroupMemberVo> mems = new ArrayList<>();
         for (GroupMember gm : members) {
-            mems.add(Map.of("value", gm.getUid(), "display", gm.getUid()));
+            mems.add(new ScimGroupMemberVo(gm.getUid(), gm.getUid()));
         }
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("schemas", List.of(ScimService.SCIM_GROUP_SCHEMA));
-        m.put("id", g.getExternalGroup());
-        m.put("displayName", g.getExternalGroup());
-        m.put("members", mems);
-        Map<String, Object> meta = new LinkedHashMap<>();
-        meta.put("resourceType", "Group");
-        meta.put("location", ScimService.BASE_PATH + "/Groups/" + g.getExternalGroup());
-        m.put("meta", meta);
-        return m;
+        return new ScimGroupVo(List.of(ScimService.SCIM_GROUP_SCHEMA), g.getExternalGroup(),
+                g.getExternalGroup(), mems,
+                new ScimMetaVo("Group", ScimService.BASE_PATH + "/Groups/" + g.getExternalGroup()));
     }
 
     List<GroupRoleMapping> listGroups(IdentityProvider p) {
