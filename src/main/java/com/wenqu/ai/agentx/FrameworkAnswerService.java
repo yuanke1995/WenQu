@@ -220,6 +220,12 @@ class FrameworkAnswerService {
     }
 
     /**
+     * SDK 当前只在「会话仍有执行在跑」时抛带该文案的 {@link IllegalStateException}，没有结构化忙状态码；
+     * 这里收敛为唯一适配点，SDK 若提供状态码/异常子类，只改这一处。
+     */
+    private static final String BUSY_EXECUTION_MARKER = "current execution to stop";
+
+    /**
      * 等会话空闲再投递一次裁决。
      */
     private static AgentSession.Task respondWhenIdle(Supplier<AgentSession.Task> call) {
@@ -229,9 +235,7 @@ class FrameworkAnswerService {
             try {
                 return call.get();
             } catch (IllegalStateException busy) {
-                String m = busy.getMessage();
-                boolean idleGuard = m != null && m.contains("current execution to stop");
-                if (!idleGuard || System.currentTimeMillis() >= deadline) {
+                if (!isBusyGuard(busy) || System.currentTimeMillis() >= deadline) {
                     throw busy;
                 }
                 try {
@@ -243,6 +247,12 @@ class FrameworkAnswerService {
                 waitMs = Math.min(400L, waitMs * 2);
             }
         }
+    }
+
+    /** 判断 SDK 异常是否表示「上一步执行尚未停下」。 */
+    static boolean isBusyGuard(IllegalStateException busy) {
+        String m = busy == null ? null : busy.getMessage();
+        return m != null && m.contains(BUSY_EXECUTION_MARKER);
     }
 
     /**

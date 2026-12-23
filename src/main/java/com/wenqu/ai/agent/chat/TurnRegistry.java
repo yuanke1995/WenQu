@@ -2,6 +2,7 @@ package com.wenqu.ai.agent.chat;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.BooleanSupplier;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
@@ -25,6 +26,7 @@ public final class TurnRegistry {
 
     private static final ConcurrentMap<String, TurnHandle> HANDLES = new ConcurrentHashMap<>();
     private static final ConcurrentMap<SseEmitter, TurnDeadline> DEADLINES = new ConcurrentHashMap<>();
+    private static final ConcurrentMap<String, Object> WAITERS = new ConcurrentHashMap<>();
 
     // ==================== 会话 → 本轮身份把手 ====================
 
@@ -43,6 +45,42 @@ public final class TurnRegistry {
     /** 无条件摘（流水线 finally 那一条路：把手归本轮所有，摘掉就是它结束了） */
     public static void removeHandle(String sessionId) {
         HANDLES.remove(sessionId);
+    }
+
+    /**
+     * 会话轮锁让位等待：反复尝试 tryAcquire，抢不到就在会话监视器上等释放方唤醒（不再定时自旋），
+     * 超时如实返回 false。
+     */
+    public static boolean awaitAcquire(String sessionId, long timeoutMs, BooleanSupplier tryAcquire) {
+        Object monitor = WAITERS.computeIfAbsent(sessionId, k -> new Object());
+        long deadline = System.currentTimeMillis() + Math.max(0L, timeoutMs);
+        try {
+            synchronized (monitor) {
+                while (true) {
+                    if (tryAcquire.getAsBoolean()){ return true; }
+                    long remain = deadline - System.currentTimeMillis();
+                    if (remain <= 0L){ return false; }
+                    try {
+                        monitor.wait(remain);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return false;
+                    }
+                }
+            }
+        } finally {
+            WAITERS.remove(sessionId, monitor);
+        }
+    }
+
+    /** 一轮放开轮锁时唤醒同会话的让位等待方。 */
+    public static void wakeWaiters(String sessionId) {
+        Object w = WAITERS.get(sessionId);
+        if (w != null) {
+            synchronized (w) {
+                w.notifyAll();
+            }
+        }
     }
 
     // ==================== 通道 → 整轮耗时台账 ====================

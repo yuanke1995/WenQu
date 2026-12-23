@@ -107,17 +107,7 @@ public class ChatTurnRunner {
     private boolean beginTurnYielding(String sessionId, boolean preempted) {
         if (runtime.tryBeginTurn(sessionId)){ return true; }
         if (!preempted){ return false; }
-        long deadline = System.currentTimeMillis() + GOAL_YIELD_WAIT_MS;
-        while (System.currentTimeMillis() < deadline) {
-            try {
-                Thread.sleep(100L);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return false;
-            }
-            if (runtime.tryBeginTurn(sessionId)){ return true; }
-        }
-        return false;
+        return runtime.waitBeginTurn(sessionId, GOAL_YIELD_WAIT_MS);
     }
 
     /**

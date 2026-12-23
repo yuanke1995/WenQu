@@ -79,6 +79,16 @@ public class ChatRunRuntime {
             // 释放失败交给租约 TTL；这里必须留痕，不能静默当已释放
             log.error("[TURN] 释放轮锁失败 session={}", sessionId, e);
         }
+        TurnRegistry.wakeWaiters(sessionId);
+    }
+
+    /**
+     * 等上一轮放开轮锁并占住（协作式让位场景用）。释放时由 {@link #endTurnMutex} 唤醒，
+     * 超时如实返回 false。
+     */
+    public boolean waitBeginTurn(String sessionId, long timeoutMs) {
+        if (sessionId == null || sessionId.isBlank()){ return false; }
+        return TurnRegistry.awaitAcquire(sessionId, timeoutMs, () -> tryBeginTurn(sessionId));
     }
 
     /** 登记通道的断开标记（发送失败与生命周期回调都改它，各等待点据此短路后续 LLM/检索开销） */
@@ -497,7 +507,7 @@ public class ChatRunRuntime {
         try {
             emitter.complete();
         } catch (Exception e) {
-            // 忽略
+            log.debug("[RUN] 关闭 SSE 通道异常（可能已断开）: {}", e.getMessage());
         }
     }
 
