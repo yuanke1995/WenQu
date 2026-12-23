@@ -2,6 +2,7 @@ package com.wenqu.ai.schedule;
 
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.service.ops.DashboardService;
+import com.wenqu.ai.service.document.DocIndexedOutboxService;
 import com.wenqu.ai.service.document.DocumentService;
 import com.wenqu.ai.service.document.ParseQueueService;
 import com.wenqu.ai.service.eval.RetrievalEvalGovernanceService;
@@ -22,6 +23,7 @@ class ScheduleOpsDeps {
     final RetrievalEvalGovernanceService retrievalEvalGovernanceService;
     final DocumentService documentService;
     final ParseQueueService parseQueueService;
+    final DocIndexedOutboxService docIndexedOutboxService;
     final TraceService traceService;
     final OrphanTurnRunner orphanTurnRunner;
     final AgentWebhookService agentWebhookService;

@@ -317,6 +317,13 @@ null,
                 () -> false),
                 () -> ops.agentWebhookService.sweepRetry());
 
+        // 文档解析完成事件补投：outbox 持久化行到期未投递时由这里补发（进程中断/投递失败兜底）。
+        registry.registerWork(new TaskDef("文档索引事件补投", "补投文档解析完成事件（kb.docIndexed）的到期 pending 行",
+                null,
+                () -> 30_000,
+                () -> false),
+                () -> ops.docIndexedOutboxService.dispatchDue());
+
         // Trace 线上采样：差评必采 + 无引用/随机按配置数量入池（间隔 trace.samplingIntervalMs，默认每日；≤0 暂停）。
         // uk_qalog 唯一键兜底幂等，重复触发不产生重复样本
         registry.register(new TaskDef("Trace 线上采样", "线上对话按规则入采样池（差评必采 + 无引用/随机），供标注回流评测集",

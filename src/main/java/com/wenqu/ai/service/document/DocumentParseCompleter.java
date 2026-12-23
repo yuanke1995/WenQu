@@ -1,7 +1,6 @@
 package com.wenqu.ai.service.document;
 
 import java.util.List;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
@@ -31,7 +30,7 @@ class DocumentParseCompleter {
     private final KeywordIndexService keywordIndexService;
     private final DocxParser docxParser;
     private final GraphRagService graphRagService;
-    private final ApplicationEventPublisher eventPublisher;
+    private final DocIndexedOutboxService outboxService;
     private final DocumentImageBackfill imageBackfill;
 
     /** 解析成功收口所需的全部输入。 */
@@ -55,7 +54,8 @@ class DocumentParseCompleter {
         // 全列回写会把刚由 updateProgress 落库的 parse_progress/parse_desc 覆盖回陈旧值
         // （终态描述退回「重新解析中（已入队）」）；且 updateById 走 MyBatis-Plus 的
         // NOT_NULL 策略，failReason=null 会被跳过 → 上一次的失败原因残留在已入库文档上。
-        int newVersion = parseState.completeAndBumpVersion(docId, chunkCount);
+        int newVersion = parseState.completeAndBumpVersion(docId, chunkCount,
+                doc.getKbId(), doc.getFileName(), doc.getCreatedBy());
         doc.setChunkCount(chunkCount);
         doc.setStatus(0);
         doc.setFailReason(null);
@@ -138,13 +138,12 @@ class DocumentParseCompleter {
     }
 
     private void publishIndexed(String docId, AiDocument doc) {
-        // 解析完成事件（工作流事件触发源 kb.docIndexed）。旁路发布——
-        // 与「解析完成」通知同款语义：监听侧自兜异常，这里任何抖动都不许影响解析收口
+        // 解析完成事件（工作流事件触发源 kb.docIndexed）：outbox 已在同事务落行，这里触发即时投递；
+        // 投递失败由周期任务按退避补投，任何抖动都不影响解析收口
         try {
-            eventPublisher.publishEvent(new DocIndexedEvent(docId, doc.getKbId(),
-                    doc.getFileName(), doc.getCreatedBy()));
+            outboxService.dispatchDue();
         } catch (Exception ex) {
-            log.warn("[{}] 解析完成事件发布失败（已忽略）: {}", docId, ex.getMessage());
+            log.warn("[{}] 解析完成事件即时投递失败（交由周期补投）: {}", docId, ex.getMessage());
         }
     }
 

@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 public class DocumentParseState {
 
     private final AiDocumentMapper documentMapper;
+    private final DocIndexedOutboxService outboxService;
 
     /** 解析进度节流守卫：docId -> 已上报 progress（值未变化不写库） */
     private final Map<String, Integer> progressGuard = new ConcurrentHashMap<>();
@@ -74,7 +75,7 @@ public class DocumentParseState {
      * @return 自增后的版本号
      */
     @Transactional(rollbackFor = Exception.class)
-    public int completeAndBumpVersion(String docId, int chunkCount) {
+    public int completeAndBumpVersion(String docId, int chunkCount, String kbId, String docTitle, String uid) {
         documentMapper.update(null, new LambdaUpdateWrapper<AiDocument>()
                 .eq(AiDocument::getId, docId)
                 .set(AiDocument::getChunkCount, chunkCount)
@@ -82,6 +83,8 @@ public class DocumentParseState {
                 .set(AiDocument::getFailReason, null)
                 .setSql("version = COALESCE(version, 0) + 1"));
         AiDocument fresh = documentMapper.selectById(docId);
+        // 事件与解析终态同事务落出站表：进程在提交后崩溃也能由周期任务补投
+        outboxService.record(docId, kbId, docTitle, uid);
         return fresh != null && fresh.getVersion() != null ? fresh.getVersion() : 0;
     }
 
