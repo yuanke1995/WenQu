@@ -8,6 +8,7 @@ import com.wenqu.ai.agent.team.TeamTaskEventService;
 import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.chat.SessionLiveHub;
 import io.agentscope.harness.agent.team.TeamClient;
+import io.agentscope.harness.agent.team.TeamConflictException;
 import io.agentscope.harness.agent.team.TeamCreateSpec;
 import io.agentscope.harness.agent.team.TeamInfo;
 import io.agentscope.harness.agent.team.TeamMemberInfo;
@@ -114,17 +115,27 @@ public class WenquTeamClient implements TeamClient {
         return delegate.listTasks(namespace, teamName);
     }
 
+    /**
+     * 新建任务。框架 {@code LocalTeamClient} 用「现有最大 task-N + 1」生成任务号，再以 version=0 做
+     * 创建 CAS；模型并行发多个 createTask 时会撞上同一个 task-N 而抛 {@link TeamConflictException}。
+     * 这里按 CAS 语义做有界重试：冲突后重读任务板重新取号，不靠 JVM 内锁也不绑单副本。
+     */
+    static final int CREATE_TASK_MAX_ATTEMPTS = 8;
+
     @Override
     public Mono<TeamTask> createTask(String namespace, String teamName, String subject,
                                      String description, List<String> blockedBy, String createdBy) {
-        // LocalTeamClient 用「现有最大 task-N + 1」生成任务号：模型并行发多个 createTask 时
-        // 两个调用会读到同一份列表、撞出相同 task-1，后到的 putIfVersion(0) 报 create cas failed。
-        // 这里按团队串行化创建（框架行为不动），让并行工具调用顺序拿到 task-1/task-2/...
         return Mono.fromCallable(() -> {
-                    synchronized (teamName.intern()) {
-                        return delegate.createTask(namespace, teamName, subject, description, blockedBy, createdBy)
-                                .block();
+                    TeamConflictException last = null;
+                    for (int attempt = 1; attempt <= CREATE_TASK_MAX_ATTEMPTS; attempt++) {
+                        try {
+                            return delegate.createTask(namespace, teamName, subject, description, blockedBy, createdBy)
+                                    .block();
+                        } catch (TeamConflictException conflict) {
+                            last = conflict;
+                        }
                     }
+                    throw last == null ? new TeamConflictException("create task conflict") : last;
                 })
                 .subscribeOn(Schedulers.boundedElastic())
                 .doOnNext(t -> taskEvent(teamName, t, "created", subject == null ? null : "创建任务：" + subject));
