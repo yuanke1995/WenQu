@@ -24,6 +24,19 @@ public final class ModelFailureSignals {
         return containsAny(raw, TIMEOUT_TEXTS);
     }
 
+    /** 限流（含额度排除：额度问题优先由 {@link ModelQuotaGuard#isQuotaText} 判）。 */
+    public static boolean isRateLimited(String raw) {
+        if (raw == null || raw.isBlank()){ return false; }
+        if (ModelQuotaGuard.isRateLimitedText(raw)){ return true; }
+        String lower = raw.toLowerCase(Locale.ROOT);
+        return lower.contains("429") || raw.contains("限流") || raw.contains("频率");
+    }
+
+    /** 额度不足/套餐到期（统一委托额度守卫）。 */
+    public static boolean isQuota(String raw) {
+        return ModelQuotaGuard.isQuotaText(raw);
+    }
+
     public static boolean isUnreachableText(String raw) {
         return containsAny(raw, UNREACHABLE_TEXTS);
     }

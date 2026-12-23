@@ -3,7 +3,6 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.model.ModelFailureSignals;
-import com.wenqu.ai.service.model.ModelQuotaGuard;
 import lombok.extern.slf4j.Slf4j;
 
 
@@ -34,8 +33,8 @@ public final class AgentxRunFailure {
             log.info("[agentx] 本轮断流收束: session 侧已提示不完整");
             return msg;
         }
-        boolean quota = ModelQuotaGuard.isQuotaText(raw);
-        boolean limited = !quota && ModelQuotaGuard.isRateLimitedText(raw);
+        boolean quota = ModelFailureSignals.isQuota(raw);
+        boolean limited = !quota && ModelFailureSignals.isRateLimited(raw);
         // 静默判死那条（ModelUtils 的 timeout 包成 ModelException「Model request timeout after PT60S」，
         // 重试烧完再包成「Retries exhausted: 2/2」）必须单独说一句：通用那句「请稍后重试」不知道重试
         // 也是白重试——上游已经按设置的时长判死过两轮。指出的动作是「等一会再问」或「换个响应快的

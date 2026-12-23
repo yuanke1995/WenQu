@@ -1,6 +1,6 @@
 package com.wenqu.ai.service.openrun;
 
-import com.wenqu.ai.service.model.ModelQuotaGuard;
+import com.wenqu.ai.service.model.ModelFailureSignals;
 
 /**
  * v1 run 的稳定错误码（方案 §3「run.error 稳定 code」）。
@@ -35,11 +35,8 @@ public final class OpenRunErrorCode {
     /** native 失败文案 → 稳定码。判据刻意保守：拿不准就 internal_error，不按子串乱猜。 */
     public static String classify(String nativeMessage) {
         if (nativeMessage == null || nativeMessage.isBlank()){ return INTERNAL_ERROR; }
+        if (ModelFailureSignals.isRateLimited(nativeMessage)){ return RATE_LIMITED; }
         String m = nativeMessage.toLowerCase();
-        if (ModelQuotaGuard.isRateLimitedText(nativeMessage)
-                || m.contains("限流") || m.contains("频率") || m.contains("429")) {
-            return RATE_LIMITED;
-        }
         if (m.contains("智能体不存在") || m.contains("agent not found")){ return AGENT_NOT_FOUND; }
         return INTERNAL_ERROR;
     }

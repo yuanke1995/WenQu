@@ -2,7 +2,6 @@ package com.wenqu.ai.agent.goal;
 
 import java.util.Locale;
 import com.wenqu.ai.service.model.ModelFailureSignals;
-import com.wenqu.ai.service.model.ModelQuotaGuard;
 
 /**
  * 失败分类（2.6.1）：不同失败要用不同恢复策略，盲目重试只会增加成本和风险。
@@ -31,11 +30,10 @@ public enum GoalErrorClass {
     public static GoalErrorClass of(String failure) {
         if (failure == null || failure.isBlank()){ return UNKNOWN; }
         String s = failure.toLowerCase(Locale.ROOT);
-        if (ModelQuotaGuard.isQuotaText(failure)){ return CONFIG; }
-        if (ModelQuotaGuard.isRateLimitedText(failure)
+        if (ModelFailureSignals.isQuota(failure)){ return CONFIG; }
+        if (ModelFailureSignals.isRateLimited(failure)
                 || ModelFailureSignals.isTimeoutText(failure)
-                || ModelFailureSignals.isUnreachableText(failure)
-                || containsAny(s, "429")) {
+                || ModelFailureSignals.isUnreachableText(failure)) {
             return TRANSIENT;
         }
         if (containsAny(s, "401", "403", "invalid api key", "unauthorized", "model not found", "no route")) {
