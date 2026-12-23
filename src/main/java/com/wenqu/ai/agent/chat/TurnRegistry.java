@@ -2,6 +2,7 @@ package com.wenqu.ai.agent.chat;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -27,6 +28,8 @@ public final class TurnRegistry {
     private static final ConcurrentMap<String, TurnHandle> HANDLES = new ConcurrentHashMap<>();
     private static final ConcurrentMap<SseEmitter, TurnDeadline> DEADLINES = new ConcurrentHashMap<>();
     private static final ConcurrentMap<String, Object> WAITERS = new ConcurrentHashMap<>();
+    private static final ConcurrentMap<String, CopyOnWriteArrayList<Runnable>> TURN_CLEAR_LISTENERS =
+            new ConcurrentHashMap<>();
 
     // ==================== 会话 → 本轮身份把手 ====================
 
@@ -39,12 +42,39 @@ public final class TurnRegistry {
     }
 
     public static void unregisterHandle(String sessionId, TurnHandle h) {
-        HANDLES.remove(sessionId, h);
+        if (HANDLES.remove(sessionId, h)) {
+            notifyTurnCleared(sessionId);
+        }
     }
 
     /** 无条件摘（流水线 finally 那一条路：把手归本轮所有，摘掉就是它结束了） */
     public static void removeHandle(String sessionId) {
         HANDLES.remove(sessionId);
+        notifyTurnCleared(sessionId);
+    }
+
+    /** 订阅「该会话活轮结束」通知（用于补唤醒等需要等轮收尾再行动的路径）；返回取消句柄。 */
+    public static Runnable onTurnCleared(String sessionId, Runnable cb) {
+        if (sessionId == null || cb == null){ return () -> { }; }
+        CopyOnWriteArrayList<Runnable> list = TURN_CLEAR_LISTENERS.computeIfAbsent(sessionId,
+                k -> new CopyOnWriteArrayList<>());
+        list.add(cb);
+        return () -> {
+            list.remove(cb);
+            if (list.isEmpty()){ TURN_CLEAR_LISTENERS.remove(sessionId, list); }
+        };
+    }
+
+    private static void notifyTurnCleared(String sessionId) {
+        CopyOnWriteArrayList<Runnable> list = TURN_CLEAR_LISTENERS.remove(sessionId);
+        if (list == null){ return; }
+        for (Runnable cb : list) {
+            try {
+                cb.run();
+            } catch (Exception ignored) {
+                // 监听方异常不影响轮收尾
+            }
+        }
     }
 
     /**
