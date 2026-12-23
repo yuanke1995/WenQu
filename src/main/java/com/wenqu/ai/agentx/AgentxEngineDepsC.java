@@ -5,6 +5,7 @@ import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.service.webhook.AgentWebhookService;
 import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.service.chat.ChatService;
 import com.wenqu.ai.service.goal.GoalService;
 import com.wenqu.ai.service.mcp.McpToolLabelService;
@@ -24,6 +25,7 @@ public class AgentxEngineDepsC {
     private final TurnNotifyService turnNotify;
     private final AgentWebhookService agentWebhookService;
     private final ChatRunBus chatRunBus;
+    private final SessionLiveHub sessionLiveHub;
     private final McpToolLabelService mcpToolLabelService;
     private final JournalRotation journalRotation;
     private final KnowledgeMapper knowledgeMapper;
@@ -48,6 +50,10 @@ public class AgentxEngineDepsC {
 
     public ChatRunBus chatRunBus() {
         return chatRunBus;
+    }
+
+    public SessionLiveHub sessionLiveHub() {
+        return sessionLiveHub;
     }
 
     public McpToolLabelService mcpToolLabelService() {

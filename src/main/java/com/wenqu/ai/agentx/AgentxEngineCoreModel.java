@@ -47,7 +47,8 @@ public class AgentxEngineCoreModel {
                 depsC.agentWebhookService(), depsA.sessions(), depsA.sessionService(), depsA.tools(),
                 state::memberLiveFeed);
         this.finisher = new AgentxTurnFinisher(depsB.turnChangeService(), depsB.citations(), turnUsage,
-                depsC.goalService(), shared.agentBinding(), depsA.sessions(), turnPersister);
+                depsC.goalService(), shared.agentBinding(), depsA.sessions(), turnPersister,
+                depsC.sessionLiveHub());
         this.recordingFactory = new AgentxTurnRecordingFactory(depsA.tools(), shared.displayNames(),
                 defaults::bindFrameworkToolGate);
     }

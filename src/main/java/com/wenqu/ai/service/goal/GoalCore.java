@@ -28,8 +28,8 @@ final class GoalCore {
              SessionService sessionService, GoalSettings settings, GoalPromptBuilder promptBuilder,
              GoalViewAssembler viewAssembler, GoalTerminalWriter terminalWriter,
              GoalAbortGuard abortGuard, GoalRoundSettler settler, GoalLeaseReclaimer reclaimer,
-             GoalRoundLauncher launcher) {
-        this.state = new GoalStateRuntime(goalMapper, viewAssembler, sessionEventService, chatRunBus);
+             GoalRoundLauncher launcher, GoalStateRuntime state) {
+        this.state = state;
         this.query = new GoalQueryRuntime(goalMapper, viewAssembler, sessionEventService, promptBuilder);
         this.lifecycle = new GoalRoundLifecycle(goalMapper, roundMapper, settler, terminalWriter,
                 abortGuard, state, query);

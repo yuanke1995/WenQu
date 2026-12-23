@@ -12,6 +12,7 @@ import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.session.SessionEventService;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
+import com.wenqu.ai.service.chat.SessionLiveHub;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -26,6 +27,7 @@ final class GoalStateRuntime {
     private final GoalViewAssembler viewAssembler;
     private final SessionEventService sessionEventService;
     private final ChatRunBus chatRunBus;
+    private final SessionLiveHub sessionLiveHub;
 
     /** 每目标一把锁：用户动作与轮次结算不许并发。跨实例由 DB 租约兜底。 */
     private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
@@ -44,11 +46,13 @@ final class GoalStateRuntime {
     };
 
     GoalStateRuntime(GoalMapper goalMapper, GoalViewAssembler viewAssembler,
-                     SessionEventService sessionEventService, ChatRunBus chatRunBus) {
+                     SessionEventService sessionEventService, ChatRunBus chatRunBus,
+                     SessionLiveHub sessionLiveHub) {
         this.goalMapper = goalMapper;
         this.viewAssembler = viewAssembler;
         this.sessionEventService = sessionEventService;
         this.chatRunBus = chatRunBus;
+        this.sessionLiveHub = sessionLiveHub;
     }
 
     GoalTerminalWriter.SideEffects terminalFx() {
@@ -84,6 +88,7 @@ final class GoalStateRuntime {
         } else {
             chatRunBus.publishMirrorToSession(goal.getSessionId(), "deep_state", frame);
         }
+        pushLive(goal.getSessionId(), "goal_state", frame);
     }
 
     /** deep_turn：后台轮开跑（进账本不进镜像——它是帧不是状态）。 */
@@ -104,6 +109,21 @@ final class GoalStateRuntime {
             }
         } else {
             chatRunBus.publishToSession(goal.getSessionId(), "deep_turn", frame);
+        }
+        // 后台目标轮开跑：会话级长期订阅据此立即 /chat/resume 接流（取代前端 2.5s 探测）
+        Map<String, Object> started = new LinkedHashMap<>();
+        started.put("turnId", turnId == null ? "" : turnId);
+        started.put("source", "goal");
+        pushLive(goal.getSessionId(), "turn_started", JSON.toJSONString(started));
+    }
+
+    /** 推一条会话级稀疏事件到长期订阅（无订阅者时由 Hub 忽略）。 */
+    private void pushLive(String sessionId, String type, String frame) {
+        if (sessionLiveHub == null || sessionId == null || sessionId.isBlank()){ return; }
+        try {
+            sessionLiveHub.publish(sessionId, type, frame);
+        } catch (Exception e) {
+            log.warn("[GOAL] 会话推送失败 type={} session={}: {}", type, sessionId, e.getMessage());
         }
     }
 

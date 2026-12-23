@@ -1,6 +1,7 @@
 package com.wenqu.ai.agentx;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import com.alibaba.fastjson2.JSON;
@@ -14,6 +15,8 @@ import com.wenqu.ai.agent.context.CitationIntegrityService;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.goal.GoalService;
+import com.wenqu.ai.service.chat.CollectingSseEmitter;
+import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.project.ProjectTurnChangesService;
 import io.agentscope.harness.agent.session.AgentSession;
@@ -40,6 +43,7 @@ public class AgentxTurnFinisher {
     private final AgentxAgentBinding agentBinding;
     private final FrameworkSessions sessions;
     private final AgentxTurnPersister turnPersister;
+    private final SessionLiveHub sessionLiveHub;
 
     private static final int RELATED_PROSE_MIN_CHARS = 80;
     private static final int RELATED_CHIPS_TOLERANCE = 2;
@@ -66,6 +70,20 @@ public class AgentxTurnFinisher {
         runCitations(c);
         computeTokens(c);
         turnPersister.persistAndEmit(c);
+        publishBackgroundTurnFinished(c);
+    }
+
+    /** 后台收集型轮（续跑接回/团队等）收尾：推会话级事件，前端据此重载历史（替代轮询历史条数）。 */
+    private void publishBackgroundTurnFinished(AgentxTurnDraft c) {
+        if (sessionLiveHub == null || c.channel == null
+                || !(c.channel.emitter() instanceof CollectingSseEmitter)){ return; }
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("turnId", c.framedTurnId == null ? "" : c.framedTurnId);
+            sessionLiveHub.publish(c.cmd.getSessionId(), "turn_finished", JSON.toJSONString(body));
+        } catch (Exception e) {
+            log.warn("[agentx] 会话推送 turn_finished 失败 session={}: {}", c.cmd.getSessionId(), e.getMessage());
+        }
     }
 
     /** 阶段一：定稿正文（相关推荐并回、工具当正文剥离、半程轮落库判据、重启接续空转交代）。 */
