@@ -1,10 +1,13 @@
 package com.wenqu.ai.service.agents;
 
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.AgentBindingMapper;
+import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.AgentBinding;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 public class AgentBindingService {
 
     private final AgentBindingMapper bindingMapper;
+    private final AgentMapper agentMapper;
 
     /** 读侧是否以绑定表为准。V42 删列后旧列已不存在，默认 true；保留开关便于回滚到旧版本。 */
     @Value("${wenqu.agent.binding-read:true}")
@@ -50,6 +54,36 @@ public class AgentBindingService {
             }
         }
         return out;
+    }
+
+    /**
+     * 知识库删除后同步摘除各智能体对它的引用（绑定的读写都收口在本门面，外部不再直接改 Agent 表）。
+     * <p>能力绑定的权威存储是 {@code c_ai_agent_binding}：按绑定表找候选，再走 Agent 行的能力视图改写
+     * 并双写回去。不直接 LIKE 能力列——列在迁移收尾阶段会被删除，依赖它的查询会在那之后静默失效。
+     */
+    public void removeKnowledgeReference(String kbId) {
+        if (kbId == null || kbId.isBlank()){ return; }
+        for (String agentId : agentIdsReferencingKnowledge(kbId)) {
+            Agent a = agentMapper.selectById(agentId);
+            if (a == null){ continue; }
+            applyTo(a);
+            Set<String> ids = splitIds(a.getKnowledgeBaseIds());
+            if (!ids.remove(kbId)){ continue; }
+            a.setKnowledgeBaseIds(ids.isEmpty() ? null : String.join(",", ids));
+            agentMapper.updateById(a);
+            syncFromAgent(a);
+            log.info("[KB] 智能体 {}（{}）已摘除对已删除知识库 {} 的引用", a.getId(), a.getName(), kbId);
+        }
+    }
+
+    private static Set<String> splitIds(String csv) {
+        Set<String> s = new HashSet<>();
+        if (csv == null || csv.isBlank()){ return s; }
+        for (String p : csv.split(",")) {
+            String t = p.trim();
+            if (!t.isEmpty()){ s.add(t); }
+        }
+        return s;
     }
 
     /** 某智能体的全部绑定（按能力名稳定排序，便于对比与测试）。 */

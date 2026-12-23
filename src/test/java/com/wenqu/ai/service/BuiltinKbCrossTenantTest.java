@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import com.wenqu.ai.mapper.AgentMapper;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
 import com.wenqu.ai.mapper.UserMapper;
@@ -32,10 +32,11 @@ class BuiltinKbCrossTenantTest {
 
     private KnowledgeBaseService service() {
         return new KnowledgeBaseService(kbMapper, mock(AiDocumentMapper.class),
-                mock(AgentMapper.class), mock(ModelRegistryService.class),
+                mock(ModelRegistryService.class),
                 mock(UserMapper.class), mock(KbVectorStoreRegistry.class),
                 mock(ConfigService.class), mock(RoleService.class),
-                mock(DynamicEmbeddingModel.class), mock(AgentBindingService.class));
+                mock(DynamicEmbeddingModel.class), mock(AgentBindingService.class),
+                mock(TransactionTemplate.class));
     }
 
     @AfterEach

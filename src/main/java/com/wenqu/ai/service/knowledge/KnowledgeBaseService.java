@@ -10,12 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeBaseMapper;
-import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.KnowledgeBase;
 import com.wenqu.ai.vo.kb.KbRowVo;
@@ -53,9 +52,10 @@ public class KnowledgeBaseService {
 
     private final KnowledgeBaseMapper kbMapper;
     private final AiDocumentMapper docMapper;
-    private final AgentMapper agentMapper;
     /** 能力绑定门面：知识库引用以绑定表为准 */
     private final AgentBindingService bindingService;
+    /** 多表自愈用显式事务（同类内部自调用无法靠代理织入 @Transactional） */
+    private final TransactionTemplate transactionTemplate;
     private final ModelRegistryService modelRegistryService;
     /** 归属人查询（谁建归谁，原全局默认库已划转给第一个管理员）；仅依赖 Mapper，无循环依赖 */
     private final UserMapper userMapper;
@@ -73,16 +73,15 @@ public class KnowledgeBaseService {
             new java.util.concurrent.ConcurrentHashMap<>();
 
     public KnowledgeBaseService(KnowledgeBaseMapper kbMapper, AiDocumentMapper docMapper,
-                                AgentMapper agentMapper,
                                 ModelRegistryService modelRegistryService,
                                 UserMapper userMapper,
                                 KbVectorStoreRegistry kbVectorStores,
                                 ConfigService configService, RoleService roleService,
                                 DynamicEmbeddingModel dynamicEmbeddingModel,
-                                AgentBindingService bindingService) {
+                                AgentBindingService bindingService,
+                                TransactionTemplate transactionTemplate) {
         this.kbMapper = kbMapper;
         this.docMapper = docMapper;
-        this.agentMapper = agentMapper;
         this.modelRegistryService = modelRegistryService;
         this.userMapper = userMapper;
         this.kbVectorStores = kbVectorStores;
@@ -90,6 +89,7 @@ public class KnowledgeBaseService {
         this.roleService = roleService;
         this.dynamicEmbeddingModel = dynamicEmbeddingModel;
         this.bindingService = bindingService;
+        this.transactionTemplate = transactionTemplate;
     }
 
     // ==================== 读写 ====================
@@ -409,25 +409,9 @@ public class KnowledgeBaseService {
         }
     }
 
-    /**
-     * 知识库删除后同步摘除各智能体对它的引用。
-     * <p>能力绑定的权威存储是 {@code c_ai_agent_binding}（见 AgentBindingCodec）：这里按绑定表找候选，
-     * 再走 Agent 行的能力视图改写并双写回去。不直接 LIKE 能力列——列在迁移收尾阶段会被删除，
-     * 依赖它的查询会在那之后静默失效（清理不到引用，比报错更难发现）。
-     */
+    /** 知识库删除后同步摘除各智能体对它的引用（由绑定门面统一处理 Agent 表写，不再跨领域直改）。 */
     private void cleanupAgentReferences(String kbId) {
-        List<String> agentIds = bindingService.agentIdsReferencingKnowledge(kbId);
-        for (String agentId : agentIds) {
-            Agent a = agentMapper.selectById(agentId);
-            if (a == null){ continue; }
-            bindingService.applyTo(a);
-            Set<String> ids = splitIds(a.getKnowledgeBaseIds());
-            if (!ids.remove(kbId)){ continue; }
-            a.setKnowledgeBaseIds(ids.isEmpty() ? null : String.join(",", ids));
-            agentMapper.updateById(a);
-            bindingService.syncFromAgent(a);
-            log.info("[KB] 智能体 {}（{}）已摘除对已删除知识库 {} 的引用", a.getId(), a.getName(), kbId);
-        }
+        bindingService.removeKnowledgeReference(kbId);
     }
 
     /**
@@ -626,21 +610,48 @@ public class KnowledgeBaseService {
     }
 
 
-    /** 空主键默认库自愈本体：换新 id（兼容 '' 与 NULL）+ 迁移 kb_id 空值的历史文档引用。 */
-    private synchronized void healEmptyDefaultId(KnowledgeBase def) {
-        String newId = java.util.UUID.randomUUID().toString();
-        // 只改默认标记行：万一历史上还有其它空主键行，不能把它们一并改成同一个 id（主键冲突）
-        kbMapper.update(null, new LambdaUpdateWrapper<KnowledgeBase>()
-                .eq(KnowledgeBase::getIsDefault, 1)
-                .and(w -> w.eq(KnowledgeBase::getId, "").or().isNull(KnowledgeBase::getId))
-                .set(KnowledgeBase::getId, newId));
-        docMapper.update(null, new LambdaUpdateWrapper<AiDocument>()
-                .eq(AiDocument::getKbId, "")
-                .or()
-                .isNull(AiDocument::getKbId)
-                .set(AiDocument::getKbId, newId));
-        def.setId(newId);
-        log.warn("[KB] 默认知识库主键为空（历史数据），已自愈为新 id {}", newId);
+    /**
+     * 空主键默认库自愈本体：换新 id（兼容 '' 与 NULL）+ 迁移 kb_id 空值的历史文档引用。
+     * <p>同一事务内完成；用「条件更新影响行数」判胜负替代进程内 synchronized——并发时只有赢家
+     * 拿到新 id，输家重新读取赢家写入的 id，跨副本同样成立。
+     */
+    private void healEmptyDefaultId(KnowledgeBase def) {
+        String newId = transactionTemplate.execute(status -> {
+            String candidate = java.util.UUID.randomUUID().toString();
+            // 只改本用户的默认标记行：不能把其它历史空主键行一并改成同一个 id（主键冲突）
+            LambdaUpdateWrapper<KnowledgeBase> healKb = new LambdaUpdateWrapper<KnowledgeBase>()
+                    .eq(KnowledgeBase::getIsDefault, 1)
+                    .and(w -> w.eq(KnowledgeBase::getId, "").or().isNull(KnowledgeBase::getId))
+                    .set(KnowledgeBase::getId, candidate);
+            if (def.getCreatedBy() != null) {
+                healKb.eq(KnowledgeBase::getCreatedBy, def.getCreatedBy());
+            }
+            int moved = kbMapper.update(null, healKb);
+            if (moved <= 0) {
+                return null;
+            }
+            docMapper.update(null, new LambdaUpdateWrapper<AiDocument>()
+                    .eq(AiDocument::getKbId, "")
+                    .or()
+                    .isNull(AiDocument::getKbId)
+                    .set(AiDocument::getKbId, candidate));
+            return candidate;
+        });
+        if (newId != null) {
+            def.setId(newId);
+            log.warn("[KB] 默认知识库主键为空（历史数据），已自愈为新 id {}", newId);
+            return;
+        }
+        // 输给并发方：重读对方已写入的 id，避免把引用迁到自己的候选 id
+        KnowledgeBase fresh = def.getCreatedBy() == null ? null
+                : kbMapper.selectOne(new LambdaQueryWrapper<KnowledgeBase>()
+                        .eq(KnowledgeBase::getIsDefault, 1)
+                        .eq(KnowledgeBase::getCreatedBy, def.getCreatedBy())
+                        .eq(KnowledgeBase::getDeleted, 0)
+                        .last("LIMIT 1"));
+        if (fresh != null && fresh.getId() != null && !fresh.getId().isBlank()) {
+            def.setId(fresh.getId());
+        }
     }
 
     /**
