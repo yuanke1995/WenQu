@@ -641,7 +641,7 @@ spring:
 
 ### 系统设置（98 个 schema 字段 / 74 项设置页可见）
 
-设置项 schema 唯一定义源是 `src/main/resources/config-schema.json`（缺失即启动失败），共 **98 个字段**：必需 1 / 调优 32 / 工程参数 65。其中 **15 项 `personalOnly`** 在个人设置维护，管理端可见 **83 项**（9 项为 `hidden`，设置页可见 **74 项**）。不进 schema 的内部与部署键由 `ConfigDefaults` / `ConfigService.defaults()` 定义；个人归档偏好 `session.autoArchiveEnabled` / `autoArchiveDays` 存于 `c_ai_user`，经 `/user/preference` 读写。
+设置项 schema 唯一定义源是 `src/main/resources/config-schema.json`（缺失即启动失败），共 **98 个字段**：必需 1 / 调优 32 / 工程参数 65。其中 **15 项 `personalOnly`** 在个人设置维护，管理端可见 **83 项**（9 项为 `hidden`，设置页可见 **74 项**）。不进 schema 的内部与部署键由 `ConfigDefaults` / `ConfigService.defaults()` 定义，另有 50 项内部键；个人归档偏好 `session.autoArchiveEnabled` / `autoArchiveDays` 存于 `c_ai_user`，经 `/user/preference` 读写。
 
 **归属分层**：
 

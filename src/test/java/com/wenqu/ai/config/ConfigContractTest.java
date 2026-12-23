@@ -93,7 +93,8 @@ class ConfigContractTest {
 
         // 口径不在这里写死数字：README 是给人看的文案真源，测试只核对它有没有落后于 schema。
         // 增删配置项时改 README（系统设置一节 + 目录树注释）即可，不用回来改测试。
-        String readme = Files.readString(Path.of("README.md"));
+        // 去掉 Markdown 粗体标记后再比对数字：文案强调不改变口径，避免格式微调误伤契约测试
+        String readme = Files.readString(Path.of("README.md")).replace("**", "");
         assertThat(readmeNumber(readme, "共 (\\d+) 个字段"))
                 .as("README「共 N 个字段」与 config-schema.json 字段数不一致")
                 .isEqualTo(schemaKeys.size());
