@@ -152,7 +152,7 @@ const allMessages = computed(() => [...history.value, ...liveMsgs.value])
 let live = null
 const liveState = createMemberLiveState({
   appendMessage: m => { liveMsgs.value = [m]; scrollSoon() },
-  reload: sid => { loadHistory(sid) },
+  reload: sid => { liveMsgs.value = []; loadHistory(sid) },
   onScroll: () => { scrollSoon() },
   setTodos: () => {}
 })
@@ -192,7 +192,11 @@ function startLive (sid) {
     subscribe: (id, opts) => subscribeMemberLive(id, opts),
     onFrame: (cb, content) => liveState.onFrame(cb, content),
     onSnapshot: (snap, id) => liveState.applySnapshot(snap, id),
-    onEnd: () => { liveStatus.value = 'closed' },
+    onEnd: reason => {
+      liveStatus.value = 'closed'
+      live = null
+      if (liveState.current()) liveState.finish(reason || 'live-done')
+    },
     onStatus: st => { liveStatus.value = st },
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: t => clearTimeout(t),
@@ -228,7 +232,6 @@ async function onSend () {
     await sendTeamMsg(teamDrawer.rootId, selected.value, text)
     input.value = ''
     message.success(busy ? '已进入收件箱，本轮结束后处理' : '已唤醒成员')
-    setTimeout(() => { if (selected.value) loadHistory(selected.value.sessionId) }, 600)
   } catch (e) {
     message.error('发送失败：成员未收到')
   } finally {
@@ -263,6 +266,15 @@ watch(() => [teamDrawer.open, teamDrawer.memberSessionId, teamDrawer.rootId], ([
     liveMsgs.value = []
   }
 }, { immediate: true })
+
+// 成员状态由团队事件推送驱动：空闲→执行中时重挂直播台（否则发消息唤醒后等不到直播），
+// 执行中→空闲且没接上直播时按历史对齐一次；不再用固定延时重拉。
+watch(() => [teamDrawer.open, selected.value && selected.value.sessionId, isBusy.value],
+  ([open, sid, busy], old) => {
+    if (!open || !sid) return
+    if (busy && !live) startLive(sid)
+    else if (!busy && old && old[1] === sid && old[2] && !live) loadHistory(sid)
+  }, { immediate: true })
 
 onUnmounted(() => stopLive())
 </script>
