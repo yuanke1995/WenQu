@@ -1,7 +1,8 @@
 package com.wenqu.ai.service.chat;
 
-import java.time.Duration;
 import java.time.LocalDate;
+import java.util.List;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.service.config.ConfigService;
@@ -29,6 +30,14 @@ import lombok.extern.slf4j.Slf4j;
 public class ShareBudgetService {
 
     private static final String PREFIX = "wenqu:share-budget:";
+    private static final long TTL_SECONDS = 26L * 3600L;
+
+    /** 计数 + 首次补过期一步完成：中间异常不会留下无 TTL 的日键 */
+    private static final DefaultRedisScript<Long> INCR_WITH_TTL = new DefaultRedisScript<>(
+            "local v = redis.call('incrby', KEYS[1], ARGV[1]) "
+                    + "if redis.call('ttl', KEYS[1]) < 0 then redis.call('expire', KEYS[1], ARGV[2]) end "
+                    + "return v",
+            Long.class);
     private static final int DEFAULT_DAILY_TURNS = 0;
     private static final int DEFAULT_DAILY_TURNS_PER_VISITOR = 0;
     private static final long DEFAULT_DAILY_TOKENS = 0L;
@@ -73,8 +82,7 @@ public class ShareBudgetService {
         if (tokenLimit <= 0){ return; }
         String key = tokenKey(shareId, LocalDate.now().toString());
         try {
-            Long v = redisUtil.increment(key, tokens);
-            if (v != null && v == tokens){ redisUtil.expire(key, Duration.ofHours(26)); }
+            redisUtil.execute(INCR_WITH_TTL, List.of(key), String.valueOf(tokens), String.valueOf(TTL_SECONDS));
         } catch (Exception e) {
             log.warn("[SHARE-BUDGET] token 累加失败（不影响本轮） share={}: {}", shareId, e.toString());
         }
@@ -97,9 +105,8 @@ public class ShareBudgetService {
     private void incr(String key, int limit, String refusal) {
         String k = PREFIX + key;
         try {
-            Long count = redisUtil.increment(k);
+            Long count = redisUtil.execute(INCR_WITH_TTL, List.of(k), "1", String.valueOf(TTL_SECONDS));
             if (count == null){ throw new IllegalStateException("Redis 返回空计数"); }
-            if (count == 1){ redisUtil.expire(k, Duration.ofHours(26)); }
             if (count > limit) {
                 log.info("[SHARE-BUDGET] 触发游客日额度 key={} count={}/{}", key, count, limit);
                 throw new BizException(429, refusal);
