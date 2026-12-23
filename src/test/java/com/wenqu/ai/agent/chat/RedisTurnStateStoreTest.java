@@ -39,7 +39,7 @@ class RedisTurnStateStoreTest {
 
     @Test
     void startupClearsLocksWhoseHolderIsGone() {
-        when(redisUtil.keys("wenqu:turn:in-flight:*")).thenReturn(ordered("k1", "k2"));
+        when(redisUtil.scan("wenqu:turn:in-flight:*")).thenReturn(ordered("k1", "k2"));
         when(redisUtil.getString("k1")).thenReturn("dead-node#aaa");
         when(redisUtil.getString("k2")).thenReturn(null);
         when(coordination.ownerAlive("dead-node#aaa")).thenReturn(false);
@@ -53,7 +53,7 @@ class RedisTurnStateStoreTest {
 
     @Test
     void startupKeepsLocksHeldByLiveReplica() {
-        when(redisUtil.keys("wenqu:turn:in-flight:*")).thenReturn(ordered("live"));
+        when(redisUtil.scan("wenqu:turn:in-flight:*")).thenReturn(ordered("live"));
         when(redisUtil.getString("live")).thenReturn("node-b#bbb");
         when(coordination.ownerAlive("node-b#bbb")).thenReturn(true);
         RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
@@ -104,7 +104,7 @@ class RedisTurnStateStoreTest {
 
     @Test
     void emptyRegistryDoesNothing() {
-        when(redisUtil.keys("wenqu:turn:in-flight:*")).thenReturn(ordered());
+        when(redisUtil.scan("wenqu:turn:in-flight:*")).thenReturn(ordered());
         RedisTurnStateStore store = new RedisTurnStateStore(coordination, redisUtil);
 
         store.clearStaleOnStartup();

@@ -37,7 +37,7 @@ class RunBusClusterLiveRunTest {
     @Test
     @DisplayName("巡检回收：只摘宿主已不在的轮登记，存活宿主与观众格不动")
     void reaperRemovesOnlyDeadHostRuns() {
-        when(redisUtil.keys("wenqu:run:*")).thenReturn(new LinkedHashSet<>(
+        when(redisUtil.scan("wenqu:run:*")).thenReturn(new LinkedHashSet<>(
                 java.util.List.of("wenqu:run:dead-s", "wenqu:run:live-s", "wenqu:run:views:dead-s")));
         when(redisUtil.hashEntries("wenqu:run:dead-s")).thenReturn(Map.of("replica", "gone#dead"));
         when(redisUtil.hashEntries("wenqu:run:live-s")).thenReturn(Map.of("replica", "node-b#bbb"));

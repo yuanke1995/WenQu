@@ -138,7 +138,7 @@ public class RunBusCluster {
      * @return 本次摘掉的登记数
      */
     public int reapStaleRuns() {
-        Collection<String> keys = redisUtil.keys(RUN_KEY + "*");
+        Collection<String> keys = redisUtil.scan(RUN_KEY + "*");
         if (keys == null || keys.isEmpty()){ return 0; }
         int removed = 0;
         for (String key : keys) {

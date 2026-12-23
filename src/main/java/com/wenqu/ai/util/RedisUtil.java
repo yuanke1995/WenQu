@@ -2,6 +2,7 @@ package com.wenqu.ai.util;
 
 import java.time.Duration;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -10,7 +11,9 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.springframework.data.redis.core.BoundSetOperations;
 import org.springframework.data.redis.core.HashOperations;
+import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -285,13 +288,18 @@ public class RedisUtil {
     }
 
     /**
-     * 按模式匹配获取键集合。
+     * 按模式游标扫描键集合（SCAN，非阻塞，不用 KEYS）。
      *
-     * @param pattern 字符串前缀
-     * @return 键集合
+     * @param pattern 匹配模式，如 {@code wenqu:turn:in-flight:*}
+     * @return 命中的键集合
      */
-    public Collection<String> keys(final String pattern) {
-        return stringRedisTemplate.keys(pattern);
+    public Set<String> scan(final String pattern) {
+        Set<String> keys = new HashSet<>();
+        ScanOptions options = ScanOptions.scanOptions().match(pattern).count(200).build();
+        try (Cursor<String> cursor = stringRedisTemplate.scan(options)) {
+            cursor.forEachRemaining(keys::add);
+        }
+        return keys;
     }
 
     // ==================== 裸字符串方法（委托 StringRedisTemplate） ====================
