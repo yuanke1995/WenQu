@@ -1,5 +1,7 @@
 // @ts-check
 import { createApp } from 'vue'
+import { installDraftFlush } from './h5/composerDraft.js'
+import { installMarkdownThemeSync } from './utils/markdown.js'
 // antd 不再全量注册：模板里的 a-xxx 由 unplugin-vue-components 在编译期按需解析
 // （见 vite.config.js 的 AntDesignVueResolver）。js 侧命令式 API（message/Modal/theme）
 // 仍走各文件的具名导入——antd-vue 的 sideEffects 声明保证这些能被 tree-shake。
@@ -104,6 +106,9 @@ if (import.meta.env.PROD) {
     location.reload()
   })
 }
+
+installDraftFlush()
+installMarkdownThemeSync()
 
 const app = createApp(App)
 

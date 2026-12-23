@@ -32,9 +32,12 @@ export { snapshotEChart } from './markdown/chartCard'
 export { handleMdAction } from './markdown/interact'
 export { redrawDiagrams }
 
-// 主题切换自动重画：图表可能挂在任意消费方的容器里（本模块拿不到那些 ref），
-// 所以监听全局主题状态后扫描 document——图表容器数量是消息级的小量，扫一遍可接受。
-watch(() => themeState.value, () => {
-  if (!hasMermaid() && !hasEcharts()) return   // 本次会话还没画过图，无需处理
-  redrawDiagrams(document.body)
-})
+/** 主题切换自动重画：图表可能挂在任意消费方的容器里（本模块拿不到那些 ref），
+ *  所以监听全局主题状态后扫描 document——图表容器数量是消息级的小量，扫一遍可接受。
+ *  由入口显式安装，不在模块 import 时产生全局 watch。 */
+export function installMarkdownThemeSync () {
+  watch(() => themeState.value, () => {
+    if (!hasMermaid() && !hasEcharts()) return   // 本次会话还没画过图，无需处理
+    redrawDiagrams(document.body)
+  })
+}

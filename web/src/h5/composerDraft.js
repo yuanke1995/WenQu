@@ -104,5 +104,8 @@ export function clearAllDrafts () {
   } catch (e) { /* 存储不可用：本来也没有草稿可清 */ }
 }
 
-// 页面被切走/回收前把防抖里的那一下写完（iOS 上 pagehide 是能拿到的最后一个可靠时机）
-if (typeof window !== 'undefined') window.addEventListener('pagehide', flushDraft)
+/** 页面被切走/回收前把防抖里的那一下写完（iOS 上 pagehide 是能拿到的最后一个可靠时机）。
+ *  由入口显式调用，不在模块 import 时产生全局副作用。 */
+export function installDraftFlush () {
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', flushDraft)
+}
