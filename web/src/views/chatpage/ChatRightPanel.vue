@@ -9,9 +9,9 @@
            页签是实例列表，同类型可重复打开（如多个「文件」），每个实例可单独关闭；
            关闭最后一个页签时整栏收起（见 useHeadStatus.closeTab）。「+」菜单始终列出全部类型 -->
       <div class="rp-tabs" role="tablist" aria-label="右栏内容">
-        <a-dropdown v-for="t in openTabDefs" :key="t.id" :visible="ctxMenuKey === t.id"
+        <a-dropdown v-for="t in openTabDefs" :key="t.id" :open="ctxMenuKey === t.id"
                     :trigger="['contextmenu']" placement="bottomLeft"
-                    @visible-change="v => onCtxVisible(t.id, v)">
+                    @update:open="v => onCtxVisible(t.id, v)">
           <div class="rp-tab-wrap" :class="{ on: store.activeId === t.id }">
             <button type="button" class="rp-tab" role="tab"
                     :aria-selected="store.activeId === t.id" @click="store.activateTab(t.id)">
@@ -33,7 +33,7 @@
             </a-menu>
           </template>
         </a-dropdown>
-        <a-dropdown v-model:visible="addOpen" :trigger="['click']" placement="bottomRight">
+        <a-dropdown v-model:open="addOpen" :trigger="['click']" placement="bottomRight">
           <button type="button" class="rp-tab-add" title="打开页签" aria-label="打开页签"><plus-outlined /></button>
           <template #overlay>
             <a-menu @click="onOpenTab">
