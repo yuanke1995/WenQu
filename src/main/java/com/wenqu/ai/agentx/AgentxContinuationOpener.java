@@ -37,8 +37,10 @@ public class AgentxContinuationOpener {
         if (session == null){ return null; }
         permissionContextSync.sync(p.cmd(), p.policy());
         continuationSession.warnSurface(p.cmd(), p.policy(), p.channel());
-        continuationSession.engagePlan(p.cmd(), req.planFirst(), p.channel());
+        // 先归档上一轮遗留（让框架 turn 记成 ended），再 reconcile 计划位：两步都是会话状态写，
+        // 必须在 submit 之前、没有活写者的窗口里按顺序完成。
         continuationSession.warm(p.cmd(), session, req.turnId(), recover, tools);
+        continuationSession.engagePlan(p.cmd(), req.planFirst(), p.channel());
         AgentxTurnRecordingFactory.Created created = recordingFactory.create(p.cmd(), session, p.hooks(),
                 new ConcurrentLinkedQueue<>());
         return new AgentxFollowing(p.cmd(), p.channel(), p.pool(), p.route(), p.hooks(), p.policy(), session,

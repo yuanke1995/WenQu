@@ -107,6 +107,12 @@ public final class TurnSessionGateway {
         // 先丢弃积压再归档：闸门还关着时投递循环不会 launch，这一步才有竞争安全性。
         // 反过来先归档，那些旧提交会在几十毫秒内被倒着补跑，正文灌进正在跟的这一轮的气泡里。
         discardUnstartedSubmits(journal, sessionId);
+        // 调用方（用户轮 sessionWarmup 与各轮开轮前）保证此刻没有活写者，可以做持久化状态写。
+        // three 类非 ended 状态分别处理：
+        //  - interrupted：interrupt() 协作式停轮的正常终态，框架只把它写成 interrupted（ended() 不认），
+        //    这里按取消归档让它成为 cancelled，属正常收口，不告警；
+        //  - running/suspended：真正没被收口的遗留轮，保留 FAIL-LOUD。
+        boolean interrupted = "interrupted".equalsIgnoreCase(latest.status());
         try {
             SessionRecovery.cancelPending(journal, latest.turnId());
         } catch (RuntimeException refused) {
@@ -114,8 +120,12 @@ public final class TurnSessionGateway {
                     latest.turnId(), sessionId, refused.toString());
             return;
         }
-        log.warn("[FAIL-LOUD] 上一轮以 {} 收场未被框架记成结束，已按取消归档（不归档则这条会话之后每轮都不启动）:"
-                + " session={} turn={}", latest.status(), sessionId, latest.turnId());
+        if (interrupted) {
+            log.info("[agentx] 已中断的上一轮按取消归档: session={} turn={}", sessionId, latest.turnId());
+        } else {
+            log.warn("[FAIL-LOUD] 上一轮以 {} 收场未被框架记成结束，已按取消归档（不归档则这条会话之后每轮都不启动）:"
+                    + " session={} turn={}", latest.status(), sessionId, latest.turnId());
+        }
     }
 
     /** 遗留轮归档的纯守卫：给回归测试单独钉住，不依赖框架会话。 */

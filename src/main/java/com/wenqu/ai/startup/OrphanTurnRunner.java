@@ -98,25 +98,20 @@ public class OrphanTurnRunner {
      * 服务起来后 20 秒先跑一次——重启正是这件事最常见的原因）。
      */
     public int sweep() {
-        List<Message> orphans;
+        List<Message> candidates;
         try {
-            orphans = findOrphans();
+            candidates = findOrphans();
         } catch (Exception e) {
             // 接不回是运维事实，不该把调度线程带下去：下一轮还会再试
             lastError = e.getMessage() == null ? e.toString() : e.getMessage();
             log.warn("[RECOVER] 孤儿轮扫描失败（下一轮再试）: {}", e.toString());
             return 0;
         }
-        lastSweepAt = LocalDateTime.now().format(TIME_FMT);
-        lastFound = orphans.size();
-        if (orphans.isEmpty()) {
-            lastTaken = 0;
-            lastError = "";
-            return 0;
-        }
-        int taken = 0;
-        String error = "";
-        for (Message ask : orphans) {
+        // 回答行落库晚于真实生命周期：计划批准/长轮续跑期间消息表还没有 assistant 行，
+        // 但 TurnRegistry/chatRunBus 上明确有活轮。存活判定属于「是不是孤儿」的判据本身，
+        // 必须在计数之前剔除——否则每次扫描都报「发现 1 条、接续 0 条」的假告警。
+        List<Message> orphans = new ArrayList<>();
+        for (Message ask : candidates) {
             // 这一轮在本副本上还活着（轮次把手或总线 run 还在）：它只是「慢」，不是孤儿。典型形态是
             // 沙盒装配卡住几分钟——消息表里当然还没有回答、也还没有 end_reason，但原线程马上会接着跑；
             // 这里再接一次就是同一问两条流水线。
@@ -128,8 +123,20 @@ public class OrphanTurnRunner {
             if (alive) {
                 log.info("[RECOVER] 这一轮还在跑（可能卡在装配期），不按孤儿接: session={} turn={}",
                         ask.getSessionId(), ask.getTurnId());
-                continue;
+            } else {
+                orphans.add(ask);
             }
+        }
+        lastSweepAt = LocalDateTime.now().format(TIME_FMT);
+        lastFound = orphans.size();
+        if (orphans.isEmpty()) {
+            lastTaken = 0;
+            lastError = "";
+            return 0;
+        }
+        int taken = 0;
+        String error = "";
+        for (Message ask : orphans) {
             try {
                 OrphanOwnerResolver.Owner owner = ownerResolver.resolve(ask.getSessionId());
                 if (owner == null || owner.uid() == null || owner.uid().isBlank()) {

@@ -35,16 +35,22 @@ public class AgentxTurnInput {
     }
 
     /**
-     * 计划模式按轮进入（跑完必须退出）。是否进入只由两件事决定：用户显式开计划开关，
-     * 或模型自己在推理中调用 plan_enter。问渠不做「按消息意图预判」，避免在模型之外多一层会误判的闸。
+     * 计划模式按轮 reconcile（开轮、submit 之前，无活写者时才做持久化写）：
+     * wanted 进，不 wanted 退清上一轮残留（被中断的计划轮可能没来得及退出）。
+     * 是否进入只由两件事决定：用户显式开计划开关，或模型自己在推理中调用 plan_enter。
+     * 问渠不做「按消息意图预判」，避免在模型之外多一层会误判的闸。
      *
      * @param setPlanMode 引擎的 sessions.setPlanMode 转发
      */
     public boolean engagePlan(ChatCommand cmd, RunChannel channel,
                               java.util.function.BiPredicate<ChatCommand, Boolean> setPlanMode) {
         boolean planWanted = cmd.isPlanMode();
-        boolean planEngaged = planWanted && setPlanMode.test(cmd, true);
-        if (planWanted && !planEngaged) {
+        if (!planWanted) {
+            setPlanMode.test(cmd, false);
+            return false;
+        }
+        boolean planEngaged = setPlanMode.test(cmd, true);
+        if (!planEngaged) {
             log.warn("[PLAN] 计划模式请求但未进入激活位（框架侧未就位），本轮不展示计划卡: session={}",
                     cmd.getSessionId());
             channel.emit(com.wenqu.ai.engine.RunEventType.WARN,

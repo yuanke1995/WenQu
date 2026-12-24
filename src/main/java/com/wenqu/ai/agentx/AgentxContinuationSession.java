@@ -96,9 +96,13 @@ public class AgentxContinuationSession {
         }
     }
 
-    /** 目标模式第 1 轮：进计划位（与手动计划模式同一道 plan 门禁）。 */
+    /** 目标轮按轮 reconcile 计划位：首轮进、其余轮退清上一轮残留（与手动计划模式同一道门禁）。
+     *  只在 warm 之后、submit 之前调用，确保没有活写者时再做持久化状态写。 */
     public void engagePlan(ChatCommand cmd, boolean planFirst, com.wenqu.ai.engine.RunChannel channel) {
-        if (!planFirst){ return; }
+        if (!planFirst) {
+            sessions.setPlanMode(cmd, false);
+            return;
+        }
         boolean engaged = sessions.setPlanMode(cmd, true);
         log.info("[GOAL] 第 1 轮进入计划位: session={} engaged={}", cmd.getSessionId(), engaged);
         if (!engaged) {

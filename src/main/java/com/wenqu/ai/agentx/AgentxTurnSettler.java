@@ -325,6 +325,8 @@ public class AgentxTurnSettler {
             pendingAbandoner.abandon(new AgentxPendingAbandoner.AbandonSpec(c.session, c.cmd, c.channel,
                     c.recording, c.loop.stopped() || c.loop.stalled(), c.pendingAtClose));
         }
-        sessions.setPlanMode(c.cmd, false);
+        // 计划模式的持久化写（saveAgentState）只能在两次 run 之间做：此刻 interrupt() 是异步的，
+        // 框架 SessionRecorder 仍持有 SessionLog 唯一写者，外部 exitPlanMode 必撞 active writer。
+        // 进出计划位统一移到开轮、submit 之前由 engagePlan 按本轮目标值 reconcile。
     }
 }
