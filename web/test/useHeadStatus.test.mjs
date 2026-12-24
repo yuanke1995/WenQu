@@ -188,6 +188,64 @@ test('页签：右键关闭所有页签清空并收起整栏', () => {
   assert.equal(toggles.length, 1)
 })
 
+test('页签：拖动排序按 before/after 落点移动实例，不改激活项', () => {
+  const { p } = setup()
+  p.openTab('files')
+  p.openTab('browser')
+  p.openTab('team')
+  const ids = p.openTabs.value.map(t => t.id)
+  p.activateTab(ids[2])   // browser 是当前页签
+
+  assert.equal(p.moveTab(ids[1], ids[0], false), true)   // files → process 之前
+  assert.deepEqual(p.openTabs.value.map(t => t.key), ['files', 'process', 'browser', 'team'])
+  assert.equal(p.activeId.value, ids[2])
+  assert.equal(p.railTab.value, 'browser')
+
+  assert.equal(p.moveTab(ids[0], ids[3], true), true)    // process → team 之后
+  assert.deepEqual(p.openTabs.value.map(t => t.key), ['files', 'browser', 'team', 'process'])
+  assert.equal(p.activeId.value, ids[2])
+
+  assert.equal(p.moveTab(ids[2], ids[3], true), true)    // browser → team 之后
+  assert.deepEqual(p.openTabs.value.map(t => t.key), ['files', 'team', 'browser', 'process'])
+})
+
+test('页签：拖动排序对原位、未知实例不生效，也不丢实例对象', () => {
+  const { p } = setup()
+  p.openTab('browser')
+  p.openTab('files')
+  const ids = p.openTabs.value.map(t => t.id)
+  const before = p.openTabs.value
+
+  assert.equal(p.moveTab(ids[0], ids[0]), false)
+  assert.equal(p.moveTab(999, ids[0]), false)
+  assert.equal(p.moveTab(ids[0], 999), false)
+  assert.equal(p.moveTab(ids[1], ids[0], true), true)    // browser 本来就在 process 后面，落点等于原位
+  assert.equal(p.openTabs.value.length, before.length)
+  assert.ok(p.openTabs.value.every((t, i) => t === before.find(x => x.id === ids[i])))
+})
+
+test('页签：拖到末尾复用实例，已在末尾则不动；顺序会持久化', () => {
+  const storage = makeStorage()
+  const { p } = setup({ storage })
+  p.openTab('files')
+  p.openTab('browser')
+  const ids = p.openTabs.value.map(t => t.id)
+  const browser = p.openTabs.value[2]
+  p.activateTab(ids[0])   // 激活 process，挪到末尾后 active 下标应跟着变
+
+  p.moveTabToEnd(ids[0])
+  assert.deepEqual(p.openTabs.value.map(t => t.key), ['files', 'browser', 'process'])
+  assert.equal(p.openTabs.value[2], p.openTabs.value.find(t => t.key === 'process'))
+  assert.ok(p.openTabs.value.some(t => t.id === browser.id))
+  const saved = JSON.parse(storage.raw())
+  assert.deepEqual(saved.keys, ['files', 'browser', 'process'])
+  assert.equal(saved.active, 2)
+
+  const unchanged = p.openTabs.value
+  p.moveTabToEnd(ids[0])   // 已在末尾
+  assert.equal(p.openTabs.value, unchanged)
+})
+
 test('页签持久化：新开/激活/关闭都会写入存储，重挂后恢复页签集合与激活页签', () => {
   const storage = makeStorage()
   const first = setup({ storage })

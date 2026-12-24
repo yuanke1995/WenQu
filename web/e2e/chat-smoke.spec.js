@@ -333,3 +333,50 @@ test('暗色模式：智能体团队 UI 不沿用浅色写死底', async ({ page
   await expect(page.locator('.dag-board')).toBeVisible()
   expect(await brightBackgrounds('.ant-modal *')).toEqual([])
 })
+
+test('右栏页签：触屏长按拖动排序，松手后顺序落盘', async ({ page }) => {
+  const pageErrors = []
+  page.on('pageerror', e => pageErrors.push(e.message))
+  await page.addInitScript(() => {
+    localStorage.setItem('app_panel', '1')
+    localStorage.setItem('app_rail_tabs', JSON.stringify({ keys: ['process', 'files', 'sources'], active: 0 }))
+  })
+
+  const prefLoaded = page.waitForResponse(r => r.url().endsWith('/user/preference'))
+  await page.goto('/chat')
+  await prefLoaded
+  const wraps = page.locator('.rp-tab-wrap')
+  await expect(wraps).toHaveCount(3)
+
+  const first = await wraps.nth(0).boundingBox()
+  const target = await wraps.nth(2).boundingBox()
+  expect(first).not.toBeNull()
+  expect(target).not.toBeNull()
+  const end = { x: target.x + target.width + 8, y: target.y + target.height / 2 }
+
+  // 用 PointerEvent 复现触屏手势：按住 450ms 进入拖动，再移到目标页签右半边松手
+  await wraps.nth(0).evaluate(el => {
+    const r = el.getBoundingClientRect()
+    el.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, pointerId: 41, pointerType: 'touch', isPrimary: true,
+      button: 0, buttons: 1, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2
+    }))
+  })
+  await page.waitForTimeout(520)
+  await page.evaluate(point => {
+    window.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, cancelable: true, pointerId: 41, pointerType: 'touch', isPrimary: true,
+      button: 0, buttons: 1, clientX: point.x, clientY: point.y
+    }))
+  }, end)
+  await page.evaluate(point => {
+    window.dispatchEvent(new PointerEvent('pointerup', {
+      bubbles: true, cancelable: true, pointerId: 41, pointerType: 'touch', isPrimary: true,
+      button: 0, buttons: 0, clientX: point.x, clientY: point.y
+    }))
+  }, end)
+
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('app_rail_tabs') || '{}').keys))
+    .toEqual(['files', 'sources', 'process'])
+  expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
+})

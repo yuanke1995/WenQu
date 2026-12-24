@@ -8,13 +8,21 @@
       <!-- 右栏页签栏：只有「过程」默认打开，其余按需加入（用户点加号 / 既有入口 / 智能体事件）；
            页签是实例列表，同类型可重复打开（如多个「文件」），每个实例可单独关闭；
            关闭最后一个页签时整栏收起（见 useHeadStatus.closeTab）。「+」菜单始终列出全部类型 -->
-      <div class="rp-tabs" role="tablist" aria-label="右栏内容">
+      <div class="rp-tabs" role="tablist" aria-label="右栏内容"
+           @dragover="onTabsDragOver" @drop="onTabsDrop" @dragleave="onTabsDragLeave">
         <a-dropdown v-for="t in openTabDefs" :key="t.id" :open="ctxMenuKey === t.id"
                     :trigger="['contextmenu']" placement="bottomLeft"
                     @update:open="v => onCtxVisible(t.id, v)">
-          <div class="rp-tab-wrap" :class="{ on: store.activeId === t.id }">
+          <div class="rp-tab-wrap" :class="tabWrapClass(t)" :data-tab-id="t.id"
+               draggable="true"
+               @pointerdown="onTabPointerDown($event, t)"
+               @dragstart="onTabDragStart($event, t)"
+               @dragend="onTabDragEnd"
+               @dragover="onTabItemDragOver($event, t)"
+               @drop.stop.prevent="onTabDrop($event, t)"
+               @contextmenu="onTabContextMenu">
             <button type="button" class="rp-tab" role="tab"
-                    :aria-selected="store.activeId === t.id" @click="store.activateTab(t.id)">
+                    :aria-selected="store.activeId === t.id" @click="onTabClick(t.id)">
               <component :is="t.icon" class="rp-tab-ic" />
               {{ t.label }}<span v-if="tabCount(t.key)" class="rp-tab-n">{{ tabCount(t.key) }}</span>
               <span v-if="t.key === 'process' && store.processFailCount" class="rp-tab-badge">{{ store.processFailCount }}</span>
@@ -255,8 +263,9 @@ import BrowserPanel from '../../components/BrowserPanel.vue'
 import RightProcessCard from '../../components/RightProcessCard.vue'
 import TeamPanel from '../../components/TeamPanel.vue'
 import { ApiOutlined, CaretRightOutlined, CheckOutlined, CloseOutlined, DownloadOutlined, ExportOutlined, EyeOutlined, FileTextOutlined, FolderOpenOutlined, FolderOutlined, GlobalOutlined, OrderedListOutlined, PlusOutlined, SaveOutlined, TeamOutlined } from '@ant-design/icons-vue'
-import { computed, inject, ref } from 'vue'
+import { computed, inject, onUnmounted, ref } from 'vue'
 import { RAIL_TABS } from '../../chat/useHeadStatus'
+import { resolveDropIndicator, dropSideOf } from '../../chat/railTabDrag'
 import { teamStateOf } from '../../chat/teamStore'
 // 父页 provide('chatCtx')：一个 reactive 上下文（含 ref 与动作）
 const store = inject('chatCtx')
@@ -299,6 +308,160 @@ const ctxMenuKey = ref(0)
 const onCtxVisible = (id, visible) => {
   if (visible) ctxMenuKey.value = id
   else if (ctxMenuKey.value === id) ctxMenuKey.value = 0
+}
+// 页签拖动排序：dragTabId 是被拖实例，dropHint 是当前落点（{ id, side }，null 不显示）
+const dragTabId = ref(0)
+const dropHint = ref(null)
+const tabWrapClass = t => ({
+  on: store.activeId === t.id,
+  dragging: dragTabId.value === t.id,
+  'drop-before': !!dropHint.value && dropHint.value.id === t.id && dropHint.value.side === 'before',
+  'drop-after': !!dropHint.value && dropHint.value.id === t.id && dropHint.value.side === 'after'
+})
+const tabIndexOf = id => store.openTabs.findIndex(t => t.id === id)
+const tabWrapEl = e => e && e.target && e.target.closest ? e.target.closest('.rp-tab-wrap') : null
+// 触屏没有可用的 HTML5 拖放：按住 450ms 进入拖动，松手时按落点写回顺序。
+// 未到时长前移动超过 8px 视为滚动，直接取消，别和面板滚动抢手势。
+const LONG_PRESS_MS = 450
+const TOUCH_MOVE_TOLERANCE = 8
+let tabPress = null
+let tabPressTimer = 0
+let lastTabPointerType = ''
+let suppressTabClick = false
+const detachTabTouchListeners = () => {
+  window.removeEventListener('pointermove', onTabTouchMove)
+  window.removeEventListener('pointerup', onTabTouchEnd)
+  window.removeEventListener('pointercancel', onTabTouchCancel)
+}
+const clearTabPress = () => {
+  if (tabPressTimer) { clearTimeout(tabPressTimer); tabPressTimer = 0 }
+  tabPress = null
+  detachTabTouchListeners()
+}
+const onTabClick = id => {
+  if (suppressTabClick) { suppressTabClick = false; return }
+  store.activateTab(id)
+}
+const onTabContextMenu = e => { if (tabPress) e.preventDefault() }
+const updateTouchDropHint = (clientX, clientY, bar) => {
+  const under = document.elementFromPoint(clientX, clientY)
+  let wrap = under && under.closest ? under.closest('.rp-tab-wrap') : null
+  // 拖过最后一个页签（含落在右侧加号上）：统一按「放到末尾」处理，和鼠标拖拽一致
+  if (!wrap && bar) {
+    const wraps = bar.querySelectorAll('.rp-tab-wrap')
+    const last = wraps[wraps.length - 1]
+    const r = bar.getBoundingClientRect()
+    if (last && clientX > last.getBoundingClientRect().right && clientY >= r.top && clientY <= r.bottom) wrap = last
+  }
+  const targetId = wrap ? Number(wrap.dataset.tabId) : 0
+  if (!targetId) { dropHint.value = null; return }
+  dropHint.value = resolveDropIndicator({ id: dragTabId.value }, { id: targetId, el: wrap }, clientX, tabIndexOf)
+}
+const onTabTouchMove = e => {
+  const press = tabPress
+  if (!press || e.pointerId !== press.pointerId) return
+  if (!press.armed) {
+    const moved = Math.abs(e.clientX - press.startX) > TOUCH_MOVE_TOLERANCE || Math.abs(e.clientY - press.startY) > TOUCH_MOVE_TOLERANCE
+    if (moved) clearTabPress()
+    return
+  }
+  if (e.cancelable) e.preventDefault()
+  press.moved = true
+  updateTouchDropHint(e.clientX, e.clientY, press.bar)
+}
+const onTabTouchEnd = e => {
+  const press = tabPress
+  if (!press || e.pointerId !== press.pointerId) return
+  const from = dragTabId.value
+  const hint = dropHint.value
+  dragTabId.value = 0
+  dropHint.value = null
+  clearTabPress()
+  if (!press.armed || !press.moved) return
+  // 松手后浏览器可能补发 click：只吞掉紧跟拖拽的这一次
+  suppressTabClick = true
+  setTimeout(() => { suppressTabClick = false }, 0)
+  if (from && hint) store.moveTab(from, hint.id, hint.side === 'after')
+}
+const onTabTouchCancel = e => {
+  if (!tabPress || e.pointerId !== tabPress.pointerId) return
+  dragTabId.value = 0
+  dropHint.value = null
+  clearTabPress()
+}
+const onTabPointerDown = (e, t) => {
+  lastTabPointerType = e.pointerType || 'mouse'
+  if (e.pointerType !== 'touch' || e.isPrimary === false) return
+  if (e.target && e.target.closest && e.target.closest('.rp-tab-close')) return
+  clearTabPress()
+  suppressTabClick = false
+  tabPress = {
+    pointerId: e.pointerId, id: t.id, startX: e.clientX, startY: e.clientY, armed: false, moved: false,
+    bar: e.currentTarget.closest('.rp-tabs')
+  }
+  window.addEventListener('pointermove', onTabTouchMove, { passive: false })
+  window.addEventListener('pointerup', onTabTouchEnd)
+  window.addEventListener('pointercancel', onTabTouchCancel)
+  tabPressTimer = setTimeout(() => {
+    tabPressTimer = 0
+    if (!tabPress) return
+    tabPress.armed = true
+    dragTabId.value = tabPress.id
+    dropHint.value = null
+  }, LONG_PRESS_MS)
+}
+onUnmounted(clearTabPress)
+const onTabDragStart = (e, t) => {
+  // 触屏走上面的长按手势；浏览器在部分安卓机上会另外补发 dragstart，拦掉避免两套状态互抢
+  if (lastTabPointerType === 'touch') { e.preventDefault(); return }
+  dragTabId.value = t.id
+  dropHint.value = null
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move'
+    // Firefox 要求 setData 后拖动才开始
+    try { e.dataTransfer.setData('text/plain', String(t.id)) } catch (err) { /* 无 dataTransfer 能力时忽略 */ }
+  }
+}
+const onTabDragEnd = () => { dragTabId.value = 0; dropHint.value = null }
+const onTabItemDragOver = (e, t) => {
+  if (!dragTabId.value) return
+  e.preventDefault()
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+  dropHint.value = resolveDropIndicator({ id: dragTabId.value }, { id: t.id, el: tabWrapEl(e) }, e.clientX, tabIndexOf)
+}
+const onTabDrop = (e, t) => {
+  const from = dragTabId.value
+  const hint = dropHint.value
+  dragTabId.value = 0
+  dropHint.value = null
+  if (!from) return
+  const el = tabWrapEl(e)
+  const side = hint && hint.id === t.id ? hint.side : (el ? dropSideOf(el.getBoundingClientRect(), e.clientX) : 'before')
+  store.moveTab(from, t.id, side === 'after')
+}
+// 拖到页签栏空白处（末尾）：最后一格之后也可落，落点统一到末尾
+const isTabsTail = e => {
+  const wraps = e.currentTarget ? e.currentTarget.querySelectorAll('.rp-tab-wrap') : []
+  const last = wraps[wraps.length - 1]
+  return !!last && e.clientX > last.getBoundingClientRect().right
+}
+const onTabsDragOver = e => {
+  if (!dragTabId.value || !isTabsTail(e)) return
+  e.preventDefault()
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+  dropHint.value = null
+}
+const inTabsBar = e => {
+  const r = e.currentTarget ? e.currentTarget.getBoundingClientRect() : null
+  return !!r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+}
+const onTabsDragLeave = e => { if (!inTabsBar(e)) dropHint.value = null }
+const onTabsDrop = e => {
+  const from = dragTabId.value
+  if (!from || !isTabsTail(e)) return
+  dragTabId.value = 0
+  dropHint.value = null
+  store.moveTabToEnd(from)
 }
 const onTabMenu = ({ key }, tabId) => {
   ctxMenuKey.value = 0

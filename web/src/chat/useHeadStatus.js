@@ -130,6 +130,30 @@ export function useHeadStatus ({
     const tab = findTab(id)
     if (tab) activateInstance(tab)
   }
+  // 拖动排序：把 fromId 页签挪到 toId 之前（after=false）或之后（after=true），
+  // 复用同一个实例对象，不重建、不改 activeId，最后落盘（watch 同步触发）。
+  const moveTab = (fromId, toId, after = false) => {
+    if (fromId === toId) return false
+    const list = [...openTabs.value]
+    const fromIdx = list.findIndex(t => t.id === fromId)
+    const toIdx = list.findIndex(t => t.id === toId)
+    if (fromIdx < 0 || toIdx < 0) return false
+    const [tab] = list.splice(fromIdx, 1)
+    const restIdx = list.findIndex(t => t.id === toId)
+    list.splice(after ? restIdx + 1 : restIdx, 0, tab)
+    openTabs.value = list
+    return true
+  }
+  // 拖到页签栏末尾（越过最后一个页签）
+  const moveTabToEnd = fromId => {
+    const list = [...openTabs.value]
+    const fromIdx = list.findIndex(t => t.id === fromId)
+    if (fromIdx < 0) return
+    if (fromIdx === list.length - 1) return
+    const [tab] = list.splice(fromIdx, 1)
+    list.push(tab)
+    openTabs.value = list
+  }
   // 页签全关光了就收起整栏（宽屏占位列 / 窄屏 sheet 同一判定）
   const collapseIfEmpty = () => {
     railTab.value = ''
@@ -186,7 +210,7 @@ export function useHeadStatus ({
   return {
     processSteps, processFailCount, headStatusClass, headStatusText, headStatusTitle,
     railTab, openTabs, activeId, openTab, openOrActivateTab, activateTab,
-    closeTab, closeOtherTabs, closeAllTabs, ensureTab,
+    closeTab, closeOtherTabs, closeAllTabs, ensureTab, moveTab, moveTabToEnd,
     fileTabCount, filesTabEmpty, processMsgIndex, headStatusClick
   }
 }

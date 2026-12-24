@@ -89,3 +89,27 @@ test('provide(chatCtx) 与装配在同一处，且在 setup 内', () => {
   assert.ok(prov > call, 'provide 必须在装配之后')
   assert.ok(!/[\s\S]*export/.test(src.slice(src.indexOf('</script>'))), '')
 })
+
+test('pickChatCtx 的装配对象必须包含 CHAT_CTX_KEYS 的每一个键（缺键会立刻抛错白屏）', () => {
+  const { body } = scriptSetup(CHATPAGE)
+  const start = body.indexOf('pickChatCtx({')
+  assert.ok(start >= 0, 'ChatPage 未调用 pickChatCtx')
+  const open = body.indexOf('{', start)
+  let depth = 0
+  let end = -1
+  for (let i = open; i < body.length; i++) {
+    if (body[i] === '{') depth++
+    else if (body[i] === '}') {
+      depth--
+      if (depth === 0) { end = i; break }
+    }
+  }
+  assert.ok(end > open, 'pickChatCtx 对象字面量未闭合')
+  const provided = body.slice(open + 1, end)
+    .replace(/\/\/[^\n]*/g, '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+  const missing = ctxKeys().filter(k => !provided.some(s => s === k || s.startsWith(k + ':')))
+  assert.deepEqual(missing, [], 'pickChatCtx 的对象里缺这些键，setup 会立即抛错：')
+})

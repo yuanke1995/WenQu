@@ -22,9 +22,21 @@
 .rp-tab-wrap {
   flex: 0 1 auto; min-width: 0; height: 28px; display: flex; align-items: center;
   border-radius: 7px; background: transparent;
+  /* 触屏长按拖动：竖向仍可滚动面板，横向手势留给排序；同时压掉长按选字/系统菜单 */
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .rp-tab-wrap:hover { background: var(--app-panel-3, #f2f4f7); }
 .rp-tab-wrap.on { background: var(--app-panel-3, #eef0f3); }
+/* 页签拖动排序：被拖的变淡，落点画一条竖线（前/后） */
+.rp-tab-wrap.dragging { opacity: .45; }
+.rp-tab-wrap { position: relative; }
+.rp-tab-wrap.drop-before::before,
+.rp-tab-wrap.drop-after::after {
+  content: ''; position: absolute; top: 3px; bottom: 3px; width: 2px; border-radius: 1px;
+  background: var(--app-accent); pointer-events: none;
+}
+.rp-tab-wrap.drop-before::before { left: -1.5px; }
+.rp-tab-wrap.drop-after::after { right: -1.5px; }
 .rp-tab {
   flex: 0 1 auto; min-width: 0; height: 28px; padding: 0 2px 0 8px; border: 0; border-radius: 7px;
   background: transparent; color: var(--app-text2); font: inherit; font-size: 12px;

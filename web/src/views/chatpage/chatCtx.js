@@ -72,6 +72,8 @@ export const CHAT_CTX_KEYS = [
   'closeSearch',
   'closeSlashPanel',
   'closeTab',
+  'moveTab',
+  'moveTabToEnd',
   'closeOtherTabs',
   'closeAllTabs',
   'clusterHasError',
