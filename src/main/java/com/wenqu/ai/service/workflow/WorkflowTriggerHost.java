@@ -36,8 +36,8 @@ final class WorkflowTriggerHost implements WorkflowTriggerService.Host {
     }
 
     @Override
-    public void assertProjectArchived(Workflow row, String scene) {
-        assembler.assertProjectArchived(row, scene);
+    public void assertWorkspaceArchived(Workflow row, String scene) {
+        assembler.assertWorkspaceArchived(row, scene);
     }
 
     @Override

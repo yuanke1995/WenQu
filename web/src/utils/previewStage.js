@@ -329,7 +329,7 @@ const showTextBody = async (src, kind) => {
   let data
   try {
     data = src.artifactId ? await artifactContent(src.artifactId)
-      : await projectFileContent(src.projectId, src.path)
+      : await projectFileContent(src.workspaceId, src.path)
   } catch (e) {
     // 读不到就明说并给出出口，别留一张白页让用户以为是文件本身坏了
     if (!isStale(seq)) appendLoadError(body, '内容读取失败：' + errorMessage(e), () => showTextBody(src, kind))
@@ -530,7 +530,7 @@ if (typeof document !== 'undefined') {
     name: d.pvName || 'preview',
     size: d.pvSize || '',
     artifactId: d.pvId || '',
-    projectId: d.pvProject || '',
+    workspaceId: d.pvProject || '',
     path: d.pvPath || ''
   })
   const openAnchorPreview = (e, a) => {

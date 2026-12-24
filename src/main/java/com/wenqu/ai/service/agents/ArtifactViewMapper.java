@@ -77,7 +77,7 @@ public class ArtifactViewMapper {
                 hasSession && sessionTitles.containsKey(sid),
                 // 工作区归属：null=没挂工作区（存量产物）。前端据此分组；**不**把 null 归进任何工作区，
                 // 因为"错误归属"比"没挂工作区"更难纠正（用户没法知道系统把哪份文件分错了）
-                row.getProjectId(),
+                row.getWorkspaceId(),
                 row.getCreateTime() == null ? null : row.getCreateTime().toString(),
                 // 预计清理时间：不落库、按当前全局保留天数即时算，保证与 cleanupExpired 口径同源
                 // （落库会在管理员改 retentionDays 后变成陈旧数据）；retentionDays ≤ 0 = 永不清理 → null

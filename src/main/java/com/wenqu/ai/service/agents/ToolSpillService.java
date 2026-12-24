@@ -15,9 +15,9 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.config.ConfigDefaults;
-import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.Workspace;
 import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.util.Hashes;
 import com.wenqu.ai.vo.hitl.HitlToolOutputHitVo;
 import com.wenqu.ai.vo.hitl.HitlToolOutputLinesVo;
@@ -70,10 +70,10 @@ public class ToolSpillService {
 
     private final AppProperties properties;
     private final ConfigService configService;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
 
     public ToolSpillService(AppProperties properties, ConfigService configService,
-                            ProjectService projectService) {
+                            WorkspaceService projectService) {
         this.properties = properties;
         this.configService = configService;
         this.projectService = projectService;
@@ -87,7 +87,7 @@ public class ToolSpillService {
     private boolean spillsDisabledForSession(String sessionId) {
         if (configService.getBoolean("tool.spillLocalWorkspace", false)){ return false; }
         try {
-            Project project = projectService.projectOfSession(sessionId);
+            Workspace project = projectService.projectOfSession(sessionId);
             return project != null && projectService.isDirect(project);
         } catch (Exception e) {
             // 归属查不到时按本机工作区处理：宁可少一份可回看原文，也不把不确定来源的内容落盘

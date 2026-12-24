@@ -60,7 +60,7 @@ export function useProfileArchives({ router }) {
     finally { archLoading.value = false }
   }
 
-  /** 按工作区分组展示（工作区名由后端 projectId 语义决定；未挂工作区的归到「未归类」）。 */
+  /** 按工作区分组展示（工作区名由后端 workspaceId 语义决定；未挂工作区的归到「未归类」）。 */
   const archGroups = computed(() => {
     const groups = /** @type {Record<string, any[]>} */ ({})
     for (const s of archives.value) {

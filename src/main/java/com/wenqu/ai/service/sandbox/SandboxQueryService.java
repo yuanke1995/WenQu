@@ -6,10 +6,10 @@ import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.sandbox.SandboxFsBackend;
-import com.wenqu.ai.service.project.ProjectFileService;
+import com.wenqu.ai.service.workspace.WorkspaceFileService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
-import com.wenqu.ai.vo.project.ProjectSessionFilesVo;
+import com.wenqu.ai.vo.project.WorkspaceSessionFilesVo;
 import com.wenqu.ai.vo.sandbox.SandboxEntryVo;
 import com.wenqu.ai.vo.sandbox.SandboxStateVo;
 import com.wenqu.ai.vo.sandbox.SandboxTreeVo;
@@ -23,7 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 public class SandboxQueryService {
     private final SandboxAccessGuard guard;
     private final SandboxService sandboxService;
-    private final ProjectFileService projectFileService;
+    private final WorkspaceFileService projectFileService;
     private final SessionService sessionService;
 
     public ResultJson<SandboxStateVo> state(String sessionId) {
@@ -63,7 +63,7 @@ public class SandboxQueryService {
         }
     }
 
-    public ResultJson<ProjectSessionFilesVo> files(String sessionId) {
+    public ResultJson<WorkspaceSessionFilesVo> files(String sessionId) {
         if (!guard.fileApiEnabled(sessionId)) {
             return ResultJson.error("沙盒未开启");
         }

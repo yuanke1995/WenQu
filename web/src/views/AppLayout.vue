@@ -136,7 +136,7 @@
       <!-- 移动到工作区：会话菜单进入；产物随会话一起走，文件留在旧工作区（note 说清） -->
       <MoveToWorkspaceModal v-model:open="moveOpen"
                             :projects="moveProjects"
-                            :current-id="moveTarget ? (moveTarget.projectId || '') : ''"
+                            :current-id="moveTarget ? (moveTarget.workspaceId || '') : ''"
                             title="移动对话到工作区"
                             :note="MOVE_SESSION_NOTE"
                             :saving="moveSaving"
@@ -510,11 +510,11 @@ const goChat = to => {
   done.catch(() => {})
 }
 /**
- * 新建对话。projectId 可选：工作区右侧的 + 传该工作区 id；顶栏「新建对话」不传 = 快速对话。
+ * 新建对话。workspaceId 可选：工作区右侧的 + 传该工作区 id；顶栏「新建对话」不传 = 快速对话。
  * 意图（目标工作区 + 预选智能体）是一次性的，交给聊天页消费。
  */
-const newChat = (projectId = '') => {
-  sessionStore.newChatIntent = { projectId: projectId || null, agentId: null }
+const newChat = (workspaceId = '') => {
+  sessionStore.newChatIntent = { workspaceId: workspaceId || null, agentId: null }
   sessionStore.newChatTick++
   goChat('/chat')
 }

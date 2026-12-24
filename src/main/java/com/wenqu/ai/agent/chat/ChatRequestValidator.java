@@ -14,7 +14,7 @@ import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.chat.ChatUploadService;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
@@ -41,7 +41,7 @@ public class ChatRequestValidator {
     private final AiDocumentMapper documentMapper;
     private final ResourceVisibilityService visibility;
     private final AdminGuard adminGuard;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
     private final SessionService sessionService;
 
     /**
@@ -51,7 +51,7 @@ public class ChatRequestValidator {
     public void rejectApiKeyForWorkspaceSession(HttpServletRequest request, String sessionId) {
         if (request == null || sessionId == null || sessionId.isBlank()){ return; }
         if (request.getAttribute(com.wenqu.ai.config.SecurityConfig.ATTR_API_KEY_ID) == null){ return; }
-        com.wenqu.ai.model.Project project = projectService.projectOfSession(sessionId);
+        com.wenqu.ai.model.Workspace project = projectService.projectOfSession(sessionId);
         if (project != null && projectService.isDirect(project)) {
             throw new BizException("API Key 不开放绑定了本机工作区的会话：请在网页端使用，或改用不绑定执行器的会话");
         }

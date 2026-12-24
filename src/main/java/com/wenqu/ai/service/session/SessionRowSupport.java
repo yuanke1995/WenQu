@@ -14,12 +14,12 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.mapper.SessionMapper;
-import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.Workspace;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.service.model.ModelRegistryService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -45,10 +45,10 @@ final class SessionRowSupport {
     private final SessionMapper sessionMapper;
     private final MessageMapper messageMapper;
     private final ModelRegistryService modelRegistryService;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
 
     SessionRowSupport(RedisUtil redisUtil, SessionMapper sessionMapper, MessageMapper messageMapper,
-                      ModelRegistryService modelRegistryService, ProjectService projectService) {
+                      ModelRegistryService modelRegistryService, WorkspaceService projectService) {
         this.redisUtil = redisUtil;
         this.sessionMapper = sessionMapper;
         this.messageMapper = messageMapper;
@@ -81,7 +81,7 @@ final class SessionRowSupport {
         return createSession(userId, kind, null, false);
     }
 
-    String createSession(String userId, String kind, String projectId, boolean projectResolved) {
+    String createSession(String userId, String kind, String workspaceId, boolean projectResolved) {
         String sessionId = UUID.randomUUID().toString().replace("-", "");
         try {
             Session session = new Session();
@@ -91,14 +91,14 @@ final class SessionRowSupport {
             session.setMessageCount(0);
             // 只有用户会话挂工作区：temp 是平台内部派出的一轮（子智能体分支、工作流子智能体节点），
             // 挂进工作区会让「工作区里的对话」混进用户看不见的系统轮次。
-            // 工作区解析失败/无真实用户/显式不挂工作区 → projectId 留 null，问答链路照常（可空是一等状态）。
+            // 工作区解析失败/无真实用户/显式不挂工作区 → workspaceId 留 null，问答链路照常（可空是一等状态）。
             if (!SessionService.KIND_TEMP.equals(kind)) {
                 String resolved = projectResolved
-                        ? projectId
-                        : ((projectId != null && !projectId.isBlank())
-                                ? projectId
-                                : resolveTargetProject(session.getUserId(), null));
-                if (resolved != null && !resolved.isBlank()){ session.setProjectId(resolved); }
+                        ? workspaceId
+                        : ((workspaceId != null && !workspaceId.isBlank())
+                                ? workspaceId
+                                : resolveTargetWorkspace(session.getUserId(), null));
+                if (resolved != null && !resolved.isBlank()){ session.setWorkspaceId(resolved); }
             }
             sessionMapper.insert(session);
         } catch (Exception e) {
@@ -113,19 +113,19 @@ final class SessionRowSupport {
      * @return 工作区 id；无真实用户身份/解析不出返回 null（问答照常，只是无归属）
      * @throws BizException 显式传了但工作区不存在或不属于本人
      */
-    private String resolveTargetProject(String uid, String projectId) {
-        if (projectId != null && !projectId.isBlank()) {
-            Project p = projectService.ownedOrNull(uid, projectId);
+    private String resolveTargetWorkspace(String uid, String workspaceId) {
+        if (workspaceId != null && !workspaceId.isBlank()) {
+            Workspace p = projectService.ownedOrNull(uid, workspaceId);
             if (p == null) {
-                throw new BizException("工作区不存在或不属于你：" + projectId);
+                throw new BizException("工作区不存在或不属于你：" + workspaceId);
             }
             // 归档=收工：已归档的工作区不接新会话（老会话照常可看可聊，历史不冻结）
-            if (Project.STATUS_ARCHIVED.equals(p.getStatus())) {
+            if (Workspace.STATUS_ARCHIVED.equals(p.getStatus())) {
                 throw new BizException("工作区已归档：恢复后才能在里面新建对话");
             }
             return p.getId();
         }
-        Project conversation = projectService.ensureConversationWorkspace(uid);
+        Workspace conversation = projectService.ensureConversationWorkspace(uid);
         return conversation == null ? null : conversation.getId();
     }
 
@@ -134,25 +134,25 @@ final class SessionRowSupport {
      * <p>内容与 {@link SessionService#createOrReuseEmptySession(String, String)} 相同：
      * 先复用当前用户已存在的空会话，没有才真正新建。
      */
-    String createOrReuseEmptySession(String userId, String projectId) {
+    String createOrReuseEmptySession(String userId, String workspaceId) {
         final String uid = requireUser(userId);
         // 目标工作区在加锁之前解析：解析失败要尽早暴露，不要让用户等一个锁
-        final String targetProject = resolveTargetProject(uid, projectId);
+        final String targetWorkspace = resolveTargetWorkspace(uid, workspaceId);
         final String lockKey = SessionCacheKeys.PREFIX + EMPTY_LOCK_PREFIX + uid;
         final String token = UUID.randomUUID().toString();
         final boolean locked = acquireEmptyLock(lockKey, token);
         try {
             Session empty = findEmptySession(uid);
-            // 注意用 projectResolved=true：targetProject 为 null 表示用户显式要一条「不挂工作区」的
+            // 注意用 projectResolved=true：targetWorkspace 为 null 表示用户显式要一条「不挂工作区」的
             // 会话，不能再走 createSession 的旧口径把它兜底到 conversation 工作区（快速对话）。
-            if (empty == null){ return createSession(uid, SessionService.KIND_CHAT, targetProject, true); }
+            if (empty == null){ return createSession(uid, SessionService.KIND_CHAT, targetWorkspace, true); }
             // 空会话没有任何内容，改归属无副作用：用户在工作区 B 点「新建对话」就该拿到 B 的空会话；
-            // 从顶部「新建对话」进来（targetProject=null）时则要把它从旧工作区上摘下来——
+            // 从顶部「新建对话」进来（targetWorkspace=null）时则要把它从旧工作区上摘下来——
             // 旧条件只处理非 null，会让空会话继续留在兜底容器。
-            if (!Objects.equals(targetProject, empty.getProjectId())) {
+            if (!Objects.equals(targetWorkspace, empty.getWorkspaceId())) {
                 sessionMapper.update(null, new LambdaUpdateWrapper<Session>()
                         .eq(Session::getId, empty.getId())
-                        .set(Session::getProjectId, targetProject));
+                        .set(Session::getWorkspaceId, targetWorkspace));
             }
             // 领走之前洗一次：空行上存的模型是这条行上一辈子（或探针）留下的，这个新对话用户还没开始，
             // 留着就会让他第一问就收到一条「已清除你上次选的东西」。只洗不能用的——能用的那份是
@@ -267,8 +267,8 @@ final class SessionRowSupport {
         session.setMessageCount(0);
         // 补建的用户会话同样挂到 conversation 工作区（快速对话）——否则「老客户端直接带 sessionId 进来」
         // 这条路上的会话会永远没有归属，而它恰恰是最常见的入口（前端新建对话后立刻发问）
-        Project project = projectService.ensureConversationWorkspace(session.getUserId());
-        if (project != null){ session.setProjectId(project.getId()); }
+        Workspace project = projectService.ensureConversationWorkspace(session.getUserId());
+        if (project != null){ session.setWorkspaceId(project.getId()); }
         try {
             sessionMapper.insert(session);
         } catch (Exception e) {

@@ -8,7 +8,7 @@ import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.mapper.WorkflowMapper;
 import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.WorkflowRun;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.vo.workflow.WorkflowAutomationVo;
 import com.wenqu.ai.vo.workflow.WorkflowEventTriggerVo;
 
@@ -29,7 +29,7 @@ final class WorkflowTriggerFacade {
     private final WorkflowApprovalReaper reaper;
 
     WorkflowTriggerFacade(WorkflowMapper workflowMapper, WorkflowRunMapper runMapper,
-                          ProjectService projectService, ToolApprovalMapper toolApprovalMapper,
+                          WorkspaceService projectService, ToolApprovalMapper toolApprovalMapper,
                           WorkflowTriggerHost triggerHost) {
         this.triggerService = new WorkflowTriggerService(workflowMapper, runMapper, projectService);
         this.triggerHost = triggerHost;

@@ -35,7 +35,7 @@ public class Artifact {
      * 删工作区时置 {@code NULL} 而<b>不删行</b>——“会话可以删…但产出的成果仍归人生”（见类注释），
      * 级联删除会直接违反这条设计意图。
      */
-    private String projectId;
+    private String workspaceId;
 
     /** 产物文件名（已净化，含扩展名） */
     private String filename;

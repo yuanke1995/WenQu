@@ -17,7 +17,7 @@ import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Artifact;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.util.PreviewTypes;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -35,7 +35,7 @@ public class ArtifactRepository {
 
     private final ArtifactMapper artifactMapper;
     private final SessionMapper sessionMapper;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
 
     Artifact selectById(String id) {
         return id == null ? null : artifactMapper.selectById(id);
@@ -54,11 +54,11 @@ public class ArtifactRepository {
                 .set(Artifact::getSessionId, toSessionId));
     }
 
-    void updateProjectId(String artifactId, String target) {
+    void updateWorkspaceId(String artifactId, String target) {
         // 置空必须走 wrapper 显式 set：updateById 的 NOT_NULL 策略会跳过 null 列
         artifactMapper.update(null, new LambdaUpdateWrapper<Artifact>()
                 .eq(Artifact::getId, artifactId)
-                .set(Artifact::getProjectId, target));
+                .set(Artifact::getWorkspaceId, target));
     }
 
     void updateDisplayName(String artifactId, String name) {
@@ -67,8 +67,8 @@ public class ArtifactRepository {
                 .set(Artifact::getDisplayName, name));
     }
 
-    String resolveMoveTarget(String uid, String projectId) {
-        return projectService.resolveMoveTarget(uid, projectId);
+    String resolveMoveTarget(String uid, String workspaceId) {
+        return projectService.resolveMoveTarget(uid, workspaceId);
     }
 
     void deleteById(String id) {
@@ -122,30 +122,30 @@ public class ArtifactRepository {
     }
 
     /** 列表筛选入参包（关键词/工作区/类型/时间/即将清理/排序白名单）。 */
-    record FilterQuery(String uid, String keyword, String projectId, String kind, String timeRange,
+    record FilterQuery(String uid, String keyword, String workspaceId, String kind, String timeRange,
                        Boolean expiring, int retentionDays, String sortKey) {
         FilterQuery withExpiring(Boolean v) {
-            return new FilterQuery(uid, keyword, projectId, kind, timeRange, v, retentionDays, sortKey);
+            return new FilterQuery(uid, keyword, workspaceId, kind, timeRange, v, retentionDays, sortKey);
         }
 
         FilterQuery withRetentionDays(int v) {
-            return new FilterQuery(uid, keyword, projectId, kind, timeRange, expiring, v, sortKey);
+            return new FilterQuery(uid, keyword, workspaceId, kind, timeRange, expiring, v, sortKey);
         }
 
         FilterQuery withSortKey(String v) {
-            return new FilterQuery(uid, keyword, projectId, kind, timeRange, expiring, retentionDays, v);
+            return new FilterQuery(uid, keyword, workspaceId, kind, timeRange, expiring, retentionDays, v);
         }
     }
 
-    static FilterQuery filterQuery(String uid, String keyword, String projectId, String kind, String timeRange) {
-        return new FilterQuery(uid, keyword, projectId, kind, timeRange, null, 0, null);
+    static FilterQuery filterQuery(String uid, String keyword, String workspaceId, String kind, String timeRange) {
+        return new FilterQuery(uid, keyword, workspaceId, kind, timeRange, null, 0, null);
     }
 
     /** 列表完整筛选查询（关键词/工作区/类型/时间/即将清理/排序白名单）。 */
     List<Artifact> listFiltered(FilterQuery f) {
         String uid = f.uid();
         String keyword = f.keyword();
-        String projectId = f.projectId();
+        String workspaceId = f.workspaceId();
         String kind = f.kind();
         String timeRange = f.timeRange();
         Boolean expiring = f.expiring();
@@ -156,7 +156,7 @@ public class ArtifactRepository {
                 .eq(Artifact::getUid, uid)
                 .eq(Artifact::getDeleted, 0);
         applyKeywordFilter(w, keyword);
-        applyProjectFilter(w, projectId);
+        applyWorkspaceFilter(w, workspaceId);
         if (!applyKindFilter(w, kind)){ return List.of(); }
         applyTimeFilter(w, timeRange, now, expiring, retentionDays);
         applySort(w, sortKey);
@@ -175,11 +175,11 @@ public class ArtifactRepository {
     }
 
     /** 工作区过滤：__unassigned__ 只看未挂工作区，普通值精确匹配。 */
-    private static void applyProjectFilter(LambdaQueryWrapper<Artifact> w, String projectId) {
-        if (ArtifactService.UNASSIGNED_PROJECT.equals(projectId)) {
-            w.isNull(Artifact::getProjectId);
-        } else if (projectId != null && !projectId.isBlank()) {
-            w.eq(Artifact::getProjectId, projectId);
+    private static void applyWorkspaceFilter(LambdaQueryWrapper<Artifact> w, String workspaceId) {
+        if (ArtifactService.UNASSIGNED_WORKSPACE.equals(workspaceId)) {
+            w.isNull(Artifact::getWorkspaceId);
+        } else if (workspaceId != null && !workspaceId.isBlank()) {
+            w.eq(Artifact::getWorkspaceId, workspaceId);
         }
     }
 

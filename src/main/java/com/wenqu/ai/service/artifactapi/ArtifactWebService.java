@@ -9,7 +9,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.ArtifactQuery;
 import com.wenqu.ai.dto.ArtifactBatchRequest;
-import com.wenqu.ai.dto.ArtifactProjectRequest;
+import com.wenqu.ai.dto.ArtifactWorkspaceRequest;
 import com.wenqu.ai.dto.ArtifactRenameRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.agents.ArtifactService;
@@ -32,7 +32,7 @@ public class ArtifactWebService {
 
     public ResultJson<List<ArtifactRowVo>> list(ArtifactQuery query) {
         return ResultJson.ok(artifactService.list(new ArtifactListQuery(
-                RequestUser.uid(), query.getKeyword(), query.getProjectId(),
+                RequestUser.uid(), query.getKeyword(), query.getWorkspaceId(),
                 query.getKind(), query.getTimeRange(), query.getExpiring(), query.getSort())));
     }
 
@@ -40,10 +40,10 @@ public class ArtifactWebService {
         return ResultJson.ok(artifactService.stats(RequestUser.uid()));
     }
 
-    public ResultJson<Void> moveProject(String id, ArtifactProjectRequest body) {
+    public ResultJson<Void> moveWorkspace(String id, ArtifactWorkspaceRequest body) {
         try {
-            String pid = body == null ? null : body.getProjectId();
-            artifactService.moveProject(RequestUser.uid(), id, pid);
+            String pid = body == null ? null : body.getWorkspaceId();
+            artifactService.moveWorkspace(RequestUser.uid(), id, pid);
             return ResultJson.ok(null, "已移动");
         } catch (IllegalArgumentException e) {
             return ResultJson.error(400, e.getMessage());
@@ -59,13 +59,13 @@ public class ArtifactWebService {
         }
     }
 
-    public ResultJson<ArtifactMoveBatchVo> moveProjectBatch(ArtifactBatchRequest req) {
+    public ResultJson<ArtifactMoveBatchVo> moveWorkspaceBatch(ArtifactBatchRequest req) {
         if (req == null || req.getIds() == null || req.getIds().isEmpty()) {
             return ResultJson.error("未选择要移动的产物");
         }
         try {
-            return ResultJson.ok(artifactService.moveProjectBatch(
-                    RequestUser.uid(), req.getIds(), req.getProjectId()), "已移动");
+            return ResultJson.ok(artifactService.moveWorkspaceBatch(
+                    RequestUser.uid(), req.getIds(), req.getWorkspaceId()), "已移动");
         } catch (IllegalArgumentException e) {
             return ResultJson.error(400, e.getMessage());
         }

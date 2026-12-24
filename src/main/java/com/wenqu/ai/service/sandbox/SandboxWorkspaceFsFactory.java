@@ -4,15 +4,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import com.wenqu.ai.executor.ExecutorRegistry;
-import com.wenqu.ai.model.Project;
-import com.wenqu.ai.model.ProjectRoot;
+import com.wenqu.ai.model.Workspace;
+import com.wenqu.ai.model.WorkspaceRoot;
 import com.wenqu.ai.sandbox.ExecutorFilesystem;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.sandbox.ProvisionerSandboxFilesystem;
 import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
-import com.wenqu.ai.service.project.EffectiveWorkspace;
-import com.wenqu.ai.service.project.ProjectService;
-import com.wenqu.ai.service.project.ProjectTurnChangesService;
+import com.wenqu.ai.service.workspace.EffectiveWorkspace;
+import com.wenqu.ai.service.workspace.WorkspaceService;
+import com.wenqu.ai.service.workspace.WorkspaceTurnChangesService;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
 import lombok.extern.slf4j.Slf4j;
 
@@ -23,15 +23,15 @@ import lombok.extern.slf4j.Slf4j;
 class SandboxWorkspaceFsFactory {
 
     private final ProvisionerSandboxProvider provider;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
     private final ExecutorRegistry executorRegistry;
-    private final ProjectTurnChangesService turnChanges;
+    private final WorkspaceTurnChangesService turnChanges;
     private final SandboxWorkspaceResolver resolver;
     private final SandboxChatScratch chatScratch;
     private final SandboxMemoryRouting memoryRouting;
 
-    SandboxWorkspaceFsFactory(ProvisionerSandboxProvider provider, ProjectService projectService,
-                              ExecutorRegistry executorRegistry, ProjectTurnChangesService turnChanges,
+    SandboxWorkspaceFsFactory(ProvisionerSandboxProvider provider, WorkspaceService projectService,
+                              ExecutorRegistry executorRegistry, WorkspaceTurnChangesService turnChanges,
                               SandboxWorkspaceResolver resolver, SandboxChatScratch chatScratch,
                               SandboxMemoryRouting memoryRouting) {
         this.provider = provider;
@@ -113,14 +113,14 @@ class SandboxWorkspaceFsFactory {
 
     private AbstractFilesystem explicitFilesystem(EffectiveWorkspace ew, String sid, String uidOfEw,
                                                   Supplier<Boolean> unrestrictedWrites, String memoryAgentId) {
-        if (!projectService.isDirect(projectService.byId(ew.projectId()))) {
-            log.warn("[SANDBOX] 工作区未绑定执行后端，文件工具不可用 project={}", ew.projectId());
+        if (!projectService.isDirect(projectService.byId(ew.workspaceId()))) {
+            log.warn("[SANDBOX] 工作区未绑定执行后端，文件工具不可用 project={}", ew.workspaceId());
             return null;
         }
-        Project p = projectService.byId(ew.projectId());
+        Workspace p = projectService.byId(ew.workspaceId());
         List<ExecutorFilesystem.Root> roots = executorRoots(p);
         if (roots.isEmpty()) {
-            log.warn("[SANDBOX] 工作区没有源文件夹，文件工具不可用 project={}", ew.projectId());
+            log.warn("[SANDBOX] 工作区没有源文件夹，文件工具不可用 project={}", ew.workspaceId());
             return null;
         }
         ExecutorFilesystem executorFs = executorFilesystem(ew.executorId(), roots, unrestrictedWrites, sid, uidOfEw);
@@ -147,20 +147,20 @@ class SandboxWorkspaceFsFactory {
             // 工作区 = 用户本机目录：文件/命令工具直接落到那台电脑上的执行器。
             // 用户建的工作区若还没绑目录，宁可不给文件工具，也不退回服务器沙盒——否则用户以为在改本机，
             // 实际写进了服务器的一份副本。
-            Project boundProject = projectService.projectOfSession(sessionId);
-            boolean userWorkspace = boundProject != null
-                    && !Project.PURPOSE_CONVERSATION.equals(boundProject.getPurpose());
-            if (userWorkspace && !projectService.isDirect(boundProject)) {
-                log.warn("[SANDBOX] 工作区未绑定执行后端，文件工具不可用 project={}", boundProject.getId());
+            Workspace boundWorkspace = projectService.projectOfSession(sessionId);
+            boolean userWorkspace = boundWorkspace != null
+                    && !Workspace.PURPOSE_CONVERSATION.equals(boundWorkspace.getPurpose());
+            if (userWorkspace && !projectService.isDirect(boundWorkspace)) {
+                log.warn("[SANDBOX] 工作区未绑定执行后端，文件工具不可用 project={}", boundWorkspace.getId());
                 return null;
             }
-            if (boundProject != null && projectService.isDirect(boundProject)) {
-                List<ExecutorFilesystem.Root> roots = executorRoots(boundProject);
+            if (boundWorkspace != null && projectService.isDirect(boundWorkspace)) {
+                List<ExecutorFilesystem.Root> roots = executorRoots(boundWorkspace);
                 if (roots.isEmpty()) {
-                    log.warn("[SANDBOX] 工作区没有源文件夹，文件工具不可用 project={}", boundProject.getId());
+                    log.warn("[SANDBOX] 工作区没有源文件夹，文件工具不可用 project={}", boundWorkspace.getId());
                     return null;
                 }
-                ExecutorFilesystem executorFs = executorFilesystem(projectService.executorIdOf(boundProject),
+                ExecutorFilesystem executorFs = executorFilesystem(projectService.executorIdOf(boundWorkspace),
                         roots, unrestrictedWrites, sessionId, uid);
                 return memoryRouting.memoryRouted(executorFs, uid, memoryAgentId);
             }
@@ -225,12 +225,12 @@ class SandboxWorkspaceFsFactory {
         return memoryRouting.memoryRouted(sandboxFs, uid, memoryAgentId);
     }
 
-    private List<ExecutorFilesystem.Root> executorRoots(Project p) {
+    private List<ExecutorFilesystem.Root> executorRoots(Workspace p) {
         List<ExecutorFilesystem.Root> roots = new ArrayList<>();
-        for (ProjectRoot r : projectService.rootsOf(p)) {
+        for (WorkspaceRoot r : projectService.rootsOf(p)) {
             roots.add(new ExecutorFilesystem.Root(r.getAlias(), r.getPath(),
                     r.getPrimaryRoot() != null
-                            && r.getPrimaryRoot() == ProjectRoot.PRIMARY));
+                            && r.getPrimaryRoot() == WorkspaceRoot.PRIMARY));
         }
         return roots;
     }

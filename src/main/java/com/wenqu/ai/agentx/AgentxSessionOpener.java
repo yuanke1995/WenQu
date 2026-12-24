@@ -3,7 +3,7 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.engine.RunChannel;
-import com.wenqu.ai.service.project.EffectiveWorkspace;
+import com.wenqu.ai.service.workspace.EffectiveWorkspace;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.sandbox.SandboxService;
 import io.agentscope.harness.agent.HarnessAgent;

@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import com.wenqu.ai.dto.ArtifactQuery;
 import com.wenqu.ai.dto.ArtifactBatchRequest;
-import com.wenqu.ai.dto.ArtifactProjectRequest;
+import com.wenqu.ai.dto.ArtifactWorkspaceRequest;
 import com.wenqu.ai.dto.ArtifactRenameRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.security.Permission;
@@ -46,7 +46,7 @@ public class ArtifactController {
 
     @Operation(summary = "我的产物列表",
             description = "当前用户生成的产物；keyword 匹配文件名/显示名/说明，url 为可直接下载的签名地址。"
-                    + "可选 projectId（__unassigned__=没挂工作区的存量产物）、kind（page/doc/sheet/image/code/archive/other）、"
+                    + "可选 workspaceId（__unassigned__=没挂工作区的存量产物）、kind（page/doc/sheet/image/code/archive/other）、"
                     + "timeRange（7d/30d/90d/mtd）、expiring（只看 7 天内清理）、"
                     + "sort（time_desc/time_asc/size_desc/size_asc/name_asc）")
     @Permission("artifact:read")
@@ -63,13 +63,13 @@ public class ArtifactController {
     }
 
     @Operation(summary = "移动产物到其他工作区",
-            description = "body: {projectId}；传空串或 __none__ = 摘掉归属（退回「会话」一档）。"
+            description = "body: {workspaceId}；传空串或 __none__ = 摘掉归属（退回「会话」一档）。"
                     + "归档区可作为目标；移动不碰文件本身")
     @Permission("artifact:write")
     @PutMapping("/{id}/project")
-    public ResultJson<Void> moveProject(@PathVariable("id") String id,
-                                  @RequestBody(required = false) ArtifactProjectRequest body) {
-        return webService.moveProject(id, body);
+    public ResultJson<Void> moveWorkspace(@PathVariable("id") String id,
+                                  @RequestBody(required = false) ArtifactWorkspaceRequest body) {
+        return webService.moveWorkspace(id, body);
     }
 
     @Operation(summary = "重命名产物显示名",
@@ -83,12 +83,12 @@ public class ArtifactController {
     }
 
     @Operation(summary = "批量移动产物到工作区",
-            description = "body: {ids, projectId}；projectId 空串/__none__ = 摘掉归属。逐条校验归属，"
+            description = "body: {ids, workspaceId}；workspaceId 空串/__none__ = 摘掉归属。逐条校验归属，"
                     + "返回 {moved, skipped}，skipped 为不存在/已删除/无权的 id")
     @Permission("artifact:write")
     @PutMapping("/project-batch")
-    public ResultJson<ArtifactMoveBatchVo> moveProjectBatch(@RequestBody(required = false) ArtifactBatchRequest req) {
-        return webService.moveProjectBatch(req);
+    public ResultJson<ArtifactMoveBatchVo> moveWorkspaceBatch(@RequestBody(required = false) ArtifactBatchRequest req) {
+        return webService.moveWorkspaceBatch(req);
     }
 
     /**

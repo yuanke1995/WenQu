@@ -2,10 +2,10 @@ package com.wenqu.ai.service.sandbox;
 
 import java.util.ArrayList;
 import java.util.List;
-import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.Workspace;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -15,10 +15,10 @@ import lombok.extern.slf4j.Slf4j;
 class SandboxBackendFactory {
 
     private final ProvisionerSandboxProvider provider;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
     private final SandboxWorkspaceResolver resolver;
 
-    SandboxBackendFactory(ProvisionerSandboxProvider provider, ProjectService projectService,
+    SandboxBackendFactory(ProvisionerSandboxProvider provider, WorkspaceService projectService,
                           SandboxWorkspaceResolver resolver) {
         this.provider = provider;
         this.projectService = projectService;
@@ -54,8 +54,8 @@ class SandboxBackendFactory {
     }
 
     private void rejectExplicitWorkspace(String sessionId) {
-        Project local = projectService.projectOfSession(sessionId);
-        if (local != null && !Project.PURPOSE_CONVERSATION.equals(local.getPurpose())) {
+        Workspace local = projectService.projectOfSession(sessionId);
+        if (local != null && !Workspace.PURPOSE_CONVERSATION.equals(local.getPurpose())) {
             // 用户建的工作区只走直连执行后端（本机执行器 / SSH 远端主机）：这里再建服务器沙盒会把文件弄成两份
             if (!projectService.isDirect(local)) {
                 throw new IllegalStateException("这个工作区还没有绑定执行后端：先在设置里添加源文件夹或绑定 SSH 主机");

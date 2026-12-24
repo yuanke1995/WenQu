@@ -10,7 +10,7 @@ public class ArtifactQuery {
     @Schema(description = "关键词")
     private String keyword;
     @Schema(description = "归属工作区 id")
-    private String projectId;
+    private String workspaceId;
     @Schema(description = "产物类型")
     private String kind;
     @Schema(description = "时间范围")

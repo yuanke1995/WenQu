@@ -275,7 +275,7 @@ public class AuditService {
                 {"sessionId", "session"}, {"apiKeyId", "apikey"}, {"mcpId", "mcp"}, {"skill", "skill"},
                 {"modelId", "model"}, {"workflowId", "workflow"}, {"id", "resource"}, {"key", "config"},
                 {"planApprovalId", "plan"}, {"askId", "ask"}, {"approvalId", "approval"}, {"token", "share"},
-                {"versionId", "version"}, {"quotaId", "quota"}, {"projectId", "project"},
+                {"versionId", "version"}, {"quotaId", "quota"}, {"workspaceId", "project"},
         };
         for (String[] c : candidates) {
             Object v = detail.get(c[0]);

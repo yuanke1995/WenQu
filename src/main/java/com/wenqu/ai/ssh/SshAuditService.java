@@ -32,7 +32,7 @@ public class SshAuditService {
     private static final int BATCH = 200;
 
     private record Entry(String id, String tenantId, String uid, String kind, String executorId,
-                         String hostId, String projectId, String sessionId, String turnId,
+                         String hostId, String workspaceId, String sessionId, String turnId,
                          String op, String path, boolean ok, String errorCode,
                          long durationMs, long bytesIn, long bytesOut) {
     }
@@ -52,7 +52,7 @@ public class SshAuditService {
 
     /** 一条 SSH 执行审计的输入参数包。 */
     public record AuditRecord(String tenantId, String uid, String kind, String executorId, String hostId,
-                              String projectId, String sessionId, String turnId, String op,
+                              String workspaceId, String sessionId, String turnId, String op,
                               String path, boolean ok, String errorCode, long durationMs,
                               long bytesIn, long bytesOut) {
     }
@@ -65,7 +65,7 @@ public class SshAuditService {
         Entry e = new Entry(UUID.randomUUID().toString().replace("-", ""),
                 tenantId == null || tenantId.isBlank() ? "default" : tenantId,
                 rec.uid() == null ? "" : rec.uid(), rec.kind() == null ? "ssh" : rec.kind(),
-                rec.executorId(), rec.hostId(), rec.projectId(), rec.sessionId(), rec.turnId(),
+                rec.executorId(), rec.hostId(), rec.workspaceId(), rec.sessionId(), rec.turnId(),
                 rec.op(), rec.path(), rec.ok(), rec.errorCode(), rec.durationMs(),
                 rec.bytesIn(), rec.bytesOut());
         if (!queue.offer(e)) {
@@ -98,13 +98,13 @@ public class SshAuditService {
     private void flush(java.util.List<Entry> batch) {
         if (batch.isEmpty()){ return; }
         String sql = "insert into c_ai_executor_audit "
-                + "(id, tenant_id, uid, executor_kind, executor_id, host_id, project_id, session_id, turn_id,"
+                + "(id, tenant_id, uid, executor_kind, executor_id, host_id, workspace_id, session_id, turn_id,"
                 + " op, path, ok, error_code, duration_ms, bytes_in, bytes_out) "
                 + "values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         java.util.List<Object[]> args = new java.util.ArrayList<>(batch.size());
         for (Entry e : batch) {
             args.add(new Object[]{e.id(), e.tenantId(), e.uid(), e.kind(), e.executorId(), e.hostId(),
-                    e.projectId(), e.sessionId(), e.turnId(), e.op(), trimPath(e.path()),
+                    e.workspaceId(), e.sessionId(), e.turnId(), e.op(), trimPath(e.path()),
                     e.ok() ? 1 : 0, e.errorCode(), e.durationMs(), e.bytesIn(), e.bytesOut()});
         }
         jdbc.batchUpdate(sql, args);

@@ -8,11 +8,11 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.WorkflowMapper;
 import com.wenqu.ai.mapper.WorkflowRunMapper;
-import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.Workspace;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.model.WorkflowRun;
 import com.wenqu.ai.service.ops.ScheduledJobService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.thread.ThreadPoolManager;
 import lombok.extern.slf4j.Slf4j;
 
@@ -53,7 +53,7 @@ final class WorkflowTriggerService {
         Workflow requireManage(String id);
 
         /** 归属工作区已归档则抛错（场景名进文案）。 */
-        void assertProjectArchived(Workflow row, String scene);
+        void assertWorkspaceArchived(Workflow row, String scene);
 
         /** 含人工审核节点则抛 BizException（场景名进文案）。 */
         void assertNoApprovalNode(WorkflowDsl dsl, String scene);
@@ -80,9 +80,10 @@ final class WorkflowTriggerService {
 
     private final WorkflowMapper workflowMapper;
     private final WorkflowRunMapper runMapper;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
 
-    WorkflowTriggerService(WorkflowMapper workflowMapper, WorkflowRunMapper runMapper, ProjectService projectService) {
+    WorkflowTriggerService(WorkflowMapper workflowMapper, WorkflowRunMapper runMapper,
+                           WorkspaceService projectService) {
         this.workflowMapper = workflowMapper;
         this.runMapper = runMapper;
         this.projectService = projectService;
@@ -179,7 +180,7 @@ final class WorkflowTriggerService {
         if (row == null || !Integer.valueOf(1).equals(row.getWebhookEnabled())) {
             throw new BizException(404, "webhook 不存在");
         }
-        host.assertProjectArchived(row, "webhook 触发");
+        host.assertWorkspaceArchived(row, "webhook 触发");
         if (!published(row)) {
             throw new BizException(400, "工作流尚未发布：webhook 只跑已发布版本");
         }
@@ -198,7 +199,7 @@ final class WorkflowTriggerService {
         if (!published(row)) {
             throw new BizException("工作流「" + row.getName() + "」未发布：事件触发只跑已发布版本");
         }
-        host.assertProjectArchived(row, "事件触发");
+        host.assertWorkspaceArchived(row, "事件触发");
         WorkflowDsl dsl = host.parseDsl(row.getPublishedDsl());
         host.assertNoApprovalNode(dsl, "事件触发");
         return startAsyncPublishedRun(host, row, "event", dsl, inputs);
@@ -225,9 +226,9 @@ final class WorkflowTriggerService {
 
     /** 归档=收工：定时跳过本轮，其余触发 fail-loud（场景文案由宿主给）。 */
     private boolean archived(Workflow row) {
-        if (row.getProjectId() == null || row.getProjectId().isBlank()){ return false; }
-        Project p = projectService.byId(row.getProjectId());
-        return p != null && Project.STATUS_ARCHIVED.equals(p.getStatus());
+        if (row.getWorkspaceId() == null || row.getWorkspaceId().isBlank()){ return false; }
+        Workspace p = projectService.byId(row.getWorkspaceId());
+        return p != null && Workspace.STATUS_ARCHIVED.equals(p.getStatus());
     }
 
     /** 立即触发前的归档校验（管理面直接报错，让人知道为什么没跑）。 */

@@ -34,13 +34,13 @@ export const getKbParamTips = () => request('/kb/param-tips')
 export const getKbParseEngines = refresh => request(`/kb/parse-engines${refresh ? '?refresh=1' : ''}`)
 
 // 我的产物（模型在回答中生成的可下载文件，按用户归属；url 为可直接下载的签名地址）
-// 参数：keyword / projectId（__unassigned__=没挂工作区）/ kind / timeRange / expiring / sort，
+// 参数：keyword / workspaceId（__unassigned__=没挂工作区）/ kind / timeRange / expiring / sort，
 // 全部在服务端过滤与排序（产物可能很多，前端筛会把整表拉回来）。
 export const listArtifacts = (params = {}) => {
   const p = params || {}
   const qs = []
   if (p.keyword) qs.push('keyword=' + encodeURIComponent(p.keyword))
-  if (p.projectId) qs.push('projectId=' + encodeURIComponent(p.projectId))
+  if (p.workspaceId) qs.push('workspaceId=' + encodeURIComponent(p.workspaceId))
   if (p.kind && p.kind !== 'all') qs.push('kind=' + encodeURIComponent(p.kind))
   if (p.timeRange && p.timeRange !== 'all') qs.push('timeRange=' + encodeURIComponent(p.timeRange))
   if (p.expiring) qs.push('expiring=true')

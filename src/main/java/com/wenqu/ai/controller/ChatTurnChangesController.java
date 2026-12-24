@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.util.RequestUser;
-import com.wenqu.ai.service.project.ProjectTurnChangesService;
+import com.wenqu.ai.service.workspace.WorkspaceTurnChangesService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,7 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 public class ChatTurnChangesController {
 
     /** 每轮文件改动：逐文件差异按需取（内容由本机执行器现算，服务端不留缓存） */
-    private final ProjectTurnChangesService turnChanges;
+    private final WorkspaceTurnChangesService turnChanges;
 
     @Operation(summary = "取一轮里某个文件的改动差异",
             description = "按消息与文件下标取该文件的 unified diff；内容由本机执行器现算，服务端不留缓存。"

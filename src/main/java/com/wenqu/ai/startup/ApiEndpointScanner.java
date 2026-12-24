@@ -97,8 +97,8 @@ public class ApiEndpointScanner implements ApplicationRunner {
             Map.entry("Ocr", "解析引擎"),
             Map.entry("Oidc", "单点登录"),
             Map.entry("Ops", "运维保障"),
-            Map.entry("Project", "工作区"),
-            Map.entry("ProjectFileView", "项目文件"),
+            Map.entry("Workspace", "工作区"),
+            Map.entry("WorkspaceFileView", "项目文件"),
             Map.entry("Provider", "模型供应商"),
             Map.entry("Credential", "工作流凭据"),
             Map.entry("Notification", "站内通知"),
@@ -631,7 +631,7 @@ public class ApiEndpointScanner implements ApplicationRunner {
      * 注意 {@code Auth} 里若混入受控端点（如自助改密），A2 标注扫描时按端点单独标，不受本豁免影响。
      */
     private static final Set<String> PUBLIC_CONTROLLER_KEYS = Set.of(
-            "Share", "Scim", "Auth", "Oidc", "Saml", "ProjectFileView",
+            "Share", "Scim", "Auth", "Oidc", "Saml", "WorkspaceFileView",
             "SandboxToolCallback", "ToolInventory");
 
     /** 端点级公开豁免（与 isPublicUserEndpoint 白名单里的公开只读/公开写入口一一对应） */

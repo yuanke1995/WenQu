@@ -7,10 +7,10 @@ import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.AgentMapper;
 import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.Workspace;
 import com.wenqu.ai.model.ScheduledJob;
 import com.wenqu.ai.service.agents.PlatformAgentLookup;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -32,7 +32,7 @@ class ScheduledJobBodyApplier {
     private static final String NOTIFY_FAILURE = "failure";
     private static final String NOTIFY_NONE = "none";
 
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
     private final AgentMapper agentMapper;
     private final PlatformAgentLookup platformAgentLookup;
 
@@ -40,7 +40,7 @@ class ScheduledJobBodyApplier {
         Map<String, Object> input = body == null ? Map.of() : body;
         applyName(job, input, creating);
         applyPrompt(job, input, creating);
-        applyProject(job, input, creating);
+        applyWorkspace(job, input, creating);
         applyCron(job, input, creating);
         applyAgent(job, input);
         applyModelRef(job, input);
@@ -76,14 +76,14 @@ class ScheduledJobBodyApplier {
         }
     }
 
-    private void applyProject(ScheduledJob job, Map<String, Object> body, boolean creating) {
-        Object projectId = body.get("projectId");
-        if (!creating && projectId == null) {
+    private void applyWorkspace(ScheduledJob job, Map<String, Object> body, boolean creating) {
+        Object workspaceId = body.get("workspaceId");
+        if (!creating && workspaceId == null) {
             return;
         }
-        String pid = str(projectId).trim();
+        String pid = str(workspaceId).trim();
         if (pid.isEmpty()) {
-            job.setProjectId(null);
+            job.setWorkspaceId(null);
             return;
         }
         // fail-loud：绑一个不属于自己的工作区，等于让任务往别人的目录里写东西
@@ -91,16 +91,16 @@ class ScheduledJobBodyApplier {
             throw new BizException("工作区不存在或不属于你：" + pid);
         }
         // 归档=收工：不给已归档的工作区塞新任务（恢复后再绑）
-        assertProjectActive(job.getUid(), pid);
-        job.setProjectId(pid);
+        assertWorkspaceActive(job.getUid(), pid);
+        job.setWorkspaceId(pid);
     }
 
-    private void assertProjectActive(String uid, String projectId) {
-        if (projectId == null || projectId.isBlank()) {
+    private void assertWorkspaceActive(String uid, String workspaceId) {
+        if (workspaceId == null || workspaceId.isBlank()) {
             return;
         }
-        Project p = projectService.ownedOrNull(uid, projectId);
-        if (p != null && Project.STATUS_ARCHIVED.equals(p.getStatus())) {
+        Workspace p = projectService.ownedOrNull(uid, workspaceId);
+        if (p != null && Workspace.STATUS_ARCHIVED.equals(p.getStatus())) {
             throw new BizException("工作区已归档：恢复后才能新建/启用归属它的任务");
         }
     }

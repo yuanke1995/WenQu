@@ -66,7 +66,7 @@ public record WorkflowVo(
         @Schema(description = "更新时间")
         LocalDateTime updateTime,
         @Schema(description = "归属工作区 ID（未挂工作区为 null）")
-        String projectId) {
+        String workspaceId) {
 
     /** 从实体映射为响应视图。 */
     public static WorkflowVo from(Workflow w) {
@@ -99,6 +99,6 @@ public record WorkflowVo(
                 w.getCallbackSecretSet(),
                 w.getCreateTime(),
                 w.getUpdateTime(),
-                w.getProjectId());
+                w.getWorkspaceId());
     }
 }

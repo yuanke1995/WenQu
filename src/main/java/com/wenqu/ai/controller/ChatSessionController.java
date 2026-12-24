@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.dto.ChatSessionBatchDeleteRequest;
 import com.wenqu.ai.dto.ChatSessionFlagRequest;
-import com.wenqu.ai.dto.ChatSessionProjectRequest;
+import com.wenqu.ai.dto.ChatSessionWorkspaceRequest;
 import com.wenqu.ai.dto.ChatSessionRenameRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SessionPage;
@@ -44,9 +44,9 @@ public class ChatSessionController {
             @Parameter(description = "每页条数（默认 10，上限 100）")
             @RequestParam(value = "size", required = false, defaultValue = "10") int size,
             @Parameter(description = "工作区过滤（可选）：工作区 id；传 __unassigned__ 只看没挂工作区的存量会话；不传=全部")
-            @RequestParam(value = "projectId", required = false) String projectId,
+            @RequestParam(value = "workspaceId", required = false) String workspaceId,
             HttpServletRequest httpRequest) {
-        return sessionWebService.listSessions(keyword, cursor, size, projectId);
+        return sessionWebService.listSessions(keyword, cursor, size, workspaceId);
     }
 
     @GetMapping("/sessions/delta")
@@ -80,9 +80,9 @@ public class ChatSessionController {
     }
 
     @PutMapping("/session/{sessionId}/project")
-    public ResultJson<Void> moveSessionProject(@PathVariable("sessionId") String sessionId,
-                                         @RequestBody ChatSessionProjectRequest body) {
-        return sessionWebService.moveSessionProject(sessionId, body);
+    public ResultJson<Void> moveSessionWorkspace(@PathVariable("sessionId") String sessionId,
+                                         @RequestBody ChatSessionWorkspaceRequest body) {
+        return sessionWebService.moveSessionWorkspace(sessionId, body);
     }
 
     @GetMapping("/session/{sessionId}")
@@ -109,8 +109,9 @@ public class ChatSessionController {
     }
 
     @PostMapping("/session/new")
-    public ResultJson<SessionNewVo> newSession(@RequestParam(value = "projectId", required = false) String projectId,
-                                 HttpServletRequest httpRequest) {
-        return sessionWebService.newSession(projectId);
+    public ResultJson<SessionNewVo> newSession(
+            @RequestParam(value = "workspaceId", required = false) String workspaceId,
+            HttpServletRequest httpRequest) {
+        return sessionWebService.newSession(workspaceId);
     }
 }

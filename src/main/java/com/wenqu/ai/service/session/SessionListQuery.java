@@ -58,17 +58,17 @@ public class SessionListQuery {
     /**
      * 会话列表（带工作区过滤）。
      *
-     * @param projectId 可选：只看某个工作区的会话；{@code null}=不限。工作区不是权限边界，只是归属与过滤维度。
+     * @param workspaceId 可选：只看某个工作区的会话；{@code null}=不限。工作区不是权限边界，只是归属与过滤维度。
      *                  每用户那个 conversation 工作区的 id 就是侧栏「快速对话」的过滤值。
      */
-    public SessionPage listSessions(String userId, String keyword, String cursor, int size, String projectId) {
+    public SessionPage listSessions(String userId, String keyword, String cursor, int size, String workspaceId) {
         final String uid = requireUser(userId);
         final long serverTime = System.currentTimeMillis();
         final int pageSize = Math.max(1, Math.min(size, 100));
         final String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
-        Map<String, Long> groupCounts = countGroups(uid, kw, projectId);
+        Map<String, Long> groupCounts = countGroups(uid, kw, workspaceId);
         List<SessionInfo> items = new ArrayList<>();
-        List<Session> rows = pageRows(new PageInput(uid, kw, cursor, pageSize, projectId, items));
+        List<Session> rows = pageRows(new PageInput(uid, kw, cursor, pageSize, workspaceId, items));
         boolean hasMore = rows.size() > pageSize;
         if (hasMore){ rows = rows.subList(0, pageSize); }
         rows.forEach(s -> items.add(toInfo(s)));
@@ -80,8 +80,8 @@ public class SessionListQuery {
     }
 
     /** 分组计数：窄列查询（is_pinned/update_time/message_count）+ Java 分桶，一次查询覆盖全部桶。 */
-    private Map<String, Long> countGroups(String uid, String kw, String projectId) {
-        LambdaQueryWrapper<Session> countQ = baseWrapper(uid, kw, projectId);
+    private Map<String, Long> countGroups(String uid, String kw, String workspaceId) {
+        LambdaQueryWrapper<Session> countQ = baseWrapper(uid, kw, workspaceId);
         countQ.select(Session::getIsPinned, Session::getUpdateTime, Session::getMessageCount);
         LocalDateTime startOfToday = LocalDateTime.now().toLocalDate().atStartOfDay();
         LocalDateTime weekStart = startOfToday.minusDays(6);
@@ -104,7 +104,7 @@ public class SessionListQuery {
         return groupCounts;
     }
 
-    private record PageInput(String uid, String kw, String cursor, int pageSize, String projectId,
+    private record PageInput(String uid, String kw, String cursor, int pageSize, String workspaceId,
                              List<SessionInfo> items) {
     }
 
@@ -114,15 +114,15 @@ public class SessionListQuery {
         String kw = in.kw();
         String cursor = in.cursor();
         int pageSize = in.pageSize();
-        String projectId = in.projectId();
+        String workspaceId = in.workspaceId();
         List<SessionInfo> items = in.items();
         if (cursor == null || cursor.isBlank()) {
-            LambdaQueryWrapper<Session> pinnedQ = baseWrapper(uid, kw, projectId);
+            LambdaQueryWrapper<Session> pinnedQ = baseWrapper(uid, kw, workspaceId);
             pinnedQ.eq(Session::getIsPinned, 1)
                     .orderByDesc(Session::getUpdateTime);
             sessionMapper.selectList(pinnedQ).forEach(s -> items.add(toInfo(s)));
         }
-        LambdaQueryWrapper<Session> pageQ = baseWrapper(uid, kw, projectId);
+        LambdaQueryWrapper<Session> pageQ = baseWrapper(uid, kw, workspaceId);
         pageQ.eq(Session::getIsPinned, 0);
         if (cursor != null && !cursor.isBlank()) {
             PageCursor c = decodeCursor(cursor);
@@ -162,7 +162,7 @@ public class SessionListQuery {
      *  第二页之后，侧栏整页"暂无会话"而组头计数正常。空会话的复用由
      *  {@code createOrReuseEmptySession} 在服务端管理，不依赖列表返回空会话。 */
     public LambdaQueryWrapper<Session> baseWrapper(String uid, String kw,
-                                                    String projectId) {
+                                                    String workspaceId) {
         LambdaQueryWrapper<Session> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Session::getUserId, uid);
         // 主列表只看未归档的会话：归档会话收敛到个人设置「归档管理」，不占侧栏
@@ -171,8 +171,8 @@ public class SessionListQuery {
         wrapper.ne(Session::getKind, SessionService.KIND_TEAM);
         wrapper.gt(Session::getMessageCount, 0);
         // 工作区过滤（可选）：按 workspace id 精确匹配（conversation 工作区的 id 就是「快速对话」）。
-        if (projectId != null && !projectId.isBlank()) {
-            wrapper.eq(Session::getProjectId, projectId);
+        if (workspaceId != null && !workspaceId.isBlank()) {
+            wrapper.eq(Session::getWorkspaceId, workspaceId);
         }
         if (kw != null) {
             String esc = escapeLikeWildcard(kw);
@@ -284,7 +284,7 @@ public class SessionListQuery {
             info.setAgentId(s.getAgentId());
             info.setAgentName(s.getAgentName() == null ? "" : s.getAgentName());
         }
-        info.setProjectId(s.getProjectId());
+        info.setWorkspaceId(s.getWorkspaceId());
         info.setModel(s.getModel() == null ? "" : s.getModel());
         info.setPermissionPreset(s.getPermissionPreset());
         // 这一列存的是某次点选留下的引用，而它随时可能变成不能用（供应商停用、模型被移除）：

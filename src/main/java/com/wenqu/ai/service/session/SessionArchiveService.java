@@ -18,7 +18,7 @@ import com.wenqu.ai.mapper.SessionShareMapper;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.model.User;
 import com.wenqu.ai.model.SessionShare;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.vo.session.SessionArchivePageVo;
 import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.util.RequestUser;
@@ -53,7 +53,7 @@ public class SessionArchiveService {
     private final TransactionTemplate transactionTemplate;
     private final SessionListQuery listQuery;
     private final UserMapper userMapper;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
 
     /** 归属校验：归档/恢复/永久删除都只对本人会话生效（与 SessionRowSupport.assertOwned 同口径）。 */
     private Session assertOwned(String sessionId, String userId) {
@@ -121,7 +121,7 @@ public class SessionArchiveService {
                     info.setArchivedTime(s.getArchivedTime());
                     return info;
                 }).toList();
-        fillProjectNames(items);
+        fillWorkspaceNames(items);
         boolean hasMore = items.size() == pageSize;
         return new SessionArchivePageVo(items, hasMore, hasMore ? offset + pageSize : null);
     }
@@ -135,10 +135,10 @@ public class SessionArchiveService {
     }
 
     /** 批量补工作区名（一次 IN 查询；查询失败按无名字降级，分组落「未归类」）。 */
-    private void fillProjectNames(List<SessionInfo> items) {
+    private void fillWorkspaceNames(List<SessionInfo> items) {
         Set<String> ids = new LinkedHashSet<>();
         for (SessionInfo info : items) {
-            String pid = info.getProjectId();
+            String pid = info.getWorkspaceId();
             if (pid != null && !pid.isBlank()){ ids.add(pid); }
         }
         if (ids.isEmpty()){ return; }
@@ -150,8 +150,8 @@ public class SessionArchiveService {
             return;
         }
         for (SessionInfo info : items) {
-            String pid = info.getProjectId();
-            if (pid != null && !pid.isBlank()){ info.setProjectName(names.get(pid)); }
+            String pid = info.getWorkspaceId();
+            if (pid != null && !pid.isBlank()){ info.setWorkspaceName(names.get(pid)); }
         }
     }
 

@@ -19,7 +19,7 @@ import static org.mockito.Mockito.when;
 import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.service.sandbox.SandboxProcService;
 import com.wenqu.ai.service.session.SessionProcService;
 import com.wenqu.ai.service.session.SessionService;
@@ -34,7 +34,7 @@ import com.wenqu.ai.vo.session.SessionProcSideVo;
 class SessionProcServiceTest {
 
     private SessionService sessionService;
-    private ProjectService projectService;
+    private WorkspaceService projectService;
     private SandboxProcService sandboxProcService;
     private ConfigService configService;
     private ExecutorRegistry registry;
@@ -47,7 +47,7 @@ class SessionProcServiceTest {
     @BeforeEach
     void setUp() {
         sessionService = mock(SessionService.class);
-        projectService = mock(ProjectService.class);
+        projectService = mock(WorkspaceService.class);
         sandboxProcService = mock(SandboxProcService.class);
         configService = mock(ConfigService.class);
         registry = mock(ExecutorRegistry.class);

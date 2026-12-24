@@ -7,7 +7,7 @@
       <button class="app-btn ghost small wf-tb-back" @click="$emit('back')"><arrow-left-outlined /> 返回</button>
       <a-input v-model:value="name" class="wf-name" :maxlength="100" :disabled="readonly" placeholder="工作流名称" @change="dirty = true" />
       <!-- 归属工作区：选上之后，这个工作区页的「自动化 → 工作流」才列得到它（运行记录与产物也跟着进去） -->
-      <a-select v-model:value="projectId" class="wf-ws" :disabled="readonly" allow-clear
+      <a-select v-model:value="workspaceId" class="wf-ws" :disabled="readonly" allow-clear
                 placeholder="不挂工作区" :options="workspaceOptions" @change="dirty = true" />
       <div class="wf-tb-status">
         <span class="wf-dot" :class="dirty ? 'dot-dirty' : 'dot-saved'" />
@@ -163,7 +163,7 @@ const nodes = ref([])
 const edges = ref([])
 const name = ref('')
 /** 归属工作区：空 = 不挂。保存时总带上当前值——载入时已从详情回填，不会把已有归属冲掉 */
-const projectId = ref('')
+const workspaceId = ref('')
 const workspaces = ref([])
 const workspaceOptions = computed(() => workspaces.value
   .filter(p => p.purpose !== 'conversation' && !p.isConversation)
@@ -448,11 +448,11 @@ async function doSave() {
     }
     if (workflowId.value) {
       await updateWorkflow(workflowId.value, {
-        name: name.value.trim(), dsl: dslText, projectId: projectId.value || ''
+        name: name.value.trim(), dsl: dslText, workspaceId: workspaceId.value || ''
       })
     } else {
       const r = await createWorkflow({
-        name: name.value.trim(), dsl: dslText, projectId: projectId.value || ''
+        name: name.value.trim(), dsl: dslText, workspaceId: workspaceId.value || ''
       })
       workflowId.value = r.data.id
     }
@@ -525,7 +525,7 @@ async function load() {
     const r = await getWorkflow(workflowId.value)
     const row = r.data || {}
     name.value = row.name || ''
-    projectId.value = row.projectId || ''
+    workspaceId.value = row.workspaceId || ''
     publishedVersion.value = row.publishedVersion == null ? null : row.publishedVersion
     const dsl = safeParse(row.dsl) || { nodes: [], edges: [] }
     loadGraph(dsl)

@@ -81,8 +81,8 @@ final class WorkflowRunEntryHost implements WorkflowRunEntryService.Host {
     }
 
     @Override
-    public void assertProjectActive(Workflow row) {
-        assembler.assertProjectActive(row);
+    public void assertWorkspaceActive(Workflow row) {
+        assembler.assertWorkspaceActive(row);
     }
 
     @Override

@@ -8,11 +8,11 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.executor.ExecutorService;
-import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.Workspace;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.service.sandbox.SandboxProcService;
 import com.wenqu.ai.vo.session.SessionProcKillVo;
 import com.wenqu.ai.vo.session.SessionProcListVo;
@@ -48,7 +48,7 @@ public class SessionProcService {
     private static final int MAX_SWEEP_DEVICES = 4;
 
     private final SessionService sessionService;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
     private final SandboxProcService sandboxProcService;
     private final ConfigService configService;
     private final ExecutorRegistry executorRegistry;
@@ -326,8 +326,8 @@ public class SessionProcService {
      * 换成「所有在线设备」会去问一台根本没跑过这条会话的电脑（拿到的只能是空）。
      */
     private List<String> localExecutors(Session session, String uid) {
-        Project boundProject = projectService.projectOfSession(session.getId());
-        if (boundProject != null && projectService.isSshAlias(boundProject)){ return List.of(); }
+        Workspace boundWorkspace = projectService.projectOfSession(session.getId());
+        if (boundWorkspace != null && projectService.isSshAlias(boundWorkspace)){ return List.of(); }
         String bound = boundExecutor(session);
         if (bound != null) {
             return executorRegistry.online(bound) ? List.of(bound) : List.of();
@@ -337,8 +337,8 @@ public class SessionProcService {
 
     /** 停止动作要能区分「不在线」与「没登记过」：这里把绑定的那台留着，离线由调用方如实报。 */
     private List<String> killTargets(Session session, String uid) {
-        Project boundProject = projectService.projectOfSession(session.getId());
-        if (boundProject != null && projectService.isSshAlias(boundProject)){ return List.of(); }
+        Workspace boundWorkspace = projectService.projectOfSession(session.getId());
+        if (boundWorkspace != null && projectService.isSshAlias(boundWorkspace)){ return List.of(); }
         String bound = boundExecutor(session);
         if (bound != null){ return belongs(uid, bound) ? List.of(bound) : List.of(); }
         return onlineExecutors(uid);
@@ -346,8 +346,8 @@ public class SessionProcService {
 
     private String boundExecutor(Session session) {
         if (session == null){ return null; }
-        Project project = projectService.projectOfSession(session.getId());
-        if (project != null && !Project.PURPOSE_CONVERSATION.equals(project.getPurpose())) {
+        Workspace project = projectService.projectOfSession(session.getId());
+        if (project != null && !Workspace.PURPOSE_CONVERSATION.equals(project.getPurpose())) {
             String ex = project.getExecutorId();
             return ex == null || ex.isBlank() ? null : ex;
         }

@@ -53,7 +53,7 @@ export const useSessionLifecycle = ({
   const takeNewChatIntent = () => {
     const intent = sessionStore.newChatIntent
     sessionStore.newChatIntent = null
-    return intent || { projectId: null, agentId: null }
+    return intent || { workspaceId: null, agentId: null }
   }
 
   return { retryHistory, creatingSession, workspaceEpoch, createNewSession,

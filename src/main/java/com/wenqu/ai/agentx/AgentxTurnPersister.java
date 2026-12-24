@@ -11,7 +11,7 @@ import com.wenqu.ai.agentx.turn.TurnTranscriptRecorder;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.agents.ArtifactService;
 import com.wenqu.ai.service.goal.GoalService;
-import com.wenqu.ai.service.project.ProjectTurnChangesService;
+import com.wenqu.ai.service.workspace.WorkspaceTurnChangesService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.webhook.AgentWebhookService;
 import com.wenqu.ai.util.TurnBlocks;
@@ -32,7 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class AgentxTurnPersister {
 
-    private final ProjectTurnChangesService turnChangeService;
+    private final WorkspaceTurnChangesService turnChangeService;
     private final AgentxTurnUsage turnUsage;
     private final TurnPersister persister;
     private final ArtifactService artifactService;

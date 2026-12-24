@@ -47,7 +47,7 @@ class ScheduledJobDispatcher {
             if (handleExpired(job, now)) {
                 continue;
             }
-            if (crudService.isProjectArchived(job.getProjectId())) {
+            if (crudService.isWorkspaceArchived(job.getWorkspaceId())) {
                 skipArchived(job);
                 continue;
             }
@@ -112,7 +112,7 @@ class ScheduledJobDispatcher {
     /** 手动立即执行（异步：执行可能持续几十秒，接口立即返回，状态看执行历史） */
     ScheduledJobVo runNow(String uid, String jobId) {
         ScheduledJob job = crudService.mustOwn(uid, jobId);
-        crudService.assertProjectActive(job.getUid(), job.getProjectId());
+        crudService.assertWorkspaceActive(job.getUid(), job.getWorkspaceId());
         if (job.getEndAt() != null && !job.getEndAt().isAfter(LocalDateTime.now())) {
             throw new BizException("任务已到期，请先修改到期时间");
         }

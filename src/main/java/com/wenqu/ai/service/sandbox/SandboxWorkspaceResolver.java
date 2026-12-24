@@ -3,11 +3,11 @@ package com.wenqu.ai.service.sandbox;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import com.wenqu.ai.model.Project;
-import com.wenqu.ai.model.ProjectRoot;
+import com.wenqu.ai.model.Workspace;
+import com.wenqu.ai.model.WorkspaceRoot;
 import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.project.EffectiveWorkspace;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.EffectiveWorkspace;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.service.session.SessionWorkspaceService;
 
 /**
@@ -15,11 +15,11 @@ import com.wenqu.ai.service.session.SessionWorkspaceService;
  */
 class SandboxWorkspaceResolver {
 
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
     private final ConfigService configService;
     private final SessionWorkspaceService sessionWorkspace;
 
-    SandboxWorkspaceResolver(ProjectService projectService, ConfigService configService,
+    SandboxWorkspaceResolver(WorkspaceService projectService, ConfigService configService,
                              SessionWorkspaceService sessionWorkspace) {
         this.projectService = projectService;
         this.configService = configService;
@@ -73,15 +73,15 @@ class SandboxWorkspaceResolver {
         if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()) {
             return null;
         }
-        Project bound = projectService.projectOfSession(sessionId);
-        if (bound != null && !Project.PURPOSE_CONVERSATION.equals(bound.getPurpose())) {
+        Workspace bound = projectService.projectOfSession(sessionId);
+        if (bound != null && !Workspace.PURPOSE_CONVERSATION.equals(bound.getPurpose())) {
             return explicitWorkspace(sessionId, uid, bound);
         }
         return conversationWorkspace(sessionId, uid, wantsSandbox);
     }
 
-    private EffectiveWorkspace explicitWorkspace(String sessionId, String uid, Project bound) {
-        List<ProjectRoot> roots = new ArrayList<>(projectService.rootsOf(bound));
+    private EffectiveWorkspace explicitWorkspace(String sessionId, String uid, Workspace bound) {
+        List<WorkspaceRoot> roots = new ArrayList<>(projectService.rootsOf(bound));
         roots.sort(Comparator.comparing(r -> r.getPath() == null ? "" : r.getPath()));
         String primary = primaryOf(roots);
         List<String> paths = pathsOf(roots);
@@ -92,14 +92,14 @@ class SandboxWorkspaceResolver {
                 projectService.executorIdOf(bound), null, false, null, bound.getName());
     }
 
-    private static String primaryOf(List<ProjectRoot> roots) {
+    private static String primaryOf(List<WorkspaceRoot> roots) {
         String primary = null;
-        for (ProjectRoot r : roots) {
+        for (WorkspaceRoot r : roots) {
             if (r.getPath() == null || r.getPath().isBlank()) {
                 continue;
             }
             if (primary == null && r.getPrimaryRoot() != null
-                    && r.getPrimaryRoot() == ProjectRoot.PRIMARY) {
+                    && r.getPrimaryRoot() == WorkspaceRoot.PRIMARY) {
                 primary = r.getPath();
             }
         }
@@ -109,9 +109,9 @@ class SandboxWorkspaceResolver {
         return primary;
     }
 
-    private static List<String> pathsOf(List<ProjectRoot> roots) {
+    private static List<String> pathsOf(List<WorkspaceRoot> roots) {
         List<String> paths = new ArrayList<>();
-        for (ProjectRoot r : roots) {
+        for (WorkspaceRoot r : roots) {
             if (r.getPath() == null || r.getPath().isBlank()) {
                 continue;
             }
@@ -120,13 +120,13 @@ class SandboxWorkspaceResolver {
         return paths;
     }
 
-    private String explicitKeyOf(Project bound, List<ProjectRoot> roots) {
+    private String explicitKeyOf(Workspace bound, List<WorkspaceRoot> roots) {
         String exec = String.valueOf(projectService.executorIdOf(bound));
         StringBuilder k = new StringBuilder("project:").append(bound.getId())
                 .append("|exec=").append(exec);
-        for (ProjectRoot r : roots) {
+        for (WorkspaceRoot r : roots) {
             k.append('|').append(r.getPath() == null ? "" : r.getPath())
-                    .append(r.getPrimaryRoot() != null && r.getPrimaryRoot() == ProjectRoot.PRIMARY ? "*" : "");
+                    .append(r.getPrimaryRoot() != null && r.getPrimaryRoot() == WorkspaceRoot.PRIMARY ? "*" : "");
         }
         return k.toString();
     }

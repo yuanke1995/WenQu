@@ -10,13 +10,13 @@ import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.ScheduledRunMapper;
 import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.Workspace;
 import com.wenqu.ai.model.ScheduledJob;
 import com.wenqu.ai.model.ScheduledRun;
 import com.wenqu.ai.vo.schedule.ScheduledJobHealthVo;
 import com.wenqu.ai.vo.schedule.ScheduledJobVo;
 import com.wenqu.ai.vo.schedule.ScheduledRunVo;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -33,7 +33,7 @@ class ScheduledJobViewAssembler {
     private static final String NOTIFY_ALL = "all";
 
     private final ScheduledRunMapper runMapper;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
     private final ScheduledJobBodyApplier bodyApplier;
 
     /** 一次拉取本用户所有任务的最近执行记录，按任务分组；避免列表逐卡查一次（N+1） */
@@ -54,15 +54,15 @@ class ScheduledJobViewAssembler {
         return out;
     }
 
-    /** 任务归属的工作区名（列表展示 chip 用）；按 projectId 去重查询 */
-    Map<String, String> projectNames(List<ScheduledJob> jobs) {
+    /** 任务归属的工作区名（列表展示 chip 用）；按 workspaceId 去重查询 */
+    Map<String, String> workspaceNames(List<ScheduledJob> jobs) {
         Map<String, String> out = new HashMap<>();
         for (ScheduledJob job : jobs) {
-            String pid = job.getProjectId();
+            String pid = job.getWorkspaceId();
             if (pid == null || pid.isBlank() || out.containsKey(pid)) {
                 continue;
             }
-            Project p = projectService.byId(pid);
+            Workspace p = projectService.byId(pid);
             out.put(pid, p == null ? null : p.getName());
         }
         return out;
@@ -156,13 +156,13 @@ class ScheduledJobViewAssembler {
      * 任务视图：实体字段 + 上次执行明细 + 近 7 天健康度。
      * <p>{@code runs == null} 表示这条路径不带执行态（新建/更新/启停的回包），此时两字段不出现。
      */
-    ScheduledJobVo toVo(ScheduledJob job, Map<String, String> projectNames, List<ScheduledRun> runs,
+    ScheduledJobVo toVo(ScheduledJob job, Map<String, String> workspaceNames, List<ScheduledRun> runs,
                         Set<String> runningJobs) {
         Agent agent = job.getAgentId() == null ? null : bodyApplier.resolveAgent(job.getAgentId());
         boolean live = runningJobs.contains(job.getId());
         return new ScheduledJobVo(
-                job.getProjectId() == null ? "" : job.getProjectId(),
-                job.getProjectId() == null ? null : projectNames.get(job.getProjectId()),
+                job.getWorkspaceId() == null ? "" : job.getWorkspaceId(),
+                job.getWorkspaceId() == null ? null : workspaceNames.get(job.getWorkspaceId()),
                 job.getId(),
                 job.getName(),
                 job.getPrompt(),

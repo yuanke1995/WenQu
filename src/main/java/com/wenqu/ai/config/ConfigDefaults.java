@@ -250,7 +250,7 @@ public final class ConfigDefaults {
     public static final int HTTP_TOOL_TIMEOUT_MS = 60_000;
 
     // ---- 沙盒 ----
-    public static final int SANDBOX_PROJECT_UPLOAD_MAX_MB = 256;
+    public static final int SANDBOX_WORKSPACE_UPLOAD_MAX_MB = 256;
 
     // ---- 通知 ----
     public static final int NOTIFICATION_TURN_MIN_SECONDS = 60;

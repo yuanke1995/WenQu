@@ -10,14 +10,14 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.ScheduledJobMapper;
 import com.wenqu.ai.mapper.ScheduledRunMapper;
-import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.Workspace;
 import com.wenqu.ai.model.ScheduledJob;
 import com.wenqu.ai.model.ScheduledRun;
 import com.wenqu.ai.vo.schedule.ScheduledJobBriefVo;
 import com.wenqu.ai.vo.schedule.ScheduledJobVo;
 import com.wenqu.ai.vo.schedule.ScheduledRunVo;
 import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -37,7 +37,7 @@ class ScheduledJobCrudService {
     private final ScheduledJobMapper jobMapper;
     private final ScheduledRunMapper runMapper;
     private final ConfigService configService;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
     private final ScheduledJobBodyApplier bodyApplier;
     private final ScheduledJobViewAssembler viewAssembler;
     private final ScheduledJobRuntimeState runtimeState;
@@ -47,22 +47,22 @@ class ScheduledJobCrudService {
         return list(uid, null);
     }
 
-    /** 按工作区过滤（projectId 为空 = 全部）；工作区页据此显示「这个工作区会自己跑的任务」 */
-    List<ScheduledJobVo> list(String uid, String projectId) {
+    /** 按工作区过滤（workspaceId 为空 = 全部）；工作区页据此显示「这个工作区会自己跑的任务」 */
+    List<ScheduledJobVo> list(String uid, String workspaceId) {
         LambdaQueryWrapper<ScheduledJob> q = new LambdaQueryWrapper<ScheduledJob>()
                 .eq(ScheduledJob::getUid, uid)
                 .eq(ScheduledJob::getDeleted, 0)
                 .orderByDesc(ScheduledJob::getCreateTime);
-        if (projectId != null && !projectId.isBlank()) {
-            q.eq(ScheduledJob::getProjectId, projectId);
+        if (workspaceId != null && !workspaceId.isBlank()) {
+            q.eq(ScheduledJob::getWorkspaceId, workspaceId);
         }
         List<ScheduledJob> jobs = jobMapper.selectList(q);
         Map<String, List<ScheduledRun>> runsByJob = viewAssembler.recentRuns(uid, jobs);
-        Map<String, String> projectNames = viewAssembler.projectNames(jobs);
+        Map<String, String> workspaceNames = viewAssembler.workspaceNames(jobs);
         List<ScheduledJobVo> out = new ArrayList<>(jobs.size());
         for (ScheduledJob job : jobs) {
             List<ScheduledRun> runs = runsByJob.getOrDefault(job.getId(), List.of());
-            out.add(viewAssembler.toVo(job, projectNames, runs, runtimeState.runningJobs()));
+            out.add(viewAssembler.toVo(job, workspaceNames, runs, runtimeState.runningJobs()));
         }
         return out;
     }
@@ -184,7 +184,7 @@ class ScheduledJobCrudService {
         ScheduledJob job = mustOwn(uid, id);
         if (enabled) {
             // 归档区里不让启用：否则「归档=收工」又被戳个洞
-            assertProjectActive(job.getUid(), job.getProjectId());
+            assertWorkspaceActive(job.getUid(), job.getWorkspaceId());
         }
         job.setEnabled(enabled ? 1 : 0);
         job.setNextRunAt(enabled
@@ -204,12 +204,12 @@ class ScheduledJobCrudService {
      * <p>只停「归档那一刻还开着」的任务；用户自己停用的不碰——恢复时也只还原这一批，
      * 不会把用户特意停掉的任务擅自放跑。
      */
-    void pauseByArchive(String projectId) {
-        if (projectId == null || projectId.isBlank()) {
+    void pauseByArchive(String workspaceId) {
+        if (workspaceId == null || workspaceId.isBlank()) {
             return;
         }
         List<ScheduledJob> jobs = jobMapper.selectList(new LambdaQueryWrapper<ScheduledJob>()
-                .eq(ScheduledJob::getProjectId, projectId)
+                .eq(ScheduledJob::getWorkspaceId, workspaceId)
                 .eq(ScheduledJob::getDeleted, 0)
                 .eq(ScheduledJob::getEnabled, 1));
         for (ScheduledJob j : jobs) {
@@ -221,7 +221,7 @@ class ScheduledJobCrudService {
                     .set(ScheduledJob::getNextRunAt, null));
         }
         if (!jobs.isEmpty()) {
-            log.info("[SCHEDULED] 工作区归档，联动停用 {} 个定时任务 project={}", jobs.size(), projectId);
+            log.info("[SCHEDULED] 工作区归档，联动停用 {} 个定时任务 project={}", jobs.size(), workspaceId);
         }
     }
 
@@ -229,12 +229,12 @@ class ScheduledJobCrudService {
      * 恢复工作区时还原被归档停用的任务（按快照标记）。
      * <p>下次执行时刻从「现在」重算——归档期间错过的轮次不补跑（与手动启停同口径）。
      */
-    void resumeByArchive(String projectId) {
-        if (projectId == null || projectId.isBlank()) {
+    void resumeByArchive(String workspaceId) {
+        if (workspaceId == null || workspaceId.isBlank()) {
             return;
         }
         List<ScheduledJob> jobs = jobMapper.selectList(new LambdaQueryWrapper<ScheduledJob>()
-                .eq(ScheduledJob::getProjectId, projectId)
+                .eq(ScheduledJob::getWorkspaceId, workspaceId)
                 .eq(ScheduledJob::getDeleted, 0)
                 .eq(ScheduledJob::getPausedByArchive, 1));
         for (ScheduledJob j : jobs) {
@@ -246,28 +246,28 @@ class ScheduledJobCrudService {
                     .set(ScheduledJob::getNextRunAt, next));
         }
         if (!jobs.isEmpty()) {
-            log.info("[SCHEDULED] 工作区恢复，还原 {} 个被归档停用的定时任务 project={}", jobs.size(), projectId);
+            log.info("[SCHEDULED] 工作区恢复，还原 {} 个被归档停用的定时任务 project={}", jobs.size(), workspaceId);
         }
     }
 
     /** 用户态校验：工作区已归档则抛可读错误（请求线程里用，身份取登录用户） */
-    void assertProjectActive(String uid, String projectId) {
-        if (projectId == null || projectId.isBlank()) {
+    void assertWorkspaceActive(String uid, String workspaceId) {
+        if (workspaceId == null || workspaceId.isBlank()) {
             return;
         }
-        Project p = projectService.ownedOrNull(uid, projectId);
-        if (p != null && Project.STATUS_ARCHIVED.equals(p.getStatus())) {
+        Workspace p = projectService.ownedOrNull(uid, workspaceId);
+        if (p != null && Workspace.STATUS_ARCHIVED.equals(p.getStatus())) {
             throw new BizException("工作区已归档：恢复后才能新建/启用归属它的任务");
         }
     }
 
     /** 服务端态判定：调度线程里没有登录身份，按 id 直查（归档时 pauseByArchive 已停用，这里是防御网） */
-    boolean isProjectArchived(String projectId) {
-        if (projectId == null || projectId.isBlank()) {
+    boolean isWorkspaceArchived(String workspaceId) {
+        if (workspaceId == null || workspaceId.isBlank()) {
             return false;
         }
-        Project p = projectService.byId(projectId);
-        return p != null && Project.STATUS_ARCHIVED.equals(p.getStatus());
+        Workspace p = projectService.byId(workspaceId);
+        return p != null && Workspace.STATUS_ARCHIVED.equals(p.getStatus());
     }
 
     /** 某任务的执行历史（最近 limit 条） */
@@ -294,13 +294,13 @@ class ScheduledJobCrudService {
 
     /** 单任务视图（带最近执行与健康度）。 */
     ScheduledJobVo voOf(String uid, ScheduledJob job) {
-        return viewAssembler.toVo(job, viewAssembler.projectNames(List.of(job)),
+        return viewAssembler.toVo(job, viewAssembler.workspaceNames(List.of(job)),
                 viewAssembler.recentRuns(uid, List.of(job)).getOrDefault(job.getId(), List.of()),
                 runtimeState.runningJobs());
     }
 
     private ScheduledJobBriefVo briefVo(ScheduledJob job) {
-        ScheduledJobVo vo = viewAssembler.toVo(job, viewAssembler.projectNames(List.of(job)), List.of(),
+        ScheduledJobVo vo = viewAssembler.toVo(job, viewAssembler.workspaceNames(List.of(job)), List.of(),
                 runtimeState.runningJobs());
         return vo.brief();
     }

@@ -156,7 +156,7 @@ class TeamInboxLedgerTest {
 
     @Test
     @DisplayName("队列投影：QUEUED 全量 + 最近 APPLIED，正文截断")
-    void queueProjectsQueuedAndApplied() {
+    void queueWorkspacesQueuedAndApplied() {
         TeamInboxItem queued = item("i1", "QUEUED");
         queued.setText("长".repeat(300));
         TeamInboxItem applied = item("i2", "APPLIED");

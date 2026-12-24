@@ -20,7 +20,7 @@
           <div class="row2 field">
             <div>
               <div class="flabel">工作区 <span class="opt">可选</span></div>
-              <a-select v-model:value="form.projectId" allow-clear show-search option-filter-prop="label"
+              <a-select v-model:value="form.workspaceId" allow-clear show-search option-filter-prop="label"
                         placeholder="不属于任何工作区" :options="projectOptions" style="width: 100%" />
             </div>
             <div>

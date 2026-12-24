@@ -136,13 +136,13 @@ export function useSidebarActions(deps) {
       message.error('工作区列表加载失败，暂时无法移动')
     }
   }
-  const doMoveSession = async projectId => {
+  const doMoveSession = async workspaceId => {
     const s = moveTarget.value
     if (!s) return
     moveSaving.value = true
     try {
-      await moveSessionProject(s.id, projectId)
-      message.success(projectId ? '已移动到该工作区' : '已摘掉工作区归属')
+      await moveSessionProject(s.id, workspaceId)
+      message.success(workspaceId ? '已移动到该工作区' : '已摘掉工作区归属')
       moveOpen.value = false
       await loadSessions(undefined, { refreshProjects: true })
     } catch (e) {

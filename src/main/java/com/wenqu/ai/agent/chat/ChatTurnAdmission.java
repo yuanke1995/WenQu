@@ -5,12 +5,12 @@ import org.springframework.stereotype.Component;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.dto.ChatRequest;
-import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.Workspace;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.ops.RateLimitService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.util.RequestUser;
@@ -37,7 +37,7 @@ public class ChatTurnAdmission {
     private final RateLimitService rateLimitService;
     private final ModelRegistryService modelRegistryService;
     private final AgentService agentService;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
 
     /**
      * 入口准入：按用户限频（SYSTEM 落到 IP 维度）→ 单条字数上限。
@@ -97,22 +97,22 @@ public class ChatTurnAdmission {
             }
             // project 工作区里，前端预选的“平台默认智能体”视为未选：用工作区自己的 AGENTS.md；
             // 用户手动选了别的智能体（显式 request.agentId）仍按显式选择。
-            if (def != null && def.getId().equals(agentId) && inProjectWorkspace(sessionId)) { return null; }
+            if (def != null && def.getId().equals(agentId) && isProjectPurposeWorkspace(sessionId)) { return null; }
             return agentId;
         }
         // project 工作区：不选智能体 = 用工作区自己的 .wenqu/AGENTS.md（工作区智能体），
         // 不再落到平台默认智能体（问渠）。conversation 工作区（快速对话）仍走平台默认。
-        if (inProjectWorkspace(sessionId)) { return null; }
+        if (isProjectPurposeWorkspace(sessionId)) { return null; }
         return def != null && agentService.resolveForTurn(def.getId(), null) != null ? def.getId() : null;
     }
 
     /** 会话是否在用户的 project 工作区里（而不是 conversation 快速对话）。 */
-    private boolean inProjectWorkspace(String sessionId) {
+    private boolean isProjectPurposeWorkspace(String sessionId) {
         try {
             Session s = sessionService.sessionById(sessionId);
-            if (s == null || s.getProjectId() == null || s.getProjectId().isBlank()){ return false; }
-            Project p = projectService.byId(s.getProjectId());
-            return p != null && Project.PURPOSE_PROJECT.equals(p.getPurpose());
+            if (s == null || s.getWorkspaceId() == null || s.getWorkspaceId().isBlank()){ return false; }
+            Workspace p = projectService.byId(s.getWorkspaceId());
+            return p != null && Workspace.PURPOSE_WORKSPACE.equals(p.getPurpose());
         } catch (RuntimeException e) {
             return false;
         }

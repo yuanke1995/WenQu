@@ -17,7 +17,7 @@ public record ArtifactRowVo(
         @Schema(description = "来源会话 ID（无来源为 null）") String sessionId,
         @Schema(description = "来源会话标题（会话已删除为 null）") String sessionTitle,
         @Schema(description = "来源会话是否还在") boolean sessionExists,
-        @Schema(description = "所属工作区 ID（null=没挂工作区）") String projectId,
+        @Schema(description = "所属工作区 ID（null=没挂工作区）") String workspaceId,
         @Schema(description = "创建时刻（ISO 字符串）") String createTime,
         @Schema(description = "预计清理时刻（ISO 字符串；保留天数 ≤0 表示永不清理，为 null）") String expireTime,
         @Schema(description = "下载地址（已签名）") String url) {

@@ -3,7 +3,7 @@ package com.wenqu.ai.agentx;
 import java.util.List;
 import java.util.function.BiFunction;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.service.project.EffectiveWorkspace;
+import com.wenqu.ai.service.workspace.EffectiveWorkspace;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
 import lombok.RequiredArgsConstructor;

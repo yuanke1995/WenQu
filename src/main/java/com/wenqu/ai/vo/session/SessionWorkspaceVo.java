@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 /** 当前会话所属工作区摘要（聊天页头部标识用）。 */
 @Schema(description = "会话所属工作区摘要（聊天页头部标识与档位选择器数据源）")
 public record SessionWorkspaceVo(
-        @Schema(description = "工作区 ID（空=没挂工作区）") String projectId,
+        @Schema(description = "工作区 ID（空=没挂工作区）") String workspaceId,
         @Schema(description = "工作区显示名（conversation 工作区显示「快速对话」）") String name,
         @Schema(description = "是否为 conversation 工作区（快速对话）") boolean conversation,
         @Schema(description = "工作区是否已归档（归档后不可运行）") boolean archived,

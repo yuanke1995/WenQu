@@ -50,7 +50,7 @@ final class WorkflowRunEntryService {
         WorkflowDsl parseDsl(String dslText);
 
         /** 归属工作区已归档则不许运行（fail-loud）。 */
-        void assertProjectActive(Workflow row);
+        void assertWorkspaceActive(Workflow row);
 
         /** 建 run 记录（未落库）。 */
         WorkflowRun newRun(NewRunSpec spec);
@@ -185,7 +185,7 @@ final class WorkflowRunEntryService {
     WorkflowRun run(Host host, String id, Map<String, Object> inputs) {
         WorkflowService.Principal p = WorkflowService.Principal.current();
         Workflow row = loadVisible(host, id, p);
-        host.assertProjectActive(row);
+        host.assertWorkspaceActive(row);
         RunTarget t = resolveRunTarget(host, row, p);
         return host.execute(new ExecuteSpec(row, t.dslText(), "manual", p.uid(), null, t.version(),
                 t.dslSource(), inputs, null, null, p, 0));
@@ -198,7 +198,7 @@ final class WorkflowRunEntryService {
     WorkflowRun runAsync(Host host, String id, Map<String, Object> inputs) {
         WorkflowService.Principal p = WorkflowService.Principal.current();
         Workflow row = loadVisible(host, id, p);
-        host.assertProjectActive(row);
+        host.assertWorkspaceActive(row);
         RunTarget t = resolveRunTarget(host, row, p);
         WorkflowDsl dsl = host.parseDsl(t.dslText());   // 入队前解析：坏 DSL 立即报错，不占用队列
         WorkflowRun run = host.newRun(new NewRunSpec(row, t.dslText(), "manual", p.uid(), null,

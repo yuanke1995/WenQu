@@ -76,7 +76,7 @@ final class WorkflowRunExecutor {
         try {
             // 工作区归属：工作流挂工作区时，运行期创建的临时会话要带上同一个工作区 ——
             // 这样运行中产生的产物（presentArtifact / deliver_artifact）才会落进工作区
-            ctx.projectId = row == null ? null : row.getProjectId();
+            ctx.workspaceId = row == null ? null : row.getWorkspaceId();
             WorkflowEngine.checkStartInputs(dsl, ctx.inputs);
             engine.resolveModels(dsl, ctx);
             CompiledGraph compiled = engine.compile(dsl, ctx);

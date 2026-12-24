@@ -9,7 +9,7 @@ import com.wenqu.ai.agentx.team.WenquTeamGateway;
 import com.wenqu.ai.engine.ChatEngine;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.model.Goal;
-import com.wenqu.ai.service.project.EffectiveWorkspace;
+import com.wenqu.ai.service.workspace.EffectiveWorkspace;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
 import io.agentscope.harness.agent.session.AgentSession;
 

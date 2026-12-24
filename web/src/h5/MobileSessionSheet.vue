@@ -116,7 +116,7 @@
   <!-- 移动到工作区：与 PC 侧栏共用的弹窗（antd modal 自带 teleport，压在 sheet 之上） -->
   <MoveToWorkspaceModal v-model:open="moveOpen"
                         :projects="moveProjects"
-                        :current-id="moveTarget ? (moveTarget.projectId || '') : ''"
+                        :current-id="moveTarget ? (moveTarget.workspaceId || '') : ''"
                         title="移动对话到工作区"
                         :note="MOVE_SESSION_NOTE"
                         :saving="moveSaving"
@@ -234,13 +234,13 @@ const openMove = async s => {
     message.error('工作区列表加载失败，暂时无法移动')
   }
 }
-const doMoveSession = async projectId => {
+const doMoveSession = async workspaceId => {
   const s = moveTarget.value
   if (!s) return
   moveSaving.value = true
   try {
-    await moveSessionProject(s.id, projectId)
-    message.success(projectId ? '已移动到该工作区' : '已摘掉工作区归属')
+    await moveSessionProject(s.id, workspaceId)
+    message.success(workspaceId ? '已移动到该工作区' : '已摘掉工作区归属')
     moveOpen.value = false
     menuFor.value = null
     await loadSessions()

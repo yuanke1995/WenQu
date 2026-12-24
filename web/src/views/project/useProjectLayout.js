@@ -91,7 +91,7 @@ export function useProjectLayout({ id, form, router }) {
 
   // ---------- 新建对话 ----------
   const goChat = () => {
-    sessionStore.newChatIntent = { projectId: id.value, agentId: null }
+    sessionStore.newChatIntent = { workspaceId: id.value, agentId: null }
     sessionStore.newChatTick++
     router.push('/chat')
   }

@@ -23,7 +23,7 @@ import lombok.RequiredArgsConstructor;
  * <p>
  * <b>与平台版的差异</b>（照搬语义、按本工程改造，不是逐字对齐）：
  * <ul>
- *   <li>任务可挂工作区（{@code project_id}）：结果会话、产物与沙盒工作目录随之落进该工作区，
+ *   <li>任务可挂工作区（{@code workspace_id}）：结果会话、产物与沙盒工作目录随之落进该工作区，
  *       工作区因此能「自己按时间干活」；工作区被归档时联动停用、恢复时按快照还原；</li>
  *   <li>去掉统一请求队列 + worker 派发，改为直接调问答链路（本工程没有那套队列）；</li>
  *   <li>去掉 tool_approval_mode（本工程没有工具审批机制）；</li>
@@ -57,9 +57,9 @@ public class ScheduledJobService {
         return crudService.list(uid);
     }
 
-    /** 按工作区过滤（projectId 为空 = 全部）；工作区页据此显示「这个工作区会自己跑的任务」 */
-    public List<ScheduledJobVo> list(String uid, String projectId) {
-        return crudService.list(uid, projectId);
+    /** 按工作区过滤（workspaceId 为空 = 全部）；工作区页据此显示「这个工作区会自己跑的任务」 */
+    public List<ScheduledJobVo> list(String uid, String workspaceId) {
+        return crudService.list(uid, workspaceId);
     }
 
     public ScheduledJobVo detail(String uid, String id) {
@@ -131,16 +131,16 @@ public class ScheduledJobService {
      * <p>只停「归档那一刻还开着」的任务；用户自己停用的不碰——恢复时也只还原这一批，
      * 不会把用户特意停掉的任务擅自放跑。
      */
-    public void pauseByArchive(String projectId) {
-        crudService.pauseByArchive(projectId);
+    public void pauseByArchive(String workspaceId) {
+        crudService.pauseByArchive(workspaceId);
     }
 
     /**
      * 恢复工作区时还原被归档停用的任务（按快照标记）。
      * <p>下次执行时刻从「现在」重算——归档期间错过的轮次不补跑（与手动启停同口径）。
      */
-    public void resumeByArchive(String projectId) {
-        crudService.resumeByArchive(projectId);
+    public void resumeByArchive(String workspaceId) {
+        crudService.resumeByArchive(workspaceId);
     }
 
     /** 某任务的执行历史（最近 limit 条） */

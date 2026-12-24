@@ -37,7 +37,7 @@ test('标题、权限恢复、刷新播报与选档分派', () => {
   assert.deepEqual(permissionPickPlan('autonomous', 'autonomous'), { confirm: false, apply: null })
 })
 
-const ws = over => ({ projectId: 'p1', name: '工作区', roots: ['/x'], isLocal: true,
+const ws = over => ({ workspaceId: 'p1', name: '工作区', roots: ['/x'], isLocal: true,
                       executorId: 'pc-a', executorOnline: true, permissionPreset: 'balanced', ...over })
 const presets = [
   { code: 'readonly', label: '只读' },
@@ -163,7 +163,7 @@ test('档位：不再按平台上限回落；完全权限需勾选确认；失�
   assert.equal(notices.error.length, 0)
 })
 
-test('刷新与目录：连上/未连上/失败各有提示；跳转与打开按 projectId 走', async () => {
+test('刷新与目录：连上/未连上/失败各有提示；跳转与打开按 workspaceId 走', async () => {
   const c = makeCtx()
   const w = useSessionWorkspace(c.ctx)
   await tick()

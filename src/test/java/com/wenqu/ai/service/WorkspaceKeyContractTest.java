@@ -7,12 +7,12 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import com.wenqu.ai.model.Project;
-import com.wenqu.ai.model.ProjectRoot;
+import com.wenqu.ai.model.Workspace;
+import com.wenqu.ai.model.WorkspaceRoot;
 import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
 import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.project.ProjectService;
-import com.wenqu.ai.service.project.ProjectTurnChangesService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
+import com.wenqu.ai.service.workspace.WorkspaceTurnChangesService;
 import com.wenqu.ai.service.sandbox.SandboxService;
 import com.wenqu.ai.service.session.SessionWorkspaceService;
 
@@ -25,31 +25,31 @@ class WorkspaceKeyContractTest {
     private static final String UID = "u-1";
     private static final String SID = "s-1";
 
-    private final ProjectService projects = mock(ProjectService.class);
+    private final WorkspaceService projects = mock(WorkspaceService.class);
     private final ConfigService config = mock(ConfigService.class);
     private final SessionWorkspaceService sessionWorkspace = mock(SessionWorkspaceService.class);
     private final SandboxService service = new SandboxService(
             mock(ProvisionerSandboxProvider.class), projects, config,
             mock(com.wenqu.ai.executor.ExecutorRegistry.class),
-            mock(ProjectTurnChangesService.class), sessionWorkspace);
+            mock(WorkspaceTurnChangesService.class), sessionWorkspace);
 
-    private Project explicitProject(String id) {
-        Project p = new Project();
+    private Workspace explicitWorkspace(String id) {
+        Workspace p = new Workspace();
         p.setId(id);
-        p.setPurpose(Project.PURPOSE_PROJECT);
+        p.setPurpose(Workspace.PURPOSE_WORKSPACE);
         return p;
     }
 
-    private ProjectRoot root(String path, boolean primary) {
-        ProjectRoot r = new ProjectRoot();
+    private WorkspaceRoot root(String path, boolean primary) {
+        WorkspaceRoot r = new WorkspaceRoot();
         r.setPath(path);
-        r.setPrimaryRoot(primary ? ProjectRoot.PRIMARY : 0);
+        r.setPrimaryRoot(primary ? WorkspaceRoot.PRIMARY : 0);
         return r;
     }
 
     @Test
-    void explicitWorkspaceKeyCoversProjectIdAndRoots() {
-        Project a = explicitProject("proj-a");
+    void explicitWorkspaceKeyCoversWorkspaceIdAndRoots() {
+        Workspace a = explicitWorkspace("proj-a");
         when(projects.projectOfSession(SID)).thenReturn(a);
         when(projects.executorIdOf(a)).thenReturn("exec-1");
         when(projects.rootsOf(a)).thenReturn(List.of(root("/Users/me/a", true)));
@@ -61,8 +61,8 @@ class WorkspaceKeyContractTest {
         String keyAChangedRoot = service.sessionWorkspaceKey(SID, UID);
         assertThat(keyAChangedRoot).isNotEqualTo(keyA);
 
-        // 不同项目、相同 root → 键必变（moveSessionProject 场景）
-        when(projects.projectOfSession(SID)).thenReturn(explicitProject("proj-b"));
+        // 不同项目、相同 root → 键必变（moveSessionWorkspace 场景）
+        when(projects.projectOfSession(SID)).thenReturn(explicitWorkspace("proj-b"));
         String keyB = service.sessionWorkspaceKey(SID, UID);
         assertThat(keyB).isNotEqualTo(keyA);
         assertThat(keyB).doesNotContain("proj-a");
@@ -70,7 +70,7 @@ class WorkspaceKeyContractTest {
 
     @Test
     void explicitWorkspaceKeyIsStableUnderRootReordering() {
-        Project p = explicitProject("proj-x");
+        Workspace p = explicitWorkspace("proj-x");
         when(projects.projectOfSession(SID)).thenReturn(p);
         when(projects.executorIdOf(p)).thenReturn("exec-1");
         when(projects.rootsOf(p)).thenReturn(List.of(

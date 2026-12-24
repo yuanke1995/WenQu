@@ -5,7 +5,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.mapper.WorkflowMapper;
 import com.wenqu.ai.model.Workflow;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.vo.common.BatchResultVo;
 import com.wenqu.ai.vo.workflow.WorkflowConfigDefaultsVo;
 import com.wenqu.ai.vo.workflow.WorkflowTemplateVo;
@@ -23,7 +23,7 @@ final class WorkflowCatalogFacade {
     private final WorkflowRunAssembler assembler;
 
     WorkflowCatalogFacade(WorkflowMapper workflowMapper, WorkflowValidator validator,
-                          ProjectService projectService, WorkflowQueryFacade queryFacade,
+                          WorkspaceService projectService, WorkflowQueryFacade queryFacade,
                           WorkflowVersionFacade versionFacade, WorkflowRunAssembler assembler) {
         this.service = new WorkflowCatalogService(projectService);
         this.assembler = assembler;
@@ -54,8 +54,8 @@ final class WorkflowCatalogFacade {
             }
 
             @Override
-            public String resolveProjectId(String projectId) {
-                return assembler.resolveProjectId(projectId);
+            public String resolveWorkspaceId(String workspaceId) {
+                return assembler.resolveWorkspaceId(workspaceId);
             }
 
             @Override
@@ -70,13 +70,13 @@ final class WorkflowCatalogFacade {
         };
     }
 
-    Workflow create(String name, String description, String dslText, String projectId) {
-        return service.create(host, name, description, dslText, projectId);
+    Workflow create(String name, String description, String dslText, String workspaceId) {
+        return service.create(host, name, description, dslText, workspaceId);
     }
 
-    Workflow update(String id, String name, String description, String dslText, String projectId) {
+    Workflow update(String id, String name, String description, String dslText, String workspaceId) {
         return service.update(host, id,
-                new WorkflowCatalogService.UpdateCmd(name, description, dslText, projectId));
+                new WorkflowCatalogService.UpdateCmd(name, description, dslText, workspaceId));
     }
 
     void delete(String id) {

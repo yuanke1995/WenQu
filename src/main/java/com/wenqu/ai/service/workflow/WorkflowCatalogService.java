@@ -7,9 +7,9 @@ import java.util.UUID;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.WorkflowMapper;
-import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.Workspace;
 import com.wenqu.ai.model.Workflow;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.util.BatchResults;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.common.BatchFailureVo;
@@ -48,7 +48,7 @@ final class WorkflowCatalogService {
         void assertCompilable(WorkflowDsl dsl);
 
         /** 工作区归属校验：空 → null；非空必须是本人的且未归档。 */
-        String resolveProjectId(String projectId);
+        String resolveWorkspaceId(String workspaceId);
 
         /** 单条发布（批量发布逐条复用）。 */
         void publish(String id, String note);
@@ -57,14 +57,14 @@ final class WorkflowCatalogService {
         void unpublish(String id);
     }
 
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
 
-    WorkflowCatalogService(ProjectService projectService) {
+    WorkflowCatalogService(WorkspaceService projectService) {
         this.projectService = projectService;
     }
 
     /** 新建：名称必填、DSL 必须通过结构校验（不接受存进去的坏图） */
-    Workflow create(Host host, String name, String description, String dslText, String projectId) {
+    Workflow create(Host host, String name, String description, String dslText, String workspaceId) {
         if (name == null || name.isBlank()){ throw new BizException("请填写工作流名称"); }
         if (name.length() > 100){ throw new BizException("工作流名称不超过 100 个字符"); }
         if (description != null && description.length() > 500){ throw new BizException("描述不超过 500 个字符"); }
@@ -75,7 +75,7 @@ final class WorkflowCatalogService {
         row.setName(name.trim());
         row.setDescription(description == null ? "" : description.trim());
         row.setDsl(dslText.trim());
-        row.setProjectId(host.resolveProjectId(projectId));
+        row.setWorkspaceId(host.resolveWorkspaceId(workspaceId));
         row.setStatus("draft");
         row.setCreateTime(LocalDateTime.now());
         row.setUpdateTime(LocalDateTime.now());
@@ -85,7 +85,7 @@ final class WorkflowCatalogService {
     }
 
     /** 更新工作流的参数包：只改传了的字段。 */
-    record UpdateCmd(String name, String description, String dslText, String projectId) {
+    record UpdateCmd(String name, String description, String dslText, String workspaceId) {
     }
 
     /** 更新：只改传了的字段；dsl 有变更时重新校验 */
@@ -93,9 +93,9 @@ final class WorkflowCatalogService {
         String name = cmd.name();
         String description = cmd.description();
         String dslText = cmd.dslText();
-        String projectId = cmd.projectId();
+        String workspaceId = cmd.workspaceId();
         Workflow row = host.requireManage(id);
-        if (projectId != null){ row.setProjectId(host.resolveProjectId(projectId)); }
+        if (workspaceId != null){ row.setWorkspaceId(host.resolveWorkspaceId(workspaceId)); }
         if (name != null) {
             if (name.isBlank()){ throw new BizException("工作流名称不能为空"); }
             if (name.length() > 100){ throw new BizException("工作流名称不超过 100 个字符"); }
@@ -208,13 +208,13 @@ final class WorkflowCatalogService {
     }
 
     /** 归档=收工：已归档工作区不许再挂新工作流（恢复后再绑）。 */
-    static void assertProjectNotArchived(Project p) {
-        if (p != null && Project.STATUS_ARCHIVED.equals(p.getStatus())) {
+    static void assertWorkspaceNotArchived(Workspace p) {
+        if (p != null && Workspace.STATUS_ARCHIVED.equals(p.getStatus())) {
             throw new BizException("工作区已归档：恢复后才能把工作流挂到它上面");
         }
     }
 
-    ProjectService projectService() {
+    WorkspaceService projectService() {
         return projectService;
     }
 }

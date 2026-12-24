@@ -6,9 +6,9 @@ import com.wenqu.ai.agent.context.CitationIntegrityService;
 import com.wenqu.ai.agent.subagent.SubAgentConsultService;
 import com.wenqu.ai.agent.tool.ToolRegistry;
 import com.wenqu.ai.service.org.OrgService;
-import com.wenqu.ai.service.project.ProjectFileService;
-import com.wenqu.ai.service.project.ProjectService;
-import com.wenqu.ai.service.project.ProjectTurnChangesService;
+import com.wenqu.ai.service.workspace.WorkspaceFileService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
+import com.wenqu.ai.service.workspace.WorkspaceTurnChangesService;
 import com.wenqu.ai.service.knowledge.QaLogService;
 import com.wenqu.ai.service.user.UserConfigService;
 import com.wenqu.ai.skill.SkillStatsStore;
@@ -27,9 +27,9 @@ public class AgentxEngineDepsB {
     private final RedisProperties redisProperties;
     private final QaLogService qaLog;
     private final ToolRegistry toolRegistry;
-    private final ProjectService projectService;
-    private final ProjectFileService projectFileService;
-    private final ProjectTurnChangesService turnChangeService;
+    private final WorkspaceService projectService;
+    private final WorkspaceFileService projectFileService;
+    private final WorkspaceTurnChangesService turnChangeService;
     private final WenquSkillRepository skillRepository;
     private final SkillStatsStore skillStatsStore;
     private final OrgService orgService;
@@ -55,15 +55,15 @@ public class AgentxEngineDepsB {
         return toolRegistry;
     }
 
-    public ProjectService projectService() {
+    public WorkspaceService projectService() {
         return projectService;
     }
 
-    public ProjectFileService projectFileService() {
+    public WorkspaceFileService projectFileService() {
         return projectFileService;
     }
 
-    public ProjectTurnChangesService turnChangeService() {
+    public WorkspaceTurnChangesService turnChangeService() {
         return turnChangeService;
     }
 

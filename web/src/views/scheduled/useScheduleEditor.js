@@ -46,7 +46,7 @@ const projectKindOf = p => {
 }
 
 const blank = () => ({
-  name: '', prompt: '', agentId: null, projectId: null, timezone: 'Asia/Shanghai',
+  name: '', prompt: '', agentId: null, workspaceId: null, timezone: 'Asia/Shanghai',
   modelRef: '', deepThink: false, enabled: true,
   notifyOn: 'all', maxRetries: 0, retryIntervalSec: 60, timeoutSec: null, endAt: null,
   scheduleType: 'weekly', time: '09:00', weekdays: [1, 2, 3, 4, 5],
@@ -80,7 +80,7 @@ function createOpeners(deps) {
   const applySeed = seed => {
     if (!seed) return
     resetForm()
-    const copyKeys = ['name', 'prompt', 'agentId', 'projectId', 'modelRef', 'timezone', 'notifyOn',
+    const copyKeys = ['name', 'prompt', 'agentId', 'workspaceId', 'modelRef', 'timezone', 'notifyOn',
       'maxRetries', 'retryIntervalSec', 'timeoutSec', 'deepThink', 'scheduleType', 'weekdays', 'time']
     for (const k of copyKeys) {
       if (seed[k] != null) form[k] = k === 'prompt' ? String(seed.prompt).slice(0, 2000) : seed[k]
@@ -103,7 +103,7 @@ function createOpeners(deps) {
     name: (row.name || '未命名') + ' 副本',
     prompt: row.prompt,
     agentId: row.agentId || '',
-    projectId: row.projectId || '',
+    workspaceId: row.workspaceId || '',
     modelRef: row.modelRef || '',
     timezone: row.timezone,
     notifyOn: row.notifyOn,
@@ -119,7 +119,7 @@ function createOpeners(deps) {
     resetForm()
     Object.assign(form, {
       name: row.name || '', prompt: row.prompt || '', agentId: row.agentId || null,
-      projectId: row.projectId || null, timezone: row.timezone || 'Asia/Shanghai',
+      workspaceId: row.workspaceId || null, timezone: row.timezone || 'Asia/Shanghai',
       modelRef: row.modelRef || '', deepThink: !!row.deepThink, enabled: !!row.enabled,
       notifyOn: row.notifyOn || 'all', maxRetries: row.maxRetries ?? 0,
       retryIntervalSec: row.retryIntervalSec ?? 60, timeoutSec: row.timeoutSec ?? null,
@@ -162,7 +162,7 @@ export function useScheduleEditor({ reload, showRuns }) {
     return zones.map(z => ({ value: z, label: zoneLabel(z) }))
   })
   const agentName = computed(() => agentOptions.value.find(o => o.value === form.agentId)?.label || '')
-  const projectName = computed(() => projectOptions.value.find(o => o.value === form.projectId)?.label || '')
+  const projectName = computed(() => projectOptions.value.find(o => o.value === form.workspaceId)?.label || '')
 
   const cronValue = computed(() => cronOf(form))
   const cronValid = computed(() => isCronValid(cronValue.value))
@@ -262,7 +262,7 @@ export function useScheduleEditor({ reload, showRuns }) {
     try {
       const body = {
         name: form.name.trim(), prompt: form.prompt.trim(),
-        agentId: form.agentId || '', projectId: form.projectId || '',
+        agentId: form.agentId || '', workspaceId: form.workspaceId || '',
         cron: cronValue.value.trim(), timezone: form.timezone,
         modelRef: form.modelRef || '', deepThink: !!form.deepThink, enabled,
         notifyOn: form.notifyOn, maxRetries: Number(form.maxRetries) || 0,

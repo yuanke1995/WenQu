@@ -89,12 +89,12 @@ export const useSessionWorkspace = ctx => {
   watch(sessionWorkspace, ws => { sessionPermission.value = permissionCodeOf(ws) }, { immediate: true })
 
   const goBindWorkspace = () => {
-    const pid = sessionWorkspace.value && sessionWorkspace.value.projectId
+    const pid = sessionWorkspace.value && sessionWorkspace.value.workspaceId
     if (!pid) return
     ctx.router.push('/project/' + pid)
   }
   const openLocalFolder = async path => {
-    const pid = sessionWorkspace.value && sessionWorkspace.value.projectId
+    const pid = sessionWorkspace.value && sessionWorkspace.value.workspaceId
     if (!pid) return
     try {
       await ctx.api.openProjectFolder(pid, path || '')

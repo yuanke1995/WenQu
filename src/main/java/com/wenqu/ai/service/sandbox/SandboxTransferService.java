@@ -10,7 +10,7 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.sandbox.SandboxFsBackend;
-import com.wenqu.ai.service.project.ProjectFileService;
+import com.wenqu.ai.service.workspace.WorkspaceFileService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 public class SandboxTransferService {
     private final SandboxAccessGuard guard;
     private final SandboxService sandboxService;
-    private final ProjectFileService projectFileService;
+    private final WorkspaceFileService projectFileService;
     private final SessionService sessionService;
 
     public Object download(String sessionId, String path, HttpServletResponse response) {
@@ -60,7 +60,7 @@ public class SandboxTransferService {
         String uid = RequestUser.uid();
         try {
             sessionService.assertOwned(sessionId, uid);
-            ProjectFileService.Download d = projectFileService.downloadSessionFile(uid, sessionId, path);
+            WorkspaceFileService.Download d = projectFileService.downloadSessionFile(uid, sessionId, path);
             String encoded = URLEncoder.encode(d.name(), StandardCharsets.UTF_8).replace("+", "%20");
             response.setContentType("application/octet-stream");
             response.setHeader("Content-Disposition",

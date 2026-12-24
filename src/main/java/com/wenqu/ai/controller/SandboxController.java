@@ -13,7 +13,7 @@ import com.wenqu.ai.dto.SandboxRunRequest;
 import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.sandbox.SandboxDeliverService;
 import com.wenqu.ai.service.sandbox.SandboxQueryService;
-import com.wenqu.ai.vo.project.ProjectSessionFilesVo;
+import com.wenqu.ai.vo.project.WorkspaceSessionFilesVo;
 import com.wenqu.ai.vo.sandbox.SandboxDeliverResultVo;
 import com.wenqu.ai.vo.sandbox.SandboxRunResultVo;
 import com.wenqu.ai.vo.sandbox.SandboxStateVo;
@@ -69,7 +69,7 @@ public class SandboxController {
             + "隐藏项与依赖目录不列）；读宿主目录，容器回收后照样取得到。可预览的条目另带签名 viewUrl")
     @Permission("sandbox:read")
     @GetMapping("/files")
-    public ResultJson<ProjectSessionFilesVo> files(@RequestParam("sessionId") String sessionId) {
+    public ResultJson<WorkspaceSessionFilesVo> files(@RequestParam("sessionId") String sessionId) {
         return queryService.files(sessionId);
     }
 

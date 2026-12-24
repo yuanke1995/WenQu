@@ -64,7 +64,7 @@ export const sessionStore = reactive({
   hasMore: false,
   // 跨页信号（路由 push 在同路径下是 no-op，query 不变 watch 不触发，需显式计数驱动）：
   // newChatTick  新建对话请求（聊天页消费后回写 newChatSeen，避免挂载期重复消费）
-  // newChatIntent 新建对话的一次性意图：{ projectId: string|null, agentId: string|null }（聊天页消费后清空）
+  // newChatIntent 新建对话的一次性意图：{ workspaceId: string|null, agentId: string|null }（聊天页消费后清空）
   // autoPickTick 当前会话被删除等场景 → 聊天页自动落到最近会话或新建
   // shareOpenTick 侧栏会话菜单「分享」→ 聊天页打开分享弹窗（需先切到该会话，故不能只靠路由）
   newChatTick: 0,
@@ -257,7 +257,7 @@ function rebuildFlat () {
 
 /**
  * 重新加载全部工作区。
- * 每个工作区一次请求（size=4）：不能只拉一页全局列表再按 projectId 分桶——
+ * 每个工作区一次请求（size=4）：不能只拉一页全局列表再按 workspaceId 分桶——
  * 最近 20 条可能全在同一个工作区，其它工作区会显示成空的（与「每个工作区有自己的最近会话」不符）。
  * 工作区数是个位数，N 个并发请求换正确分组，值得；工作区数上去后应换成一次返回
  * 「各工作区计数 + 首屏」的 overview 接口，而不是把 N 继续放大。
@@ -723,7 +723,7 @@ export function markSessionActive (sid, question) {
     updateTime: now,
     isPinned: 0,
     isFavorite: 0,
-    projectId: space.id || ''
+    workspaceId: space.id || ''
   }
   // 首屏快照同步：不同步的话「收起」会把刚抬进来的会话抹掉
   space.items.unshift(item)
@@ -733,7 +733,7 @@ export function markSessionActive (sid, question) {
   rebuildFlat()
   // 喊给别的页签：这是「新会话出现在侧栏」的唯一时刻——空会话列表里本来就不露，
   // 等首条消息落库再靠别的页签自己去拉，用户在那个页签里看到的就是「我新建的会话没了」。
-  announce({ k: 'row', sid, projectId: space.id || '', title: item.title, updateTime: now, messageCount: 1 })
+  announce({ k: 'row', sid, workspaceId: space.id || '', title: item.title, updateTime: now, messageCount: 1 })
 }
 
 /**
@@ -764,15 +764,15 @@ export function touchSessionRow (sid) {
  * 这里只补一条当前会话（不改 count，不动分页游标），下次整表刷新自然会被权威数据替换。
  * 找不到工作区时退化成只记标题，至少聊天页标题不再错。
  */
-export function rememberSession (session, projectId) {
+export function rememberSession (session, workspaceId) {
   if (!session || !session.id) return
   if (sessionStore.list.some(s => s.id === session.id)) return
   const space = [...sessionStore.spaces, ...sessionStore.archived]
-    .find(s => s.id === (projectId || session.projectId))
+    .find(s => s.id === (workspaceId || session.workspaceId))
     || sessionStore.spaces.find(s => s.isConversation)
     || sessionStore.spaces[0]
   if (!space) return
-  const item = { ...session, projectId: projectId || session.projectId || space.id || '' }
+  const item = { ...session, workspaceId: workspaceId || session.workspaceId || space.id || '' }
   if (!item.messageCount) item.messageCount = 1
   // 插在置顶行之后：置顶由后端整段返回，永远不会落在这个「没加载到」的分支里
   const pinnedCount = space.items.filter(s => s.isPinned === 1).length

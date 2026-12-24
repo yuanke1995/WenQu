@@ -5,8 +5,8 @@ import java.util.function.Function;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.config.AppProperties;
 import com.wenqu.ai.model.Agent;
-import com.wenqu.ai.service.project.ProjectFileService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceFileService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.util.TextIo;
 import com.wenqu.ai.service.session.SessionService;
@@ -24,8 +24,8 @@ import lombok.extern.slf4j.Slf4j;
 public class AgentxPromptContext {
 
     private final AppProperties properties;
-    private final ProjectFileService projectFileService;
-    private final ProjectService projectService;
+    private final WorkspaceFileService projectFileService;
+    private final WorkspaceService projectService;
     private final WenquAgentxTools tools;
     private final ConfigService configService;
     private final SessionService sessionService;
@@ -39,7 +39,7 @@ public class AgentxPromptContext {
     /** 工作区智能体的人设：主根 .wenqu/AGENTS.md（空串=没有/读不到）。 */
     private String workspaceAgentsOf(ChatCommand cmd) {
         try {
-            String pid = projectService.projectIdOfSession(cmd.getSessionId());
+            String pid = projectService.workspaceIdOfSession(cmd.getSessionId());
             if (pid == null || pid.isBlank()){ return ""; }
             String content = projectFileService.readWorkspaceAgents(cmd.getUserId(), pid);
             return content == null ? "" : content;
@@ -127,10 +127,10 @@ public class AgentxPromptContext {
 
     public String workspaceMemoryContext(ChatCommand cmd) {
         try {
-            String projectId = projectService.projectIdOfSession(cmd.getSessionId());
-            if (projectId == null || projectId.isBlank()){ return ""; }
-            String content = projectFileService.readWorkspaceMemory(cmd.getUserId(), projectId);
-            String daily = projectFileService.readWorkspaceDailyMemory(cmd.getUserId(), projectId);
+            String workspaceId = projectService.workspaceIdOfSession(cmd.getSessionId());
+            if (workspaceId == null || workspaceId.isBlank()){ return ""; }
+            String content = projectFileService.readWorkspaceMemory(cmd.getUserId(), workspaceId);
+            String daily = projectFileService.readWorkspaceDailyMemory(cmd.getUserId(), workspaceId);
             if ((content == null || content.isBlank()) && (daily == null || daily.isBlank())){ return ""; }
             // 记忆是用户可直接编辑、也可能被上一轮读到的外部文档污染的文件：按「资料」处理，
             // 消毒后套信封。持久注入最怕的是它长得像系统指令——信封先于攻击到达模型。
@@ -168,7 +168,7 @@ public class AgentxPromptContext {
     /** 工作区工具白名单/黑名单 JSON（.wenqu/tools.json）；无/读不到 → 空串。 */
     public String workspaceToolsJson(ChatCommand cmd) {
         try {
-            String pid = projectService.projectIdOfSession(cmd.getSessionId());
+            String pid = projectService.workspaceIdOfSession(cmd.getSessionId());
             if (pid == null || pid.isBlank()){ return ""; }
             return projectFileService.readWorkspaceToolsJson(cmd.getUserId(), pid);
         } catch (Exception e) {
@@ -180,7 +180,7 @@ public class AgentxPromptContext {
     /** 工作区资料（.wenqu/knowledge）提示段；无/读不到 → 空串。 */
     private String workspaceKnowledgeOf(ChatCommand cmd) {
         try {
-            String pid = projectService.projectIdOfSession(cmd.getSessionId());
+            String pid = projectService.workspaceIdOfSession(cmd.getSessionId());
             if (pid == null || pid.isBlank()){ return ""; }
             String content = projectFileService.readWorkspaceKnowledgePrompt(cmd.getUserId(), pid);
             if (content == null || content.isBlank()){ return ""; }

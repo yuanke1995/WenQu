@@ -11,7 +11,7 @@ import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 
 /**
  * B 口径（方案 §P0-3 / T3）：{@code wsBackend/wsExecutorId/wsRoot} 只存钉住的本机绑定，
@@ -25,7 +25,7 @@ class WorkspaceBindingContractTest {
     private final SessionMapper sessions = mock(SessionMapper.class);
     private final ExecutorRegistry registry = mock(ExecutorRegistry.class);
     private final SessionWorkspaceService service = new SessionWorkspaceService(
-            sessions, mock(ProjectService.class), registry,
+            sessions, mock(WorkspaceService.class), registry,
             mock(com.wenqu.ai.executor.ExecutorService.class),
             mock(ExecutorFiles.class), mock(ConfigService.class));
 

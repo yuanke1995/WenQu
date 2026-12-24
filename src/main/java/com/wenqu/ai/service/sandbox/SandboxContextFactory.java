@@ -1,13 +1,13 @@
 package com.wenqu.ai.service.sandbox;
 
-import com.wenqu.ai.model.Project;
+import com.wenqu.ai.model.Workspace;
 import com.wenqu.ai.sandbox.ProvisionerSandbox;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.sandbox.ProvisionerSandboxClient;
 import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
 import com.wenqu.ai.sandbox.ProvisionerSandboxState;
 import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import io.agentscope.harness.agent.sandbox.SandboxContext;
 import lombok.extern.slf4j.Slf4j;
 
@@ -18,11 +18,11 @@ import lombok.extern.slf4j.Slf4j;
 class SandboxContextFactory {
 
     private final ProvisionerSandboxProvider provider;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
     private final ConfigService configService;
     private final SandboxWorkspaceResolver resolver;
 
-    SandboxContextFactory(ProvisionerSandboxProvider provider, ProjectService projectService,
+    SandboxContextFactory(ProvisionerSandboxProvider provider, WorkspaceService projectService,
                           ConfigService configService, SandboxWorkspaceResolver resolver) {
         this.provider = provider;
         this.projectService = projectService;
@@ -77,8 +77,8 @@ class SandboxContextFactory {
             }
             // 显式工作区走本机执行器（或尚未绑目录），不需要服务器沙盒；直接返回 null，
             // FrameworkSessions 的 sandboxAttached 会置 false。
-            Project bound = projectService.projectOfSession(sessionId);
-            if (bound != null && !Project.PURPOSE_CONVERSATION.equals(bound.getPurpose())) {
+            Workspace bound = projectService.projectOfSession(sessionId);
+            if (bound != null && !Workspace.PURPOSE_CONVERSATION.equals(bound.getPurpose())) {
                 return null;
             }
             var scope = resolver.scopeOf(sessionId, uid);

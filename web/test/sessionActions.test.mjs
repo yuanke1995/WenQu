@@ -26,7 +26,7 @@ const setup = ({ list = [], streams = new Set(), sid = 's1', loggedIn = true,
     replaceRoute: s => { calls.route.push(s) },
     replaceHome: () => { calls.home++ },
     focusInput: () => { calls.focus++ },
-    createApi: (projectId) => { calls.create++; calls.createArgs.push(projectId); if (createRet instanceof Error) return Promise.reject(createRet); return createRet },
+    createApi: (workspaceId) => { calls.create++; calls.createArgs.push(workspaceId); if (createRet instanceof Error) return Promise.reject(createRet); return createRet },
     deleteApi: s => { calls.del.push(s) },
     reloadSessions: () => { calls.reload++ },
     isLoggedIn: () => loggedIn,
@@ -38,7 +38,7 @@ const setup = ({ list = [], streams = new Set(), sid = 's1', loggedIn = true,
 
 test('新建：按意图调用创建接口，带目标工作区与预设智能体', async () => {
   const { a, calls } = setup()
-  await a.createNewSession({ projectId: 'w1', agentId: 'ag1' })
+  await a.createNewSession({ workspaceId: 'w1', agentId: 'ag1' })
   assert.equal(calls.create, 1)
   assert.deepEqual(calls.createArgs, ['w1'])
   assert.deepEqual(calls.agent, [['new1', 'ag1']])
@@ -135,7 +135,7 @@ test('自动落点：有非空会话切过去，否则新建', async () => {
 
 test('未登录：新建与自动落点都不发请求、不提示（登出后收尾动作作废）', async () => {
   const create = setup({ loggedIn: false, list: [{ id: 's0', messageCount: 0 }] })
-  await create.a.createNewSession({ projectId: 'w1', agentId: 'ag1' })
+  await create.a.createNewSession({ workspaceId: 'w1', agentId: 'ag1' })
   assert.equal(create.calls.create, 0)
   assert.deepEqual(create.calls.switch, [])
   assert.deepEqual(create.calls.route, [])

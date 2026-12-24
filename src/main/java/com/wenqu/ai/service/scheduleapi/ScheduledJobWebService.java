@@ -25,8 +25,8 @@ public class ScheduledJobWebService {
 
     private final ScheduledJobService scheduledJobService;
 
-    public ResultJson<List<ScheduledJobVo>> list(String projectId) {
-        return ResultJson.ok(scheduledJobService.list(RequestUser.uid(), projectId));
+    public ResultJson<List<ScheduledJobVo>> list(String workspaceId) {
+        return ResultJson.ok(scheduledJobService.list(RequestUser.uid(), workspaceId));
     }
 
     public ResultJson<ScheduledJobOverviewVo> overview() {

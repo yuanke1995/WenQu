@@ -8,9 +8,9 @@ import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
 import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.project.EffectiveWorkspace;
-import com.wenqu.ai.service.project.ProjectService;
-import com.wenqu.ai.service.project.ProjectTurnChangesService;
+import com.wenqu.ai.service.workspace.EffectiveWorkspace;
+import com.wenqu.ai.service.workspace.WorkspaceService;
+import com.wenqu.ai.service.workspace.WorkspaceTurnChangesService;
 import com.wenqu.ai.service.session.SessionWorkspaceService;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
 import io.agentscope.harness.agent.sandbox.SandboxContext;
@@ -47,10 +47,10 @@ public class SandboxService {
     private final SandboxWorkspaceFsFactory workspaceFsFactory;
     private final SandboxProvisionPool provisionPool;
 
-    public SandboxService(ProvisionerSandboxProvider provider, ProjectService projectService,
+    public SandboxService(ProvisionerSandboxProvider provider, WorkspaceService projectService,
                           ConfigService configService,
                           ExecutorRegistry executorRegistry,
-                          ProjectTurnChangesService turnChanges,
+                          WorkspaceTurnChangesService turnChanges,
                           SessionWorkspaceService sessionWorkspace) {
         SandboxWorkspaceResolver resolver = new SandboxWorkspaceResolver(projectService, configService,
                 sessionWorkspace);

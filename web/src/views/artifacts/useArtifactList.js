@@ -46,7 +46,7 @@ function createLoader({ filters, rows, stats, projects, selectedIds, visibleRows
     try {
       const r = await listArtifacts({
         keyword: filters.keyword.trim(),
-        projectId: filters.projectId,
+        workspaceId: filters.workspaceId,
         kind: filters.kind,
         timeRange: filters.timeRange,
         expiring: filters.expiring,
@@ -178,7 +178,7 @@ export function useArtifactList({ onRowsPruned }) {
   const searchRef = ref(/** @type {any} */ (null))
   const filters = reactive({
     keyword: '',
-    projectId: '',
+    workspaceId: '',
     kind: 'all',
     timeRange: 'all',
     expiring: false,
@@ -192,11 +192,11 @@ export function useArtifactList({ onRowsPruned }) {
   const otherComputerIds = computed(() => new Set(
     projects.value.filter(p => p.purpose !== 'conversation' && !projectOnThisComputer(p)).map(p => p.id)))
   /** 当前要展示的产物：接口按账号返回，这里剔掉属于别的电脑工作区的那部分（勾选/全选也据此算） */
-  const visibleRows = computed(() => rows.value.filter(r => !otherComputerIds.value.has(r.projectId)))
+  const visibleRows = computed(() => rows.value.filter(r => !otherComputerIds.value.has(r.workspaceId)))
   /** conversation 工作区（快速对话）的 id：它的产物在分组时并入「会话」栏，不再单独出一个兜底容器分组 */
   const conversationProjectId = computed(() => (projects.value.find(p => p.purpose === 'conversation') || {}).id || '')
 
-  const hasFilters = computed(() => !!filters.keyword.trim() || !!filters.projectId
+  const hasFilters = computed(() => !!filters.keyword.trim() || !!filters.workspaceId
     || filters.kind !== 'all' || filters.timeRange !== 'all' || filters.expiring)
   const resultCount = computed(() => visibleRows.value.length)
   const resultSize = computed(() => visibleRows.value.reduce((n, r) => n + (Number(r.size) || 0), 0))
@@ -222,7 +222,7 @@ export function useArtifactList({ onRowsPruned }) {
   const groups = computed(() => {
     const byKey = new Map()
     for (const r of visibleRows.value) {
-      const raw = r.projectId || ''
+      const raw = r.workspaceId || ''
       const k = raw && raw === conversationProjectId.value ? '' : raw
       if (!byKey.has(k)) byKey.set(k, [])
       byKey.get(k).push(r)
@@ -250,7 +250,7 @@ export function useArtifactList({ onRowsPruned }) {
   }
   const resetAll = () => {
     filters.keyword = ''
-    filters.projectId = ''
+    filters.workspaceId = ''
     filters.kind = 'all'
     filters.timeRange = 'all'
     filters.expiring = false
@@ -258,8 +258,8 @@ export function useArtifactList({ onRowsPruned }) {
   }
   const clearFilters = resetAll
   const selectProject = id => {
-    if (filters.projectId === id) return
-    filters.projectId = id
+    if (filters.workspaceId === id) return
+    filters.workspaceId = id
     applyFilters()
   }
   const selectKind = k => {

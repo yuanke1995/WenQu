@@ -46,8 +46,8 @@ const ROUTES = [
   // 归档管理：两条归档会话（不同工作区）验证分组渲染；count 供头部计数
   { match: (m, p) => p === '/session-archives', reply: () => json({
       items: [
-        { id: 'a1', title: '旧接口迁移讨论', messageCount: 12, archivedTime: '2026-12-20T10:00:00', updateTime: '2026-12-20T10:00:00', projectId: 'p1', projectName: '问渠AI' },
-        { id: 'a2', title: '租户联调记录', messageCount: 3, archivedTime: '2026-12-18T09:00:00', updateTime: '2026-12-18T09:00:00', projectId: null, projectName: null }
+        { id: 'a1', title: '旧接口迁移讨论', messageCount: 12, archivedTime: '2026-12-20T10:00:00', updateTime: '2026-12-20T10:00:00', workspaceId: 'p1', projectName: '问渠AI' },
+        { id: 'a2', title: '租户联调记录', messageCount: 3, archivedTime: '2026-12-18T09:00:00', updateTime: '2026-12-18T09:00:00', workspaceId: null, projectName: null }
       ], hasMore: false, nextCursor: null }) },
   { match: (m, p) => p === '/session-archives/count', reply: () => json({ count: 2 }) },
   { match: (m, p) => p === '/provider/available', reply: () => json([]) }

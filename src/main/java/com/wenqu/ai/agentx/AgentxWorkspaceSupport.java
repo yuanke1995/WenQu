@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.service.project.EffectiveWorkspace;
+import com.wenqu.ai.service.workspace.EffectiveWorkspace;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
 import lombok.extern.slf4j.Slf4j;
 

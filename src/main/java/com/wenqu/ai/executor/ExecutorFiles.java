@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
-import com.wenqu.ai.model.ProjectRoot;
+import com.wenqu.ai.model.WorkspaceRoot;
 
 /**
  * 工作区文件页/预览/导出用的执行器文件操作。
@@ -39,13 +39,13 @@ public class ExecutorFiles {
      * 一次文件操作。路径错误转 {@link IllegalArgumentException}（控制器 400），
      * 执行器离线/超时转 {@link IllegalStateException}（控制器 503）。
      */
-    public ExecutorRegistry.Result call(String executorId, List<ProjectRoot> roots, String op,
+    public ExecutorRegistry.Result call(String executorId, List<WorkspaceRoot> roots, String op,
                                         Map<String, Object> args, boolean userInitiated) {
         return callWithTimeout(new FileOp(executorId, roots, op, args, userInitiated), TIMEOUT_MS);
     }
 
     /** 一次执行器文件调用的参数包。 */
-    private record FileOp(String executorId, List<ProjectRoot> roots, String op,
+    private record FileOp(String executorId, List<WorkspaceRoot> roots, String op,
                           Map<String, Object> args, boolean userInitiated) {
     }
 
@@ -71,26 +71,26 @@ public class ExecutorFiles {
         throw new IllegalStateException(code + "：" + msg);
     }
 
-    public static List<Map<String, Object>> rootPayload(List<ProjectRoot> roots) {
+    public static List<Map<String, Object>> rootPayload(List<WorkspaceRoot> roots) {
         List<Map<String, Object>> out = new ArrayList<>();
         if (roots != null) {
-            for (ProjectRoot r : roots) {
+            for (WorkspaceRoot r : roots) {
                 Map<String, Object> one = new LinkedHashMap<>();
                 one.put("alias", r.getAlias());
                 one.put("path", r.getPath());
-                one.put("primary", r.getPrimaryRoot() != null && r.getPrimaryRoot() == ProjectRoot.PRIMARY);
+                one.put("primary", r.getPrimaryRoot() != null && r.getPrimaryRoot() == WorkspaceRoot.PRIMARY);
                 out.add(one);
             }
         }
         return out;
     }
 
-    public Map<String, Object> stat(String executorId, List<ProjectRoot> roots, String absPath) {
+    public Map<String, Object> stat(String executorId, List<WorkspaceRoot> roots, String absPath) {
         return call(executorId, roots, "stat", Map.of("path", absPath), false).data();
     }
 
     /** 路径存在与否：只把「不存在」当 false；离线/越界照常抛出（不能把故障读成空目录）。 */
-    public boolean exists(String executorId, List<ProjectRoot> roots, String absPath) {
+    public boolean exists(String executorId, List<WorkspaceRoot> roots, String absPath) {
         if (!online(executorId)) {
             throw new IllegalStateException("本机执行器不在线：先在那台电脑上启动 wenqu-agent 再试");
         }
@@ -105,12 +105,12 @@ public class ExecutorFiles {
                 + (r.message() == null ? "执行器返回失败" : r.message()));
     }
 
-    public List<Map<String, Object>> list(String executorId, List<ProjectRoot> roots, String absPath) {
+    public List<Map<String, Object>> list(String executorId, List<WorkspaceRoot> roots, String absPath) {
         Object raw = call(executorId, roots, "list", Map.of("path", absPath), false).data().get("entries");
         return maps(raw);
     }
 
-    public List<Map<String, Object>> tree(String executorId, List<ProjectRoot> roots, String absPath,
+    public List<Map<String, Object>> tree(String executorId, List<WorkspaceRoot> roots, String absPath,
                                           int maxFiles, int maxDepth) {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("path", absPath);
@@ -120,7 +120,7 @@ public class ExecutorFiles {
     }
 
     /** 读一段字节；length<=0 表示读到文件尾。返回 {@code {bytes, totalBytes}}。 */
-    public ReadBytes readRange(String executorId, List<ProjectRoot> roots, String absPath, long offset, int length) {
+    public ReadBytes readRange(String executorId, List<WorkspaceRoot> roots, String absPath, long offset, int length) {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("path", absPath);
         args.put("offset", offset);
@@ -135,7 +135,7 @@ public class ExecutorFiles {
     }
 
     /** 读文本文件全文（截断到 maxBytes；<=0 表示不截断），UTF-8 解码。文件夹或读失败由调用方兜底。 */
-    public String readText(String executorId, List<ProjectRoot> roots, String absPath, int maxBytes) {
+    public String readText(String executorId, List<WorkspaceRoot> roots, String absPath, int maxBytes) {
         Map<String, Object> st = call(executorId, roots, "stat", Map.of("path", absPath), false).data();
         if (Boolean.TRUE.equals(st.get("isDir"))){ throw new IllegalArgumentException("这是一个文件夹，不能按文本读取"); }
         long size = asLong(st.get("size"));
@@ -145,7 +145,7 @@ public class ExecutorFiles {
     }
 
     /** 整段写文本到执行器上的绝对路径（op "write"，不弹终端确认）。父目录不存在由执行器自动补建。 */
-    public void writeText(String executorId, List<ProjectRoot> roots, String absPath, String text) {
+    public void writeText(String executorId, List<WorkspaceRoot> roots, String absPath, String text) {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("path", absPath);
         args.put("content", text == null ? "" : text);
@@ -156,7 +156,7 @@ public class ExecutorFiles {
         return v instanceof Number n ? n.longValue() : 0L;
     }
 
-    public void writeChunk(String executorId, List<ProjectRoot> roots, String absPath, long offset, byte[] bytes) {
+    public void writeChunk(String executorId, List<WorkspaceRoot> roots, String absPath, long offset, byte[] bytes) {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("path", absPath);
         args.put("offset", offset);
@@ -164,7 +164,7 @@ public class ExecutorFiles {
         call(executorId, roots, "writeChunk", args, true);
     }
 
-    public void mkdir(String executorId, List<ProjectRoot> roots, String absPath) {
+    public void mkdir(String executorId, List<WorkspaceRoot> roots, String absPath) {
         call(executorId, roots, "mkdir", Map.of("path", absPath), true);
     }
 
@@ -172,7 +172,7 @@ public class ExecutorFiles {
      * 建目录（已存在视为成功）。用于系统准备的目录（会话工作区）：
      * 少一次 stat 往返，且不会因为并发/上一轮已建好而失败。
      */
-    public void ensureDir(String executorId, List<ProjectRoot> roots, String absPath) {
+    public void ensureDir(String executorId, List<WorkspaceRoot> roots, String absPath) {
         if (!online(executorId)) {
             throw new IllegalStateException("本机执行器不在线：先在那台电脑上启动 wenqu-agent 再试");
         }
@@ -188,7 +188,7 @@ public class ExecutorFiles {
                 + (r.message() == null ? "执行器返回失败" : r.message()));
     }
 
-    public void move(String executorId, List<ProjectRoot> roots, String fromAbs, String toAbs, boolean replace) {
+    public void move(String executorId, List<WorkspaceRoot> roots, String fromAbs, String toAbs, boolean replace) {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("from", fromAbs);
         args.put("to", toAbs);
@@ -196,12 +196,12 @@ public class ExecutorFiles {
         call(executorId, roots, "move", args, true);
     }
 
-    public void remove(String executorId, List<ProjectRoot> roots, String absPath) {
+    public void remove(String executorId, List<WorkspaceRoot> roots, String absPath) {
         call(executorId, roots, "remove", Map.of("path", absPath), true);
     }
 
     /** 在用户那台电脑上用系统文件管理器打开一个源文件夹。 */
-    public void openPath(String executorId, List<ProjectRoot> roots, String absPath) {
+    public void openPath(String executorId, List<WorkspaceRoot> roots, String absPath) {
         call(executorId, roots, "openPath", Map.of("path", absPath), true);
     }
 
@@ -212,19 +212,19 @@ public class ExecutorFiles {
 
     /** 轮前快照：对工作区每个源文件夹定位 git 仓库并写一棵快照树（不在仓库里的源文件夹走捕获兜底）。
      *  对账基线由执行器按同一批源文件夹最近一轮收口状态自行选取，随快照一并返回。 */
-    public Map<String, Object> turnStart(String executorId, List<ProjectRoot> roots, String turnId) {
+    public Map<String, Object> turnStart(String executorId, List<WorkspaceRoot> roots, String turnId) {
         return callWithTimeout(new FileOp(executorId, roots, "turnStart", Map.of("turnId", turnId), false),
                 TURN_TIMEOUT_MS).data();
     }
 
     /** 轮末对比：再拍一次快照并 diff，返回 {supported, files, total, added, deleted}。 */
-    public Map<String, Object> turnEnd(String executorId, List<ProjectRoot> roots, String turnId) {
+    public Map<String, Object> turnEnd(String executorId, List<WorkspaceRoot> roots, String turnId) {
         return callWithTimeout(new FileOp(executorId, roots, "turnEnd", Map.of("turnId", turnId), false),
                 TURN_TIMEOUT_MS).data();
     }
 
     /** 取轮内某个文件的差异（执行器现算 hunk；快照数据过期回 E_NOT_FOUND → 400）。 */
-    public Map<String, Object> turnDiff(String executorId, List<ProjectRoot> roots, String turnId, String path) {
+    public Map<String, Object> turnDiff(String executorId, List<WorkspaceRoot> roots, String turnId, String path) {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("turnId", turnId);
         args.put("path", path);

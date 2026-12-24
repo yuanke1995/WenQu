@@ -47,12 +47,12 @@ export const pickExecutorDir = executorId =>
   request('/executor/pick-dir', { method: 'POST', body: JSON.stringify({ executorId }), timeout: 130000 })
 
 /** 让那台电脑用系统文件管理器打开工作区文件夹：path 缺省＝主文件夹，也可给虚拟路径打开某个子目录 */
-export const openProjectFolder = (projectId, path) =>
-  request(`/project/${encodeURIComponent(projectId)}/open`
+export const openProjectFolder = (workspaceId, path) =>
+  request(`/project/${encodeURIComponent(workspaceId)}/open`
     + (path ? `?path=${encodeURIComponent(path)}` : ''), { method: 'POST' })
 
-export const bindProjectExecutor = (projectId, executorId, roots) =>
-  request(`/project/${encodeURIComponent(projectId)}/executor`, {
+export const bindProjectExecutor = (workspaceId, executorId, roots) =>
+  request(`/project/${encodeURIComponent(workspaceId)}/executor`, {
     method: 'PUT', body: JSON.stringify({ executorId, roots })
   })
 
@@ -82,8 +82,8 @@ export const createSshAliasProject = (name, executorId, sshAlias, roots, fromPro
       : { name, executorId, sshAlias, roots })
   }), { k: 'spaces' })
 
-export const bindProjectSshAlias = (projectId, executorId, sshAlias, roots) =>
-  request(`/project/${encodeURIComponent(projectId)}/ssh-alias`, {
+export const bindProjectSshAlias = (workspaceId, executorId, sshAlias, roots) =>
+  request(`/project/${encodeURIComponent(workspaceId)}/ssh-alias`, {
     method: 'PUT', body: JSON.stringify({ executorId, sshAlias, roots })
   })
 
@@ -156,10 +156,10 @@ export const renameArtifact = (id, displayName) =>
     method: 'PUT', body: JSON.stringify({ displayName: displayName || '' })
   })
 
-// 批量移动产物到同一工作区；projectId 空串 = 摘掉归属
-export const moveArtifactsBatch = (ids, projectId) =>
+// 批量移动产物到同一工作区；workspaceId 空串 = 摘掉归属
+export const moveArtifactsBatch = (ids, workspaceId) =>
   request('/artifact/project-batch', {
-    method: 'PUT', body: JSON.stringify({ ids: ids || [], projectId: projectId || '' })
+    method: 'PUT', body: JSON.stringify({ ids: ids || [], workspaceId: workspaceId || '' })
   })
 
 // 批量下载：先校验后开流，成功回 application/zip；失败回 JSON（按正文里的 msg 抛可读错误）。
@@ -202,8 +202,8 @@ export const deleteArtifactsBatch = ids =>
   request('/artifact/batch-delete', { method: 'POST', body: JSON.stringify({ ids }) })
 
 // 定时任务（定时执行智能体；个人资产，每人管自己的）
-export const listScheduledJobs = (projectId) =>
-  request('/scheduled/list' + (projectId ? '?projectId=' + encodeURIComponent(projectId) : ''))
+export const listScheduledJobs = (workspaceId) =>
+  request('/scheduled/list' + (workspaceId ? '?workspaceId=' + encodeURIComponent(workspaceId) : ''))
 
 /** 页头总览：任务数/启用数/运行中/今日已跑与待跑/近 7 天成功率/需关注数 */
 export const getScheduledOverview = () => request('/scheduled/overview')

@@ -7,10 +7,10 @@
 import { request, said } from './http.js'
 
 /**
- * 新建会话。projectId 显式传入：工作区 id；不传 = 后端落到该用户的 conversation 工作区（快速对话）。
+ * 新建会话。workspaceId 显式传入：工作区 id；不传 = 后端落到该用户的 conversation 工作区（快速对话）。
  */
-export const newSession = projectId =>
-  request('/session/new' + (projectId ? '?projectId=' + encodeURIComponent(projectId) : ''), { method: 'POST' })
+export const newSession = workspaceId =>
+  request('/session/new' + (workspaceId ? '?workspaceId=' + encodeURIComponent(workspaceId) : ''), { method: 'POST' })
 
 /** 获取会话历史 */
 export const getHistory = (sid, opts) => request(`/session/${sid}`, opts)
@@ -64,13 +64,13 @@ export const purgeShareRecord = sid =>
  * keyword 按标题/消息内容模糊搜索（分页同样生效）。
  * 返回 {items, nextCursor, hasMore, groupCounts:{pinned,today,week,earlier}, total}
  */
-export const listSessions = (keyword = '', cursor = '', size, projectId = '') => {
+export const listSessions = (keyword = '', cursor = '', size, workspaceId = '') => {
   const qs = []
   if (keyword) qs.push('keyword=' + encodeURIComponent(keyword))
   if (cursor) qs.push('cursor=' + encodeURIComponent(cursor))
   if (size) qs.push('size=' + size)
   // 工作区过滤：工作区 id（conversation 工作区的 id 就是「快速对话」）；空 = 全部
-  if (projectId) qs.push('projectId=' + encodeURIComponent(projectId))
+  if (workspaceId) qs.push('workspaceId=' + encodeURIComponent(workspaceId))
   return request('/sessions' + (qs.length ? '?' + qs.join('&') : ''))
 }
 
@@ -104,18 +104,18 @@ export const setSessionPermission = (sid, preset) =>
 /** 读取会话已存的模型覆盖（切到列表未加载的会话时按需恢复选择器） */
 export const getSessionModelApi = sid => request(`/session/${sid}/model`)
 
-/** 当前会话所属工作区摘要：头部标识 + 会话级权限档位。没挂工作区的会话仍返回（projectId 为空）；
+/** 当前会话所属工作区摘要：头部标识 + 会话级权限档位。没挂工作区的会话仍返回（workspaceId 为空）；
  *  工作区已不存在/非本人会话返回 data=null */
 export const getSessionWorkspace = sid => request(`/session/${sid}/workspace`)
 
-/** 移动会话到其他工作区（连同其产物一起改归属）；projectId 空串 = 摘掉归属 */
-export const moveSessionProject = (sid, projectId) =>
-  said(request(`/session/${sid}/project`, { method: 'PUT', body: JSON.stringify({ projectId: projectId || '' }) }),
-    { k: 'row', sid, projectId: projectId || '' })
+/** 移动会话到其他工作区（连同其产物一起改归属）；workspaceId 空串 = 摘掉归属 */
+export const moveSessionProject = (sid, workspaceId) =>
+  said(request(`/session/${sid}/project`, { method: 'PUT', body: JSON.stringify({ workspaceId: workspaceId || '' }) }),
+    { k: 'row', sid, workspaceId: workspaceId || '' })
 
-/** 移动单个产物到其他工作区；projectId 空串 = 摘掉归属 */
-export const moveArtifactProject = (id, projectId) =>
-  request(`/artifact/${id}/project`, { method: 'PUT', body: JSON.stringify({ projectId: projectId || '' }) })
+/** 移动单个产物到其他工作区；workspaceId 空串 = 摘掉归属 */
+export const moveArtifactProject = (id, workspaceId) =>
+  request(`/artifact/${id}/project`, { method: 'PUT', body: JSON.stringify({ workspaceId: workspaceId || '' }) })
 
 /** 删除会话（MySQL 软删除 + Redis 清理） */
 export const deleteSessionApi = sid =>

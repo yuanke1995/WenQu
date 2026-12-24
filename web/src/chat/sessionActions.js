@@ -29,11 +29,11 @@ export const createSessionActions = ({
   focusInput, createApi, deleteApi, reloadSessions, isLoggedIn = () => true, notifyError, notifySuccess
 }) => {
   /**
-   * 新建会话。参数是跨页意图里的 { projectId, agentId }：
-   * projectId=null → 后端落到该用户的 conversation 工作区（快速对话）；agentId 是预选作答智能体。
+   * 新建会话。参数是跨页意图里的 { workspaceId, agentId }：
+   * workspaceId=null → 后端落到该用户的 conversation 工作区（快速对话）；agentId 是预选作答智能体。
    * 空会话的复用与改挂由服务端 createOrReuseEmptySession 统一裁决（前端不再本地复用）。
    */
-  const createNewSession = async ({ projectId = null, agentId = undefined } = {}) => {
+  const createNewSession = async ({ workspaceId = null, agentId = undefined } = {}) => {
     if (creating.value) return
     // 登出（清令牌 + 复位 store）之后，挂载/复位引发的收尾动作仍在排队，这里一律作废：
     // 否则会以无令牌身份发出 /session/new，弹一句「创建会话失败：请先登录」
@@ -43,7 +43,7 @@ export const createSessionActions = ({
     creating.value = true
     const prevSid = currentSid()
     try {
-      const r = await createApi(projectId)
+      const r = await createApi(workspaceId)
       if (r.success && r.data?.sessionId) {
         const sid = r.data.sessionId
         setCurrentSid(sid)
@@ -51,7 +51,7 @@ export const createSessionActions = ({
         // 页面那个「切会话才重取工作区摘要」的判据不会动，所以要单独喊它一次。
         if (sid === prevSid) workspaceEpoch.value++
         // 归属工作区：显式目标，或 null → 该用户的 conversation 工作区（快速对话）
-        rememberNewSessionTarget(sid, projectId || '')
+        rememberNewSessionTarget(sid, workspaceId || '')
         if (agentId !== undefined && agentId !== null) setAgentMemory(sid, agentId)
         clearView()
         replaceRoute(sid)

@@ -126,9 +126,9 @@ public class WorkflowService {
         return create(name, description, dslText, null);
     }
 
-    /** 带工作区归属的创建（projectId 为空=不挂工作区；非空必须属于本人，fail-loud） */
-    public Workflow create(String name, String description, String dslText, String projectId) {
-        return catalogFacade.create(name, description, dslText, projectId);
+    /** 带工作区归属的创建（workspaceId 为空=不挂工作区；非空必须属于本人，fail-loud） */
+    public Workflow create(String name, String description, String dslText, String workspaceId) {
+        return catalogFacade.create(name, description, dslText, workspaceId);
     }
 
     /** 更新：只改传了的字段；dsl 有变更时重新校验 */
@@ -136,9 +136,9 @@ public class WorkflowService {
         return update(id, name, description, dslText, null);
     }
 
-    /** 带工作区归属的更新（projectId 非 null 才改；空串=解除关联） */
-    public Workflow update(String id, String name, String description, String dslText, String projectId) {
-        return catalogFacade.update(id, name, description, dslText, projectId);
+    /** 带工作区归属的更新（workspaceId 非 null 才改；空串=解除关联） */
+    public Workflow update(String id, String name, String description, String dslText, String workspaceId) {
+        return catalogFacade.update(id, name, description, dslText, workspaceId);
     }
 
     /** 删除（本人的）：连带运行记录保留（审计与回放价值独立于定义存在） */

@@ -3,8 +3,8 @@
 // 单独一个小模块，避免 sessionActions（有 Node 单测）依赖 views/store（依赖 Vite 才能解析的目录导入）。
 const targets = new Map()
 
-export const rememberNewSessionTarget = (sid, projectId) => {
-  if (sid && projectId) targets.set(sid, projectId)
+export const rememberNewSessionTarget = (sid, workspaceId) => {
+  if (sid && workspaceId) targets.set(sid, workspaceId)
 }
 
 export const takeNewSessionTarget = sid => {

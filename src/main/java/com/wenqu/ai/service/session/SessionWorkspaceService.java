@@ -9,11 +9,10 @@ import com.wenqu.ai.executor.ExecutorFiles;
 import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.executor.ExecutorService;
 import com.wenqu.ai.mapper.SessionMapper;
-import com.wenqu.ai.model.Project;
-import com.wenqu.ai.model.ProjectRoot;
+import com.wenqu.ai.model.WorkspaceRoot;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.config.ConfigService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -59,7 +58,7 @@ public class SessionWorkspaceService {
     }
 
     private final SessionMapper sessionMapper;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
     private final ExecutorRegistry executorRegistry;
     private final ExecutorService executorService;
     private final ExecutorFiles executorFiles;
@@ -68,7 +67,7 @@ public class SessionWorkspaceService {
     private final java.util.concurrent.ConcurrentHashMap<String, String> homeCache =
             new java.util.concurrent.ConcurrentHashMap<>();
 
-    public SessionWorkspaceService(SessionMapper sessionMapper, ProjectService projectService,
+    public SessionWorkspaceService(SessionMapper sessionMapper, WorkspaceService projectService,
                                    ExecutorRegistry executorRegistry,
                                    com.wenqu.ai.executor.ExecutorService executorService,
                                    ExecutorFiles executorFiles,
@@ -89,8 +88,8 @@ public class SessionWorkspaceService {
      */
     public Workspace resolve(String sessionId, String uid) {
         if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()){ return null; }
-        Project project = projectService.projectOfSession(sessionId);
-        if (project != null && !Project.PURPOSE_CONVERSATION.equals(project.getPurpose())) {
+        com.wenqu.ai.model.Workspace project = projectService.projectOfSession(sessionId);
+        if (project != null && !com.wenqu.ai.model.Workspace.PURPOSE_CONVERSATION.equals(project.getPurpose())) {
             return null;
         }
         Session session = sessionMapper.selectById(sessionId);
@@ -288,11 +287,11 @@ public class SessionWorkspaceService {
                 .set(Session::getWsRoot, root));
     }
 
-    private static ProjectRoot pseudoRoot(String path) {
-        ProjectRoot r = new ProjectRoot();
+    private static WorkspaceRoot pseudoRoot(String path) {
+        WorkspaceRoot r = new WorkspaceRoot();
         r.setAlias("workspace");
         r.setPath(path);
-        r.setPrimaryRoot(ProjectRoot.PRIMARY);
+        r.setPrimaryRoot(WorkspaceRoot.PRIMARY);
         return r;
     }
 

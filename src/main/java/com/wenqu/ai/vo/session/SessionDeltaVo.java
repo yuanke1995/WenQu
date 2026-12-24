@@ -11,6 +11,6 @@ public record SessionDeltaVo(
         @Schema(description = "服务器当前时间戳（下次 since 回传）") long serverTime,
         @Schema(description = "自 since 起新增/变更的活动会话") List<SessionInfo> changed,
         @Schema(description = "自 since 起被删除/归档/移出主列表的会话 id") List<String> removed,
-        @Schema(description = "各工作区活动会话数（键 __nospace__ 或 projectId）") Map<String, Long> spaceCounts,
+        @Schema(description = "各工作区活动会话数（键 __nospace__ 或 workspaceId）") Map<String, Long> spaceCounts,
         @Schema(description = "增量过大或缺少游标时为 true，调用方应改用整表刷新") boolean truncated) {
 }

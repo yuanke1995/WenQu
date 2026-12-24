@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.service.sandbox.SandboxService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +24,7 @@ public class AgentxSandboxIntent {
 
     private final FrameworkSessions sessions;
     private final SandboxService sandboxService;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
 
     private static final Pattern SANDBOX_INTENT_EN = Pattern.compile(
             "(?i)\\b(file|folder|directory|project|code|script|run|execute|build|compile|"
@@ -44,7 +44,7 @@ public class AgentxSandboxIntent {
             log.info("[PROFILE] profile=workspace reason=sticky session={}", cmd.getSessionId());
             return true;
         }
-        if (boundToProject(cmd)) {
+        if (boundToWorkspace(cmd)) {
             log.info("[PROFILE] profile=workspace reason=bound-project session={}", cmd.getSessionId());
             return true;
         }
@@ -77,10 +77,10 @@ public class AgentxSandboxIntent {
     }
 
     /** 绑了显式项目（非隐式选择，或直接工作区）→ 工作区档。查库失败按「未绑定」回落意图判档。 */
-    private boolean boundToProject(ChatCommand cmd) {
+    private boolean boundToWorkspace(ChatCommand cmd) {
         try {
-            com.wenqu.ai.model.Project p = projectService.projectOfSession(cmd.getSessionId());
-            return p != null && (!com.wenqu.ai.model.Project.PURPOSE_CONVERSATION.equals(p.getPurpose())
+            com.wenqu.ai.model.Workspace p = projectService.projectOfSession(cmd.getSessionId());
+            return p != null && (!com.wenqu.ai.model.Workspace.PURPOSE_CONVERSATION.equals(p.getPurpose())
                     || projectService.isDirect(p));
         } catch (RuntimeException e) {
             log.debug("[PROFILE] 工作区解析失败，按问题意图判档 session={}: {}",

@@ -9,7 +9,7 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SandboxDeliverFileRequest;
 import com.wenqu.ai.service.agents.ArtifactService;
-import com.wenqu.ai.service.project.ProjectFileService;
+import com.wenqu.ai.service.workspace.WorkspaceFileService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.sandbox.SandboxDeliverResultVo;
@@ -22,7 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class SandboxDeliverService {
     private final SandboxAccessGuard guard;
-    private final ProjectFileService projectFileService;
+    private final WorkspaceFileService projectFileService;
     private final SessionService sessionService;
     private final ArtifactService artifactService;
 
@@ -38,7 +38,7 @@ public class SandboxDeliverService {
         }
         try {
             sessionService.assertOwned(sessionId, uid);
-            ProjectFileService.Download d = projectFileService.downloadSessionFile(uid, sessionId, path);
+            WorkspaceFileService.Download d = projectFileService.downloadSessionFile(uid, sessionId, path);
             if (d.size() > 2L * 1024 * 1024) {
                 return ResultJson.error(400, "文件超过 2MB，产物交付上限是 1MB；请压缩或换一份");
             }

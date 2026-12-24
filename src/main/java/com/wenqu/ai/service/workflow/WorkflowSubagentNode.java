@@ -60,11 +60,11 @@ public class WorkflowSubagentNode {
                     () -> Math.max(30_000, configService.getInt("workflow.subagentTimeoutMs", 3_600_000)));
             String sessionId = sessionService.createTempSession(ctx.uid);
             // 工作流挂工作区：运行期临时会话也归到该工作区（产物由 session 反推 project，跑完删会话不影响产物归属）
-            if (ctx.projectId != null && !ctx.projectId.isBlank()) {
+            if (ctx.workspaceId != null && !ctx.workspaceId.isBlank()) {
                 sessionMapper.update(null,
                         new LambdaUpdateWrapper<Session>()
                                 .eq(Session::getId, sessionId)
-                                .set(Session::getProjectId, ctx.projectId));
+                                .set(Session::getWorkspaceId, ctx.workspaceId));
             }
             CollectingSseEmitter sink = new CollectingSseEmitter();
             try {

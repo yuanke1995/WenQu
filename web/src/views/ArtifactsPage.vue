@@ -63,10 +63,10 @@
       <div class="art-filter">
         <div class="art-frow">
           <span class="art-f-label">工作区</span>
-          <button type="button" :class="['art-chip', { on: !filters.projectId }]"
+          <button type="button" :class="['art-chip', { on: !filters.workspaceId }]"
                   @click="selectProject('')">全部</button>
           <button v-for="p in realProjects" :key="p.id" type="button"
-                  :class="['art-chip', { on: filters.projectId === p.id }]"
+                  :class="['art-chip', { on: filters.workspaceId === p.id }]"
                   @click="selectProject(p.id)">
             <i class="art-dot art-dot-project"></i>{{ p.displayName || p.name || '未命名工作区' }}
           </button>
@@ -187,7 +187,7 @@
 
     <ArtifactBatchBar />
     <MoveToWorkspaceModal v-model:open="moveOpen" :projects="projects"
-                          :current-id="moveTarget ? (moveTarget.projectId || '') : ''"
+                          :current-id="moveTarget ? (moveTarget.workspaceId || '') : ''"
                           :title="moveTitle" :note="moveNote" :saving="moveSaving"
                           @moved="doMove" />
   </div>

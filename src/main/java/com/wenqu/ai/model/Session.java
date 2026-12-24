@@ -116,12 +116,12 @@ public class Session {
     /**
      * 所属工作区（{@code c_ai_workspace.id}）。
      * <p><b>始终非空</b>：每用户一个 conversation 工作区（快速对话）或一个 project 工作区；
-     * 会话不再有「没挂工作区」状态（旧的 {@code project_id NULL} 已随全量重构退役）。
+     * 会话不再有「没挂工作区」状态（旧的 {@code workspace_id NULL} 已随全量重构退役）。
      * <p><b>不是权限边界</b>：只做归属与过滤，检索可见性判定不读它。
      * <p>会话与工作区是**多对一**：一个工作区下可以有很多次对话。
      */
     @TableField("workspace_id")
-    private String projectId;
+    private String workspaceId;
 
     /**
      * 会话级权限档位：research=仅可查看 / standard=工作区内修改 / autonomous=完全权限。

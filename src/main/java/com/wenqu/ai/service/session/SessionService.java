@@ -13,7 +13,7 @@ import com.wenqu.ai.vo.session.SessionWorkspaceVo;
 import com.wenqu.ai.util.RedisUtil;
 import com.wenqu.ai.service.chat.MessageWrite;
 import com.wenqu.ai.service.model.ModelRegistryService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -76,7 +76,7 @@ public class SessionService {
 
     public SessionService(RedisUtil redisUtil, SessionMapper sessionMapper,
                           MessageMapper messageMapper, ModelRegistryService modelRegistryService,
-                          ProjectService projectService, SessionHistoryReader historyReader,
+                          WorkspaceService projectService, SessionHistoryReader historyReader,
                           SessionListQuery listQuery, SessionMessageWriter messageWriter,
                           SessionTeamService teamService, SessionBranchService branchService,
                           SessionMaintenanceService maintenanceService,
@@ -202,12 +202,12 @@ public class SessionService {
     /**
      * 新建对话（可指定工作区）。
      *
-     * @param projectId 目标工作区；空/null = 兜底容器；{@code "__none__"} = 显式不挂工作区。
+     * @param workspaceId 目标工作区；空/null = 兜底容器；{@code "__none__"} = 显式不挂工作区。
      *                  传了具体工作区就必须是本人的工作区（否则 BizException，不做静默回落——
      *                  把用户明确选的工作区悄悄换掉，比拒绝更难排查）
      */
-    public String createOrReuseEmptySession(String userId, String projectId) {
-        return rowSupport.createOrReuseEmptySession(userId, projectId);
+    public String createOrReuseEmptySession(String userId, String workspaceId) {
+        return rowSupport.createOrReuseEmptySession(userId, workspaceId);
     }
 
     /**
@@ -638,14 +638,14 @@ public class SessionService {
         return workspaceView.workspaceOfSession(sessionId);
     }
 
-    public void moveSessionProject(String uid, String sessionId, String projectId) {
-        workspaceView.moveSessionProject(uid, sessionId, projectId);
+    public void moveSessionWorkspace(String uid, String sessionId, String workspaceId) {
+        workspaceView.moveSessionWorkspace(uid, sessionId, workspaceId);
     }
 
     // ==================== 会话列表（委托 SessionListQuery） ====================
 
-    public SessionPage listSessions(String userId, String keyword, String cursor, int size, String projectId) {
-        return listQuery.listSessions(userId, keyword, cursor, size, projectId);
+    public SessionPage listSessions(String userId, String keyword, String cursor, int size, String workspaceId) {
+        return listQuery.listSessions(userId, keyword, cursor, size, workspaceId);
     }
 
     public List<SessionInfo> listSessionsForAgent(String userId, String agentId, int limit) {

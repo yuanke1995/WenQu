@@ -30,11 +30,11 @@ final class WorkflowRunAssembler {
     private final ConfigService configService;
     private final UserConfigService userConfigService;
     private final WorkflowRunStreamService stream;
-    private final WorkflowProjectGuard projectGuard;
+    private final WorkflowWorkspaceGuard projectGuard;
 
     WorkflowRunAssembler(WorkflowEngine engine, ConfigService configService,
                          UserConfigService userConfigService, WorkflowRunStreamService stream,
-                         WorkflowProjectGuard projectGuard) {
+                         WorkflowWorkspaceGuard projectGuard) {
         this.engine = engine;
         this.configService = configService;
         this.userConfigService = userConfigService;
@@ -72,16 +72,16 @@ final class WorkflowRunAssembler {
         }
     }
 
-    String resolveProjectId(String projectId) {
-        return projectGuard.resolveProjectId(projectId);
+    String resolveWorkspaceId(String workspaceId) {
+        return projectGuard.resolveWorkspaceId(workspaceId);
     }
 
-    void assertProjectActive(Workflow row) {
-        projectGuard.assertProjectActive(row);
+    void assertWorkspaceActive(Workflow row) {
+        projectGuard.assertWorkspaceActive(row);
     }
 
-    void assertProjectArchived(Workflow row, String scene) {
-        projectGuard.assertProjectArchived(row, scene);
+    void assertWorkspaceArchived(Workflow row, String scene) {
+        projectGuard.assertWorkspaceArchived(row, scene);
     }
 
     /** 建运行记录参数包。 */
@@ -107,7 +107,7 @@ final class WorkflowRunAssembler {
         WorkflowRun run = new WorkflowRun();
         run.setId(UUID.randomUUID().toString());
         run.setWorkflowId(row.getId());
-        run.setProjectId(row.getProjectId());
+        run.setWorkspaceId(row.getWorkspaceId());
         run.setDslSnapshot(dslText);   // 执行不可变：锁定本次运行用的 DSL（对齐 Coze run 语义）
         run.setTriggerType(triggerType);
         run.setTriggeredBy(triggeredBy);

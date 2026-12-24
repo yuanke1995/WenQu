@@ -33,7 +33,7 @@ public class SessionInfo {
     private String agentName;
     @Schema(description = "会话级模型覆盖（聊天页切换过模型才有值，引用或遗留名；空=跟随个人默认）。前端据此恢复该会话的模型选择")
     /** 所属工作区（null=没挂工作区的存量会话）。列表据此显示工作区标签与按工作区筛选 */
-    private String projectId;
+    private String workspaceId;
 
     @Schema(description = "会话级模型覆盖（引用 providerId/modelId；空=跟随个人默认）")
     private String model;
@@ -52,5 +52,5 @@ public class SessionInfo {
     private LocalDateTime archivedTime;
 
     @Schema(description = "所属工作区名称快照（仅归档列表分组展示用；没挂工作区为 null）")
-    private String projectName;
+    private String workspaceName;
 }

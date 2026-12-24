@@ -250,11 +250,11 @@ public class ArtifactService {
      * 我的产物列表（按 uid 归属；keyword 匹配文件名/显示名/说明）。
      * <p>url 已按需签名；expireTime 按当前全局保留天数动态算出。
      *
-     * @param projectId 可选：只看某个工作区的产物。{@code null}=不限工作区（现状行为）；
+     * @param workspaceId 可选：只看某个工作区的产物。{@code null}=不限工作区（现状行为）；
      *                  传 {@code "__unassigned__"} 只看没挂工作区的（存量产物）。
      */
-    public List<ArtifactRowVo> list(String uid, String keyword, String projectId) {
-        return list(new ArtifactListQuery(uid, keyword, projectId, null, null, null, null));
+    public List<ArtifactRowVo> list(String uid, String keyword, String workspaceId) {
+        return list(new ArtifactListQuery(uid, keyword, workspaceId, null, null, null, null));
     }
 
     /** 保持原签名（工作区过滤是新增可选维度，不该逼所有调用方改） */
@@ -276,7 +276,7 @@ public class ArtifactService {
     public List<ArtifactRowVo> list(ArtifactListQuery q) {
         String uid = q.uid();
         String keyword = q.keyword();
-        String projectId = q.projectId();
+        String workspaceId = q.workspaceId();
         String kind = q.kind();
         String timeRange = q.timeRange();
         Boolean expiring = q.expiring();
@@ -285,7 +285,7 @@ public class ArtifactService {
         int retentionDays = viewMapper.assetRetentionDays();
         if (Boolean.TRUE.equals(expiring) && retentionDays <= 0){ return List.of(); }
         String sortKey = ArtifactRepository.sortKey(sort);
-        var query = ArtifactRepository.filterQuery(uid, keyword, projectId, kind, timeRange)
+        var query = ArtifactRepository.filterQuery(uid, keyword, workspaceId, kind, timeRange)
                 .withExpiring(expiring).withRetentionDays(retentionDays).withSortKey(sortKey);
         List<Artifact> rows = artifactRepository.listFiltered(query);
         if ("name_asc".equals(sortKey)) {
@@ -311,40 +311,40 @@ public class ArtifactService {
     }
 
     /** 没挂工作区这一档的查询占位符（比空串更明确：null 在 MyBatis wrapper 里会被当成"不传"） */
-    public static final String UNASSIGNED_PROJECT = "__unassigned__";
+    public static final String UNASSIGNED_WORKSPACE = "__unassigned__";
 
     /**
-     * 移动单个产物到另一个工作区，或摘掉归属（{@code projectId} 空/{@code __none__}）。
+     * 移动单个产物到另一个工作区，或摘掉归属（{@code workspaceId} 空/{@code __none__}）。
      *
      * <p>产物归用户不归会话，但工作区归属是"从哪个工作区交出来的"这件事的唯一记录——
      * 用户在产物页整理时要有改的机会（归错比没归更难纠正：用户没法知道系统分对了没有）。
-     * <p>归档区可作为目标（整理动作）；校验口径与{@link ProjectService#resolveMoveTarget} 同一份。
+     * <p>归档区可作为目标（整理动作）；校验口径与{@link WorkspaceService#resolveMoveTarget} 同一份。
      */
-    public void moveProject(String uid, String artifactId, String projectId) {
+    public void moveWorkspace(String uid, String artifactId, String workspaceId) {
         Artifact row = getOwned(artifactId, uid);   // 不存在/他人/已删在这里 fail-loud
         if (row == null) {
             throw new IllegalArgumentException("产物不存在或已删除");
         }
-        String target = artifactRepository.resolveMoveTarget(uid, projectId);
-        if (Objects.equals(target, row.getProjectId())){ return; }
-        artifactRepository.updateProjectId(artifactId, target);
-        log.info("[ARTIFACT] 产物移动工作区 uid={} id={} {} → {}", uid, artifactId, row.getProjectId(), target);
+        String target = artifactRepository.resolveMoveTarget(uid, workspaceId);
+        if (Objects.equals(target, row.getWorkspaceId())){ return; }
+        artifactRepository.updateWorkspaceId(artifactId, target);
+        log.info("[ARTIFACT] 产物移动工作区 uid={} id={} {} → {}", uid, artifactId, row.getWorkspaceId(), target);
     }
 
     /**
      * 批量移动产物到同一个工作区。逐条复用归属校验，返回 moved/skipped；
      * 目标工作区先解析一次——目标本身不合法时整批 400，不产生「部分移动」的半成品。
      */
-    public ArtifactMoveBatchVo moveProjectBatch(String uid, List<String> ids, String projectId) {
+    public ArtifactMoveBatchVo moveWorkspaceBatch(String uid, List<String> ids, String workspaceId) {
         if (ids == null || ids.isEmpty()) {
             throw new IllegalArgumentException("未选择要移动的产物");
         }
-        artifactRepository.resolveMoveTarget(uid, projectId);   // 目标不合法先 fail-loud
+        artifactRepository.resolveMoveTarget(uid, workspaceId);   // 目标不合法先 fail-loud
         int moved = 0;
         List<String> skipped = new ArrayList<>();
         for (String id : ids) {
             try {
-                moveProject(uid, id, projectId);
+                moveWorkspace(uid, id, workspaceId);
                 moved++;
             } catch (RuntimeException e) {
                 skipped.add(id);

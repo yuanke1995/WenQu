@@ -8,8 +8,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  */
 @Schema(description = "定时任务写回视图（不带执行态）")
 public record ScheduledJobBriefVo(
-        @Schema(description = "所属工作区 ID（空串=没挂工作区）") String projectId,
-        @Schema(description = "所属工作区名称（没挂为 null）") String projectName,
+        @Schema(description = "所属工作区 ID（空串=没挂工作区）") String workspaceId,
+        @Schema(description = "所属工作区名称（没挂为 null）") String workspaceName,
         @Schema(description = "任务 ID") String id,
         @Schema(description = "任务名称") String name,
         @Schema(description = "提问内容（每轮发给智能体的原话）") String prompt,

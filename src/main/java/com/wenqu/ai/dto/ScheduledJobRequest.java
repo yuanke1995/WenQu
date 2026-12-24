@@ -23,7 +23,7 @@ public class ScheduledJobRequest {
 
     public void setPrompt(Object v) { values.put("prompt", v); }
 
-    public void setProjectId(Object v) { values.put("projectId", v); }
+    public void setWorkspaceId(Object v) { values.put("workspaceId", v); }
 
     public void setCron(Object v) { values.put("cron", v); }
 

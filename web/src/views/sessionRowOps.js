@@ -12,11 +12,11 @@ export function createSessionRowOps ({ sessionStore, rebuildFlat, rowOrder }) {
     return null
   }
 
-  function findSpace (projectId) {
+  function findSpace (workspaceId) {
     const fallback = sessionStore.spaces.find(s => s.isConversation)
-    const key = projectId || (fallback && fallback.id) || ''
+    const key = workspaceId || (fallback && fallback.id) || ''
     return [...sessionStore.spaces, ...sessionStore.archived]
-      .find(s => s.key === key || (projectId && s.id === projectId))
+      .find(s => s.key === key || (workspaceId && s.id === workspaceId))
   }
 
   function detachRow (space, sid) {
@@ -48,14 +48,14 @@ export function createSessionRowOps ({ sessionStore, rebuildFlat, rowOrder }) {
   }
 
   const isProjectChanged = (space, p) =>
-    p.projectId !== undefined && (space.id || '') !== (p.projectId || '')
+    p.workspaceId !== undefined && (space.id || '') !== (p.workspaceId || '')
 
-  const moveRowToSpace = (hit, sid, projectId) => {
+  const moveRowToSpace = (hit, sid, workspaceId) => {
     const row = hit.space.items[hit.idx]
     detachRow(hit.space, sid)
-    const to = findSpace(projectId)
+    const to = findSpace(workspaceId)
     if (!to) return
-    row.projectId = to.id || ''
+    row.workspaceId = to.id || ''
     to.items.unshift(row)
     to.firstCount = (to.firstCount || 0) + 1
     to.count = (to.count || 0) + 1
@@ -65,18 +65,18 @@ export function createSessionRowOps ({ sessionStore, rebuildFlat, rowOrder }) {
     const patch = buildRowPatch(p)
     Object.assign(hit.space.items[hit.idx], patch)
     if (isProjectChanged(hit.space, p)) {
-      moveRowToSpace(hit, sid, p.projectId)
+      moveRowToSpace(hit, sid, p.workspaceId)
     } else if (patch.updateTime !== undefined || patch.isPinned !== undefined) {
       hit.space.items.sort(rowOrder)
     }
   }
 
   const canInsertRemoteRow = p =>
-    p.title !== undefined && p.projectId !== undefined && !sessionStore.keyword
+    p.title !== undefined && p.workspaceId !== undefined && !sessionStore.keyword
 
   const insertRemoteRow = (p, sid) => {
     if (!canInsertRemoteRow(p)) return
-    const space = findSpace(p.projectId)
+    const space = findSpace(p.workspaceId)
     if (!space) return
     const row = {
       id: sid,
@@ -86,7 +86,7 @@ export function createSessionRowOps ({ sessionStore, rebuildFlat, rowOrder }) {
       isPinned: p.isPinned ?? 0,
       isFavorite: p.isFavorite ?? 0,
       shared: p.shared ?? 0,
-      projectId: space.id || ''
+      workspaceId: space.id || ''
     }
     space.items.unshift(row)
     space.firstCount = (space.firstCount || 0) + 1
@@ -118,19 +118,19 @@ export function createSessionRowOps ({ sessionStore, rebuildFlat, rowOrder }) {
     for (const row of (rows || [])) {
       const sid = String(row && row.id || '')
       if (!sid) continue
-      const next = { ...row, id: sid, projectId: row.projectId || '' }
+      const next = { ...row, id: sid, workspaceId: row.workspaceId || '' }
       const hit = locateRow(sid)
       if (hit) {
         Object.assign(hit.space.items[hit.idx], next)
         if (isProjectChanged(hit.space, next)) {
-          moveRowToSpace(hit, sid, next.projectId)
+          moveRowToSpace(hit, sid, next.workspaceId)
         } else {
           hit.space.items.sort(rowOrder)
         }
         changed = true
         continue
       }
-      const space = findSpace(next.projectId)
+      const space = findSpace(next.workspaceId)
       if (!space) continue
       space.items.unshift(next)
       space.firstCount = (space.firstCount || 0) + 1

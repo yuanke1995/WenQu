@@ -66,7 +66,7 @@ public class SessionDeltaQuery {
 
     private Map<String, Long> activeCounts(String uid) {
         Map<String, Long> counts = new LinkedHashMap<>();
-        for (Map<String, Object> row : sessionMapper.selectActiveCountsByProject(uid)) {
+        for (Map<String, Object> row : sessionMapper.selectActiveCountsByWorkspace(uid)) {
             Object pidObj = row.get("pid");
             String key = pidObj == null ? "" : String.valueOf(pidObj);
             Object cnt = row.get("cnt");

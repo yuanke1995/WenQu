@@ -46,7 +46,7 @@ public record WorkflowRunVo(
         @Schema(description = "总耗时（毫秒）")
         Long durationMs,
         @Schema(description = "归属工作区 ID（未挂工作区为 null）")
-        String projectId) {
+        String workspaceId) {
 
     /** 从运行实体映射为响应视图。 */
     public static WorkflowRunVo from(WorkflowRun run) {
@@ -69,6 +69,6 @@ public record WorkflowRunVo(
                 run.getStartedAt(),
                 run.getFinishedAt(),
                 run.getDurationMs(),
-                run.getProjectId());
+                run.getWorkspaceId());
     }
 }

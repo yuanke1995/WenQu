@@ -14,5 +14,5 @@ public class WorkflowSaveRequest {
     @Schema(description = "工作流定义 JSON（必须通过结构校验）")
     private Object dsl;
     @Schema(description = "归属工作区 ID（空=不挂工作区）")
-    private Object projectId;
+    private Object workspaceId;
 }

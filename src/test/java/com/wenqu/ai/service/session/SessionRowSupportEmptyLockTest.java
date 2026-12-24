@@ -15,7 +15,7 @@ import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.model.ModelRegistryService;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.util.RedisUtil;
 
 class SessionRowSupportEmptyLockTest {
@@ -24,7 +24,7 @@ class SessionRowSupportEmptyLockTest {
     private final SessionMapper sessionMapper = mock(SessionMapper.class);
     private final MessageMapper messageMapper = mock(MessageMapper.class);
     private final ModelRegistryService modelRegistryService = mock(ModelRegistryService.class);
-    private final ProjectService projectService = mock(ProjectService.class);
+    private final WorkspaceService projectService = mock(WorkspaceService.class);
     private final SessionRowSupport support = new SessionRowSupport(redisUtil, sessionMapper,
             messageMapper, modelRegistryService, projectService);
 

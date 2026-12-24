@@ -82,7 +82,7 @@ function chatItem(it) {
     return
   }
   // 与页头「新建对话」同一套意图：目标工作区 + 预填 ask，再跳聊天页
-  sessionStore.newChatIntent = { projectId: id.value, agentId: null }
+  sessionStore.newChatIntent = { workspaceId: id.value, agentId: null }
   sessionStore.newChatTick++
   router.push({ path: '/chat', query: { ask, ...bind } })
 }

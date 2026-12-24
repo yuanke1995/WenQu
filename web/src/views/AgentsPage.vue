@@ -209,7 +209,7 @@ const onImportFile = ev => {
  * 走跨页 tick 而不是 ?agent=：新建会话会重写地址为 ?sid=...，query 里的兄弟参数会被抹掉。
  */
 const tryAgent = a => {
-  sessionStore.newChatIntent = { projectId: null, agentId: String(a.id) }
+  sessionStore.newChatIntent = { workspaceId: null, agentId: String(a.id) }
   sessionStore.newChatTick++
   router.push({ path: '/chat' })
 }

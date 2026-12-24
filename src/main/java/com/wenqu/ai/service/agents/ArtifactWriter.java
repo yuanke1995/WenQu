@@ -15,7 +15,7 @@ import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Artifact;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.util.PreviewTypes;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.service.retrieval.ImageUrlSigner;
 import lombok.extern.slf4j.Slf4j;
 
@@ -44,11 +44,11 @@ public class ArtifactWriter {
     private final ImageUrlSigner imageUrlSigner;
     private final ArtifactMapper artifactMapper;
     private final SessionMapper sessionMapper;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
 
     public ArtifactWriter(ArtifactFileStore fileStore, ArtifactViewMapper viewMapper,
                           ImageUrlSigner imageUrlSigner, ArtifactMapper artifactMapper,
-                          SessionMapper sessionMapper, ProjectService projectService) {
+                          SessionMapper sessionMapper, WorkspaceService projectService) {
         this.fileStore = fileStore;
         this.viewMapper = viewMapper;
         this.imageUrlSigner = imageUrlSigner;
@@ -147,7 +147,7 @@ public class ArtifactWriter {
         row.setSessionId(draft.sessionId());
         // 工作区归属：由会话反推（sessionId 这里已在手，不需要改任何方法签名）。
         // 解析不到 = 没挂工作区（null 是一等状态），不影响落库与下载。
-        row.setProjectId(projectService.projectIdOfSession(draft.sessionId()));
+        row.setWorkspaceId(projectService.workspaceIdOfSession(draft.sessionId()));
         row.setFilename(draft.safeName());
         row.setExt(draft.ext());
         row.setSize(draft.size());

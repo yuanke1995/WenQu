@@ -168,11 +168,11 @@ class ScheduledJobExecutor {
             sessionService.ensureSession(sessionId, job.getUid());
         }
         // 任务挂工作区：把结果会话的归属对齐到工作区（改绑也生效），产物与沙盒工作目录随之前进
-        if (job.getProjectId() != null && !job.getProjectId().isBlank()) {
+        if (job.getWorkspaceId() != null && !job.getWorkspaceId().isBlank()) {
             sessionMapper.update(null,
                     new LambdaUpdateWrapper<com.wenqu.ai.model.Session>()
                             .eq(com.wenqu.ai.model.Session::getId, sessionId)
-                            .set(com.wenqu.ai.model.Session::getProjectId, job.getProjectId()));
+                            .set(com.wenqu.ai.model.Session::getWorkspaceId, job.getWorkspaceId()));
         }
         return sessionId;
     }

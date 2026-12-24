@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ChatSessionBatchDeleteRequest;
 import com.wenqu.ai.dto.ChatSessionFlagRequest;
-import com.wenqu.ai.dto.ChatSessionProjectRequest;
+import com.wenqu.ai.dto.ChatSessionWorkspaceRequest;
 import com.wenqu.ai.dto.ChatSessionRenameRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SessionPage;
@@ -30,8 +30,8 @@ public class ChatSessionWebService {
     private final QaLogService qaLogService;
     private final SessionDeltaQuery sessionDeltaQuery;
 
-    public ResultJson<SessionPage> listSessions(String keyword, String cursor, int size, String projectId) {
-        return ResultJson.ok(sessionService.listSessions(RequestUser.uid(), keyword, cursor, size, projectId));
+    public ResultJson<SessionPage> listSessions(String keyword, String cursor, int size, String workspaceId) {
+        return ResultJson.ok(sessionService.listSessions(RequestUser.uid(), keyword, cursor, size, workspaceId));
     }
 
     public ResultJson<SessionDeltaVo> deltaSessions(Long since) {
@@ -65,9 +65,9 @@ public class ChatSessionWebService {
         return ResultJson.ok(sessionService.workspaceOfSession(sessionId));
     }
 
-    public ResultJson<Void> moveSessionProject(String sessionId, ChatSessionProjectRequest body) {
-        String pid = body == null ? null : body.getProjectId();
-        sessionService.moveSessionProject(RequestUser.uid(), sessionId, pid);
+    public ResultJson<Void> moveSessionWorkspace(String sessionId, ChatSessionWorkspaceRequest body) {
+        String pid = body == null ? null : body.getWorkspaceId();
+        sessionService.moveSessionWorkspace(RequestUser.uid(), sessionId, pid);
         return ResultJson.ok(null, "已移动");
     }
 
@@ -113,8 +113,8 @@ public class ChatSessionWebService {
         return ResultJson.ok(new SessionBatchDeleteVo(deleted));
     }
 
-    public ResultJson<SessionNewVo> newSession(String projectId) {
+    public ResultJson<SessionNewVo> newSession(String workspaceId) {
         return ResultJson.ok(new SessionNewVo(
-                sessionService.createOrReuseEmptySession(RequestUser.uid(), projectId)));
+                sessionService.createOrReuseEmptySession(RequestUser.uid(), workspaceId)));
     }
 }

@@ -16,7 +16,7 @@ import com.wenqu.ai.service.agents.ToolSpillService;
 import com.wenqu.ai.service.chat.ChatUploadService;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.knowledge.KbVectorStoreRegistry;
-import com.wenqu.ai.service.project.ProjectFileService;
+import com.wenqu.ai.service.workspace.WorkspaceFileService;
 import com.wenqu.ai.util.TenantContext;
 import com.wenqu.ai.vo.tenant.TenantInventoryDirVo;
 import com.wenqu.ai.vo.tenant.TenantInventoryMemberVo;
@@ -51,7 +51,7 @@ public class TenantDiskInventory {
     private final ChatUploadService chatUploadService;
     private final ToolSpillService toolSpillService;
     private final ArtifactService artifactService;
-    private final ProjectFileService projectFileService;
+    private final WorkspaceFileService projectFileService;
     private final Environment environment;
 
     /** 单个目录的盘上事实 */

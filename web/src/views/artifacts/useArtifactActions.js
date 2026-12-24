@@ -126,11 +126,11 @@ export function useArtifactActions({ selectedIds, selectedRows, selectedSize, re
     moveIds.value = [...selectedIds.value]
     moveOpen.value = true
   }
-  const doMove = async projectId => {
+  const doMove = async workspaceId => {
     moveSaving.value = true
     try {
       if (moveIds.value.length) {
-        const r = await moveArtifactsBatch(moveIds.value, projectId)
+        const r = await moveArtifactsBatch(moveIds.value, workspaceId)
         const d = (r && r.data) || {}
         if (d.skipped && d.skipped.length) {
           message.warning(`已移动 ${d.moved} 项，${d.skipped.length} 项未能移动`)
@@ -140,8 +140,8 @@ export function useArtifactActions({ selectedIds, selectedRows, selectedSize, re
         moveIds.value = []
         exitSelection()
       } else {
-        await moveArtifactProject(moveTarget.value.id, projectId)
-        message.success(projectId ? '已移动到该工作区' : '已摘掉工作区归属')
+        await moveArtifactProject(moveTarget.value.id, workspaceId)
+        message.success(workspaceId ? '已移动到该工作区' : '已摘掉工作区归属')
         moveTarget.value = null
       }
       moveOpen.value = false

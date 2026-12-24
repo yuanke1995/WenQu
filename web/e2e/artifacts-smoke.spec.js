@@ -23,7 +23,7 @@ const ROW = {
   expireTime: '',
   url: '/artifacts/f1/冒烟报告.md',
   description: '冒烟用的产物',
-  projectId: '',
+  workspaceId: '',
   sessionId: '',
   sessionExists: false
 }

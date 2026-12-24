@@ -20,11 +20,11 @@
           <i class="mlt-dot"></i>重连中…
         </span>
         <!-- 当前工作区标识：约定每轮注入 system prompt，用户有权在聊天的当场看见它在生效；
-             没挂工作区的会话接口仍返回档位等字段，但 projectId 为空——这里按它判断，标识不显示（不编名字）。
+             没挂工作区的会话接口仍返回档位等字段，但 workspaceId 为空——这里按它判断，标识不显示（不编名字）。
              conversation 工作区（快速对话）也一样不显示：它没有目录，名字被兜成「会话」，挂出来只会被读成会话标题重复。
              点它直接进工作区页面（目录/记忆/隔离都在那一页） -->
-        <button v-if="store.sessionWorkspace && store.sessionWorkspace.projectId && !store.sessionWorkspace.conversation" class="head-ws" :class="{ 'head-ws-archived': store.sessionWorkspace.archived }"
-                :title="store.wsTitle" @click="store.router.push('/project/' + store.sessionWorkspace.projectId)">
+        <button v-if="store.sessionWorkspace && store.sessionWorkspace.workspaceId && !store.sessionWorkspace.conversation" class="head-ws" :class="{ 'head-ws-archived': store.sessionWorkspace.archived }"
+                :title="store.wsTitle" @click="store.router.push('/project/' + store.sessionWorkspace.workspaceId)">
           <folder-open-outlined class="head-ws-ic" />
           <span class="head-ws-name">{{ store.sessionWorkspace.name }}</span>
         </button>

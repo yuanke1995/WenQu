@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.engine.RunChannel;
-import com.wenqu.ai.service.project.ProjectTurnChangesService;
+import com.wenqu.ai.service.workspace.WorkspaceTurnChangesService;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -24,11 +24,11 @@ public class AgentxTurnSlotBinder {
 
     private final WenquAgentxTools tools;
     private final FrameworkSessions sessions;
-    private final ProjectTurnChangesService turnChangeService;
+    private final WorkspaceTurnChangesService turnChangeService;
 
     /** 换装结果：槽位、hooks、spills、轮前改动快照。 */
     public record Bound(AgentxTurnSlot slot, WenquAgentxTools.TurnHooks hooks,
-                        ConcurrentLinkedQueue<String> spills, ProjectTurnChangesService.Start changes) {
+                        ConcurrentLinkedQueue<String> spills, WorkspaceTurnChangesService.Start changes) {
     }
 
     /** 槽位换装与轮前快照的入参。 */
@@ -52,7 +52,7 @@ public class AgentxTurnSlotBinder {
         AgentxTurnSlot slot = sessions.turnSlot(cmd);
         slot.begin(tools.newTurn(new WenquAgentxToolsApiB.TurnSpec(
                 cmd, pool, channel, policy, hooks, slot.workspaceMemoryTainted())));
-        ProjectTurnChangesService.Start changes =
+        WorkspaceTurnChangesService.Start changes =
                 cmd.isApiKey() ? null : turnChangeService.start(cmd.getSessionId(), turnId);
         return new Bound(slot, hooks, spills, changes);
     }

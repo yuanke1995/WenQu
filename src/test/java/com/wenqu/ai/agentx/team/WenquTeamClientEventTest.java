@@ -35,7 +35,7 @@ class WenquTeamClientEventTest {
     private static final String PASSWORD = System.getProperty("it.mysql.password", "");
 
     @Test
-    void taskEventsAreProjected() throws Exception {
+    void taskEventsAreWorkspaceed() throws Exception {
         assumeTrue(canConnect(), "本机 MySQL 不可达，跳过本地集成测试");
         String db = "wenqu_team_evt_it_" + System.currentTimeMillis();
         String dbUrl = BASE_URL.replace("/?", "/" + db + "?");

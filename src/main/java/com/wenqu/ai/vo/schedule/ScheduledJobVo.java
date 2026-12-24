@@ -8,8 +8,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  */
 @Schema(description = "定时任务行（含上次执行与健康度）")
 public record ScheduledJobVo(
-        @Schema(description = "所属工作区 ID（空串=没挂工作区）") String projectId,
-        @Schema(description = "所属工作区名称（没挂为 null）") String projectName,
+        @Schema(description = "所属工作区 ID（空串=没挂工作区）") String workspaceId,
+        @Schema(description = "所属工作区名称（没挂为 null）") String workspaceName,
         @Schema(description = "任务 ID") String id,
         @Schema(description = "任务名称") String name,
         @Schema(description = "提问内容（每轮发给智能体的原话）") String prompt,
@@ -35,7 +35,7 @@ public record ScheduledJobVo(
 
     /** 去掉执行态（{@code lastRun/health}）的写回包形状。 */
     public ScheduledJobBriefVo brief() {
-        return new ScheduledJobBriefVo(projectId, projectName, id, name, prompt, agentId, agentName,
+        return new ScheduledJobBriefVo(workspaceId, workspaceName, id, name, prompt, agentId, agentName,
                 cron, timezone, deepThink, modelRef, notifyOn, maxRetries, retryIntervalSec, timeoutSec,
                 endAt, enabled, running, nextRunAt, lastRunAt, sessionId, createTime);
     }

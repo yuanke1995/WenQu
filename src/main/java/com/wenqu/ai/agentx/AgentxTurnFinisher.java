@@ -18,7 +18,7 @@ import com.wenqu.ai.service.goal.GoalService;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.service.model.ModelRegistryService;
-import com.wenqu.ai.service.project.ProjectTurnChangesService;
+import com.wenqu.ai.service.workspace.WorkspaceTurnChangesService;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,7 +36,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class AgentxTurnFinisher {
 
-    private final ProjectTurnChangesService turnChangeService;
+    private final WorkspaceTurnChangesService turnChangeService;
     private final CitationIntegrityService citations;
     private final AgentxTurnUsage turnUsage;
     private final GoalService goalService;

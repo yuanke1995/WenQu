@@ -41,10 +41,10 @@ public class ScheduledJobController {
     @Operation(summary = "我的定时任务", description = "按创建时间倒序，附最近一次执行状态、运行中标记与近 7 天健康度")
     @Permission("scheduled:read")
     @GetMapping("/list")
-    public ResultJson<List<ScheduledJobVo>> list(@RequestParam(value = "projectId",
+    public ResultJson<List<ScheduledJobVo>> list(@RequestParam(value = "workspaceId",
 
-            required = false) String projectId) {
-        return webService.list(projectId);
+            required = false) String workspaceId) {
+        return webService.list(workspaceId);
     }
 
     @Operation(summary = "页头总览", description = "任务数/启用数/运行中/今日已跑与待跑/近 7 天成功率/需关注数")

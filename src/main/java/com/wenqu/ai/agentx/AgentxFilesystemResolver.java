@@ -3,8 +3,8 @@ package com.wenqu.ai.agentx;
 import java.util.function.Supplier;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.SandboxMode;
-import com.wenqu.ai.service.project.EffectiveWorkspace;
-import com.wenqu.ai.service.project.ProjectService;
+import com.wenqu.ai.service.workspace.EffectiveWorkspace;
+import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.service.sandbox.SandboxService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,7 +25,7 @@ public class AgentxFilesystemResolver {
 
     private final FrameworkSessions sessions;
     private final SandboxService sandboxService;
-    private final ProjectService projectService;
+    private final WorkspaceService projectService;
     private final AgentxPromptContext promptCtx;
 
     public io.agentscope.harness.agent.filesystem.AbstractFilesystem resolve(
@@ -91,19 +91,19 @@ public class AgentxFilesystemResolver {
         String sessionId = ctx.sessionId();
         String uid = ctx.uid();
         String memoryAgentId = ctx.memoryAgentId();
-        boolean localProject = isLocalProject(sessionId);
-        boolean localSession = sandboxEnabled && !localProject && hasLocalSession(sessionId, uid);
+        boolean localWorkspace = isLocalWorkspace(sessionId);
+        boolean localSession = sandboxEnabled && !localWorkspace && hasLocalSession(sessionId, uid);
         boolean attached = sessions.sandboxAttached(sessions.key(cmd));
-        if (!sandboxEnabled || (!localProject && !localSession && !attached)) {
+        if (!sandboxEnabled || (!localWorkspace && !localSession && !attached)) {
             return sandboxService.chatScratchFilesystem(sessionId, uid, memoryAgentId);
         }
         return sandboxService.frameworkFilesystem(sessionId, uid, unrestrictedWrites, attached, memoryAgentId);
     }
 
     /** 直连工作区（文件就在用户电脑上）。 */
-    private boolean isLocalProject(String sessionId) {
+    private boolean isLocalWorkspace(String sessionId) {
         try {
-            com.wenqu.ai.model.Project p = projectService.projectOfSession(sessionId);
+            com.wenqu.ai.model.Workspace p = projectService.projectOfSession(sessionId);
             return p != null && projectService.isDirect(p);
         } catch (RuntimeException e) {
             log.debug("[PROFILE] 工作区类型解析失败，按沙盒状态判文件系统 session={}: {}",

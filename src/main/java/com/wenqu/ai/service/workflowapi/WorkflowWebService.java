@@ -55,7 +55,7 @@ public class WorkflowWebService {
         Workflow row = workflowService.create(str(body == null ? null : body.getName()),
                 str(body == null ? null : body.getDescription()),
                 str(body == null ? null : body.getDsl()),
-                str(body == null ? null : body.getProjectId()));
+                str(body == null ? null : body.getWorkspaceId()));
         return ResultJson.ok(new WorkflowBriefVo(row.getId(), row.getName()));
     }
 
@@ -79,7 +79,7 @@ public class WorkflowWebService {
         Workflow row = workflowService.update(id, str(body == null ? null : body.getName()),
                 str(body == null ? null : body.getDescription()),
                 str(body == null ? null : body.getDsl()),
-                str(body == null ? null : body.getProjectId()));
+                str(body == null ? null : body.getWorkspaceId()));
         return ResultJson.ok(new WorkflowBriefVo(row.getId(), row.getName()));
     }
 
