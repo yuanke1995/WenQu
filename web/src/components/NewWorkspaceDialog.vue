@@ -219,7 +219,7 @@ function makeAliasPrimary (i) {
 async function loadTemplates () {
   try {
     const r = await listProjects()
-    templates.value = ((r && r.data) || []).filter(p => !p.isImplicit
+    templates.value = ((r && r.data) || []).filter(p => !p.isConversation
       && (p.isSshAlias || (p.isLocal && (!p.executorId || p.executorId === localExecutorId()))))
   } catch (e) {
     templates.value = []

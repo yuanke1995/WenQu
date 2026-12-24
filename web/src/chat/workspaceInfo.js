@@ -7,7 +7,7 @@ export const isForeignWorkspace = (ws, localId) =>
 
 /** 未就绪原因按「异机 > 没绑目录 > 执行器离线」排序；隐式工作区不提示。 */
 export const workspaceSetupHintOf = (ws, foreign) => {
-  if (!ws || ws.implicit) return ''
+  if (!ws || ws.conversation) return ''
   const name = ws.name || '这个工作区'
   if (foreign) return `「${name}」的文件夹在另一台电脑上，这台电脑不能继续使用。`
   if (ws.isSshAlias) {

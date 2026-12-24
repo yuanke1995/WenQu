@@ -9,8 +9,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.vo.session.SessionModelVo;
 import com.wenqu.ai.vo.session.SessionPermissionVo;
+import com.wenqu.ai.vo.session.SessionKnowledgeVo;
 import com.wenqu.ai.dto.ChatSessionModelRequest;
 import com.wenqu.ai.dto.ChatSessionPermissionRequest;
+import com.wenqu.ai.dto.ChatSessionKnowledgeRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.sessionapi.ChatSessionOverrideWebService;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,5 +42,11 @@ public class ChatSessionOverrideController {
     public ResultJson<SessionPermissionVo> setSessionPermission(@PathVariable("sessionId") String sessionId,
                                            @RequestBody(required = false) ChatSessionPermissionRequest body) {
         return overrideWebService.setSessionPermission(sessionId, body);
+    }
+
+    @PutMapping("/session/{sessionId}/knowledge")
+    public ResultJson<SessionKnowledgeVo> setSessionKnowledge(@PathVariable("sessionId") String sessionId,
+                                           @RequestBody(required = false) ChatSessionKnowledgeRequest body) {
+        return overrideWebService.setSessionKnowledge(sessionId, body);
     }
 }

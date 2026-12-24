@@ -8,7 +8,7 @@
 import { ref, reactive, computed, nextTick, onUnmounted } from 'vue'
 import {
   deleteSessionApi, renameSessionApi, pinSession, favoriteSession, batchDeleteSessionsApi,
-  archiveSessionApi, setNewSessionProject, updateProject, deleteProject, setProjectStatus,
+  archiveSessionApi, updateProject, deleteProject, setProjectStatus,
   listProjects, moveSessionProject, openProjectFolder, listExecutors
 } from '../../api'
 import { localExecutorId, setLocalExecutorId } from '../../utils/localExecutor'
@@ -343,8 +343,6 @@ export function useProjectActions({ router, message }) {
       await deleteProject(space.id)
       message.success('已删除')
       delOpen.value = false
-      // 删掉的正是「下次新对话」的目标工作区 → 清掉，否则新会话会带一个不存在的 projectId
-      setNewSessionProject('')
       await loadSessions(undefined, { refreshProjects: true })
     } catch (e) {
       message.error('删除失败：' + (e.message || '请重试'))
@@ -371,9 +369,6 @@ export function useProjectActions({ router, message }) {
     if (key === 'archive' || key === 'restore') {
       const next = key === 'archive' ? 'archived' : 'active'
       setProjectStatus(space.id, next).then(async () => {
-        // 归档后这个工作区不再有「新建对话」入口；如果它正是新会话的落点，清掉，
-        // 否则下一次「新建对话」会悄悄落进一个已经收起的工作区
-        if (next === 'archived') setNewSessionProject('')
         message.success(next === 'archived' ? '已归档' : '已恢复')
         await loadSessions(undefined, { refreshProjects: true })
       }).catch(e => message.error('操作失败：' + (e.message || '请重试')))

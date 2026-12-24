@@ -7,7 +7,7 @@
 // 改一条分组口径要在模板与五处 computed 之间翻找。
 
 import { ref, reactive, computed } from 'vue'
-import { sessionStore, visibleSessions, chatStreams, procSessions, NO_SPACE_KEY } from '../store'
+import { sessionStore, visibleSessions, chatStreams, procSessions } from '../store'
 
 const SPACES_KEY = 'app_space_collapsed'
 const SEC_ORDER_KEY = 'app_side_sec_order'
@@ -154,8 +154,8 @@ export function useSidebarTree({ searchKw }) {
     for (const k of SEC_KEYS) if (!out.includes(k)) out.push(k)
     return out
   })())
-  const soloSpace = computed(() => sessionStore.spaces.find(s => s.key === NO_SPACE_KEY) || null)
-  const projectSpaces = computed(() => sessionStore.spaces.filter(s => s.key !== NO_SPACE_KEY))
+  const soloSpace = computed(() => sessionStore.spaces.find(s => s.isConversation) || null)
+  const projectSpaces = computed(() => sessionStore.spaces.filter(s => !s.isConversation))
 
   // 分区数据：第一段「快速对话」= 不属于任何真实工作区的会话（没挂工作区 + implicit 兜底容器，
   // 后端用 __nospace__ 一次过滤）——名字与顶栏「新建对话」的落点对齐，和「工作区」段互斥；

@@ -40,6 +40,8 @@ public class AgentxAgentBinding {
         String key = row == null
                 ? ""
                 : row.getId() + "@" + (row.getUpdateTime() == null ? "" : row.getUpdateTime());
+        // 会话级知识检索开关烤进工具面（build 期），变了必须重建实例：下一轮起按新开关挂/摘知识工具
+        key = key + "|kb=" + (tools.knowledgeDisabledFor(cmd) ? "off" : "on");
         // 执行档位也是 build 期烤进实例的（permissionContext、闸、适配器兜底），档位变了必须重建：
         // 管理员在设置页改审批档，不能等整条会话换个模型才生效。
         key = key + "|" + (policy == null ? "" : policy.preset() + "/" + policy.sandboxMode()

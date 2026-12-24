@@ -12,7 +12,7 @@ import { loadModelIndex } from '../utils/modelRef'
 
 export const useEngineBootstrap = ({
   loadSessions, loadAgents, loadSkills, route, switchSession, sessionStore,
-  createNewSession, takeNewSessionAgent, autoPick, hooks,
+  createNewSession, takeNewChatIntent, autoPick, hooks,
   debugEntryVisible, debugDisplayVisible, showRelatedSuggestions,
   userDefaultModel, userDefaultModelIssue, modelIndex, refreshArtifactSigns, artifactSignsStale,
   hydrateThinkLevels,
@@ -29,7 +29,7 @@ export const useEngineBootstrap = ({
       // 其它页面点过「新建对话」后跳转过来：消费该信号，直接进空会话；
       // 「试一试」带的预选智能体一并消费，落进新会话的下一问待选值
       sessionStore.newChatSeen = sessionStore.newChatTick
-      await createNewSession(takeNewSessionAgent())
+      await createNewSession(takeNewChatIntent())
     } else {
       await autoPick()
     }

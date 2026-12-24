@@ -5,12 +5,14 @@ import com.wenqu.ai.agentx.SessionToolGrants;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ChatSessionModelRequest;
 import com.wenqu.ai.dto.ChatSessionPermissionRequest;
+import com.wenqu.ai.dto.ChatSessionKnowledgeRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.session.SessionModelVo;
 import com.wenqu.ai.vo.session.SessionPermissionVo;
+import com.wenqu.ai.vo.session.SessionKnowledgeVo;
 import lombok.RequiredArgsConstructor;
 
 /** 会话级覆盖项：模型选择与权限档。 */
@@ -43,6 +45,13 @@ public class ChatSessionOverrideWebService {
             sessionService.updateModel(userId, sessionId, model);
         }
         return ResultJson.ok("操作成功");
+    }
+
+    /** 会话级知识库检索开关：true=关；false/null=清除（跟随智能体）。 */
+    public ResultJson<SessionKnowledgeVo> setSessionKnowledge(String sessionId, ChatSessionKnowledgeRequest body) {
+        Boolean disabled = body == null ? null : body.getKnowledgeDisabled();
+        Boolean applied = sessionService.setKnowledgeDisabled(RequestUser.uid(), sessionId, disabled);
+        return ResultJson.ok(new SessionKnowledgeVo(applied));
     }
 
     public ResultJson<SessionPermissionVo> setSessionPermission(String sessionId, ChatSessionPermissionRequest body) {

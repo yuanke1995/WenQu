@@ -10,7 +10,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.flywaydb.core.Flyway;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -21,6 +23,7 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.mapper.SessionShareMapper;
+import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.chat.MessageWrite;
 import com.wenqu.ai.service.model.ModelRegistryService;
@@ -79,10 +82,14 @@ class SessionWriteLocalTest {
     }
 
     private static SessionService newSessionService(SqlSessionTemplate template, TransactionTemplate tx) {
+        ProjectService projectService = mock(ProjectService.class);
+        Project ws = new Project();
+        ws.setId("w-test");
+        when(projectService.ensureConversationWorkspace(anyString())).thenReturn(ws);
         return new SessionService(
                 mock(RedisUtil.class),
                 template.getMapper(SessionMapper.class), template.getMapper(MessageMapper.class),
-                mock(ModelRegistryService.class), mock(ProjectService.class),
+                mock(ModelRegistryService.class), projectService,
                 new SessionHistoryReader(template.getMapper(MessageMapper.class)),
                 mock(SessionListQuery.class),
                 new SessionMessageWriter(template.getMapper(SessionMapper.class),
@@ -99,6 +106,7 @@ class SessionWriteLocalTest {
         Session seed = new Session();
         seed.setId("s1");
         seed.setUserId("u1");
+        seed.setProjectId("w-test");
         seed.setMessageCount(0);
         template.getMapper(SessionMapper.class).insert(seed);
 
@@ -194,6 +202,7 @@ class SessionWriteLocalTest {
             Session seed = new Session();
             seed.setId("s-rb");
             seed.setUserId("u-rb");
+            seed.setProjectId("w-test");
             seed.setMessageCount(0);
             template.getMapper(SessionMapper.class).insert(seed);
             service.appendMessage(MessageWrite.builder()

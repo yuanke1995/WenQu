@@ -35,10 +35,10 @@ public interface SessionMapper extends BaseMapper<Session> {
                                     @Param("until") LocalDateTime until,
                                     @Param("limit") int limit);
 
-    /** 增量同步：本人主列表活动会话按工作区分组计数（project_id 可为 NULL） */
-    @Select("SELECT project_id AS pid, COUNT(*) AS cnt FROM c_ai_session "
+    /** 增量同步：本人主列表活动会话按工作区分组计数（workspace_id） */
+    @Select("SELECT workspace_id AS pid, COUNT(*) AS cnt FROM c_ai_session "
             + "WHERE user_id = #{uid} AND deleted = 0 AND archived = 0 "
-            + "AND kind NOT IN ('temp','team') AND message_count > 0 GROUP BY project_id")
+            + "AND kind NOT IN ('temp','team') AND message_count > 0 GROUP BY workspace_id")
     List<java.util.Map<String, Object>> selectActiveCountsByProject(@Param("uid") String uid);
 
     /** 物理删除指定 id 的会话行（归档管理「永久删除」；消息行由 SessionArchiveService 连带处理） */

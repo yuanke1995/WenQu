@@ -13,7 +13,8 @@ export function createSessionRowOps ({ sessionStore, rebuildFlat, rowOrder }) {
   }
 
   function findSpace (projectId) {
-    const key = projectId || '__nospace__'
+    const fallback = sessionStore.spaces.find(s => s.isConversation)
+    const key = projectId || (fallback && fallback.id) || ''
     return [...sessionStore.spaces, ...sessionStore.archived]
       .find(s => s.key === key || (projectId && s.id === projectId))
   }

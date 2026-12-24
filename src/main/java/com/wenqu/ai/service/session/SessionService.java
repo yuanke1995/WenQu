@@ -54,25 +54,6 @@ public class SessionService {
      */
     public static final String KIND_TEAM = "team";
 
-    /**
-     * 会话列表的「不属于任何真实工作区」过滤占位符。
-     *
-     * <p>与 {@link ArtifactService#UNASSIGNED_PROJECT}（{@code __unassigned__}，仅
-     * {@code project_id IS NULL}）不同：兜底容器（implicit 容器）是后端的兜底容器，
-     * 前端侧栏不把它当成一个「工作区」展示，它的会话要和真正没挂工作区的存量会话一起收进
-     * 顶部「会话」。故这里额外并入该用户 implicit 容器的 id，而不是改
-     * {@code __unassigned__} 的语义——产物页仍需要「真没挂工作区」那一档。
-     */
-    public static final String NO_SPACE_PROJECT = "__nospace__";
-
-    /**
-     * 「显式不挂工作区」占位符（{@code /session/new?projectId=__none__}）。
-     *
-     * <p>与「不传 projectId」区分开：不传仍按默认口径落 implicit 兜底容器；
-     * 显式传这个值才创建 {@code project_id=NULL} 的会话。侧栏顶部「新建对话」用它，
-     * 这样「对话」才真正不属于任何工作区，而不是悄悄挂到兜底容器。
-     */
-    public static final String NO_PROJECT = "__none__";
 
     private final RedisUtil redisUtil;
     private final SessionMapper sessionMapper;
@@ -349,6 +330,30 @@ public class SessionService {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * 会话级知识库检索覆盖（系统侧读取，不校验归属）：{@code null}=跟随智能体，{@code true}=本会话关闭。
+     * 读失败按「没覆盖」处理——这是可选优化，不能让它挡住一轮问答。
+     */
+    public Boolean knowledgeDisabledOf(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()){ return null; }
+        try {
+            Session s = sessionMapper.selectById(sessionId);
+            if (s == null || s.getKnowledgeDisabled() == null){ return null; }
+            return s.getKnowledgeDisabled() == 1;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 会话级知识库检索覆盖：true=关闭检索；false/null=清除 → 跟随智能体。返回最终保存值（null=跟随）。 */
+    public Boolean setKnowledgeDisabled(String userId, String sessionId, Boolean disabled) {
+        assertOwned(sessionId, userId);
+        Boolean applied = rowSupport.setKnowledgeDisabled(sessionId, disabled);
+        log.info("[SESSION] 知识库检索覆盖 uid={} sid={} disabled={}",
+                userId, sessionId, Boolean.TRUE.equals(applied));
+        return applied;
     }
 
     /**

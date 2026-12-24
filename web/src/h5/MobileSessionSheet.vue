@@ -134,7 +134,7 @@ import { installable, installEntryVisible, promptInstall } from './pwa'
 import BottomSheet from './BottomSheet.vue'
 import MoveToWorkspaceModal from '../components/MoveToWorkspaceModal.vue'
 import UserAvatar from '../components/UserAvatar.vue'
-import { sessionStore, loadSessions, loadSpaceMore, reloadSpace, NO_SPACE_KEY, resetSessionStore } from '../views/store'
+import { sessionStore, loadSessions, loadSpaceMore, reloadSpace, resetSessionStore } from '../views/store'
 import { pinSession, favoriteSession, renameSessionApi, logoutApi, deleteSessionApi, listProjects, moveSessionProject } from '../api'
 import { authUser, clearAuth } from '../utils/auth'
 import { clearDraft } from './composerDraft'
@@ -294,7 +294,7 @@ const total = computed(() => sessionStore.total || sessionStore.list.length)
 // 但取数失败的分组必须留着（count=0 是「没取回来」的副产品，不是「这里真的没有会话」）——
 // 否则这一栏整块消失，用户看到的就是一份看起来完整的列表。
 const spaces = computed(() =>
-  sessionStore.spaces.filter(s => s.error || s.key !== NO_SPACE_KEY || s.count > 0))
+  sessionStore.spaces.filter(s => s.error || !s.isConversation || s.count > 0))
 
 const menuFor = ref(null)
 const renaming = ref(false)

@@ -149,7 +149,7 @@ class SandboxWorkspaceFsFactory {
             // 实际写进了服务器的一份副本。
             Project boundProject = projectService.projectOfSession(sessionId);
             boolean userWorkspace = boundProject != null
-                    && !Project.SELECTION_IMPLICIT.equals(boundProject.getSelectionStatus());
+                    && !Project.PURPOSE_CONVERSATION.equals(boundProject.getPurpose());
             if (userWorkspace && !projectService.isDirect(boundProject)) {
                 log.warn("[SANDBOX] 工作区未绑定执行后端，文件工具不可用 project={}", boundProject.getId());
                 return null;

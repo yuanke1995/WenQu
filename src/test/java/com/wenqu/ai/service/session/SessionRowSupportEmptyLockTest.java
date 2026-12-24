@@ -31,7 +31,7 @@ class SessionRowSupportEmptyLockTest {
     @Test
     void reusesEmptyLockWithOwnerTokenAndReleasesByOwner() {
         String lockKey = SessionCacheKeys.PREFIX + "empty-lock:u1";
-        when(projectService.ensureImplicit("u1")).thenReturn(null);
+        when(projectService.ensureConversationWorkspace("u1")).thenReturn(null);
         when(redisUtil.setStringIfAbsent(eq(lockKey), anyString(), any(Duration.class))).thenReturn(true);
         when(sessionMapper.selectList(any())).thenReturn(List.of());
 

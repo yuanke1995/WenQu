@@ -187,14 +187,14 @@ export function useArtifactList({ onRowsPruned }) {
 
   // 工作区容器：产物按工作区分组展示。空数组时退化成单列表（接口挂掉也不该让页面白屏）
   const realProjects = computed(() => projects.value.filter(p =>
-    p.selectionStatus !== 'implicit' && projectOnThisComputer(p)))
+    p.purpose !== 'conversation' && projectOnThisComputer(p)))
   /** 别的电脑上的工作区：产物仍属账号，但这一页不列（否则同名工作区会出现两档分不清的 chip） */
   const otherComputerIds = computed(() => new Set(
-    projects.value.filter(p => p.selectionStatus !== 'implicit' && !projectOnThisComputer(p)).map(p => p.id)))
+    projects.value.filter(p => p.purpose !== 'conversation' && !projectOnThisComputer(p)).map(p => p.id)))
   /** 当前要展示的产物：接口按账号返回，这里剔掉属于别的电脑工作区的那部分（勾选/全选也据此算） */
   const visibleRows = computed(() => rows.value.filter(r => !otherComputerIds.value.has(r.projectId)))
   /** implicit 兜底容器的 id：它的产物在分组时并入「会话」栏，不再单独出一个兜底容器分组 */
-  const implicitProjectId = computed(() => (projects.value.find(p => p.selectionStatus === 'implicit') || {}).id || '')
+  const implicitProjectId = computed(() => (projects.value.find(p => p.purpose === 'conversation') || {}).id || '')
 
   const hasFilters = computed(() => !!filters.keyword.trim() || !!filters.projectId
     || filters.kind !== 'all' || filters.timeRange !== 'all' || filters.expiring)

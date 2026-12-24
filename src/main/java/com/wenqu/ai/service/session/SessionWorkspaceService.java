@@ -90,7 +90,7 @@ public class SessionWorkspaceService {
     public Workspace resolve(String sessionId, String uid) {
         if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()){ return null; }
         Project project = projectService.projectOfSession(sessionId);
-        if (project != null && !Project.SELECTION_IMPLICIT.equals(project.getSelectionStatus())) {
+        if (project != null && !Project.PURPOSE_CONVERSATION.equals(project.getPurpose())) {
             return null;
         }
         Session session = sessionMapper.selectById(sessionId);

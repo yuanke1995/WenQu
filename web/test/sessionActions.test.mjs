@@ -7,7 +7,7 @@ const setup = ({ list = [], streams = new Set(), sid = 's1', loggedIn = true,
   createRet = { success: true, data: { sessionId: 'new1' } } } = {}) => {
   const calls = {
     settle: 0, switch: [], clear: 0, agent: [], route: [], home: 0, focus: 0,
-    create: 0, del: [], reload: 0, err: [], ok: []
+    create: 0, createArgs: [], del: [], reload: 0, err: [], ok: []
   }
   const state = { list, sid }
   const creating = ref(false)
@@ -26,7 +26,7 @@ const setup = ({ list = [], streams = new Set(), sid = 's1', loggedIn = true,
     replaceRoute: s => { calls.route.push(s) },
     replaceHome: () => { calls.home++ },
     focusInput: () => { calls.focus++ },
-    createApi: () => { calls.create++; if (createRet instanceof Error) return Promise.reject(createRet); return createRet },
+    createApi: (projectId) => { calls.create++; calls.createArgs.push(projectId); if (createRet instanceof Error) return Promise.reject(createRet); return createRet },
     deleteApi: s => { calls.del.push(s) },
     reloadSessions: () => { calls.reload++ },
     isLoggedIn: () => loggedIn,
@@ -36,36 +36,37 @@ const setup = ({ list = [], streams = new Set(), sid = 's1', loggedIn = true,
   return { a, calls, creating, workspaceEpoch, state }
 }
 
-test('新建：复用空会话并带上预设智能体，不发创建请求', async () => {
-  const { a, calls, state } = setup({ list: [{ id: 's0', messageCount: 0 }], sid: 's1' })
-  await a.createNewSession('ag1')
-  assert.equal(calls.create, 0)
-  assert.deepEqual(calls.switch, ['s0'])
-  assert.deepEqual(calls.agent, [['s0', 'ag1']])
-  assert.deepEqual(calls.route, ['s0'])
+test('新建：按意图调用创建接口，带目标工作区与预设智能体', async () => {
+  const { a, calls } = setup()
+  await a.createNewSession({ projectId: 'w1', agentId: 'ag1' })
+  assert.equal(calls.create, 1)
+  assert.deepEqual(calls.createArgs, ['w1'])
+  assert.deepEqual(calls.agent, [['new1', 'ag1']])
+  assert.deepEqual(calls.route, ['new1'])
+  assert.equal(calls.reload, 1)
   assert.equal(calls.focus, 1)
-  assert.equal(state.sid, 's1')
 })
 
-test('新建：空会话正是当前会话时只清视图，不再 switch', async () => {
-  const { a, calls } = setup({ list: [{ id: 's1', messageCount: 0 }], sid: 's1' })
-  await a.createNewSession()
-  assert.equal(calls.switch.length, 0)
-  assert.equal(calls.clear, 1)
-  assert.deepEqual(calls.route, ['s1'])
-})
-
-test('新建：流式中的 0 条会话不复用', async () => {
-  const streams = new Set(['s0'])
-  const { a, calls } = setup({ list: [{ id: 's0', messageCount: 0 }], streams, sid: 's1' })
+test('新建：不指定工作区（null）也走创建接口，由后端落到快速对话', async () => {
+  const { a, calls } = setup()
   await a.createNewSession()
   assert.equal(calls.create, 1)
+  assert.deepEqual(calls.createArgs, [null])
+  assert.deepEqual(calls.route, ['new1'])
+  assert.equal(calls.agent.length, 0)
+})
+
+test('新建：不再由前端本地复用空会话（服务端 createOrReuseEmptySession 统一裁决）', async () => {
+  const { a, calls } = setup({ list: [{ id: 's0', messageCount: 0 }], sid: 's1' })
+  await a.createNewSession()
+  assert.equal(calls.create, 1)
+  assert.deepEqual(calls.switch, [])
   assert.deepEqual(calls.route, ['new1'])
 })
 
 test('新建：服务端返回同一 id 时递增工作区代次', async () => {
   const { a, calls, workspaceEpoch } = setup({ createRet: { success: true, data: { sessionId: 's1' } }, sid: 's1' })
-  await a.createNewSession('ag9')
+  await a.createNewSession({ agentId: 'ag9' })
   assert.equal(workspaceEpoch.value, 1)
   assert.deepEqual(calls.agent, [['s1', 'ag9']])
   assert.equal(calls.reload, 1)
@@ -134,7 +135,7 @@ test('自动落点：有非空会话切过去，否则新建', async () => {
 
 test('未登录：新建与自动落点都不发请求、不提示（登出后收尾动作作废）', async () => {
   const create = setup({ loggedIn: false, list: [{ id: 's0', messageCount: 0 }] })
-  await create.a.createNewSession('ag1')
+  await create.a.createNewSession({ projectId: 'w1', agentId: 'ag1' })
   assert.equal(create.calls.create, 0)
   assert.deepEqual(create.calls.switch, [])
   assert.deepEqual(create.calls.route, [])

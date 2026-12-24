@@ -25,7 +25,7 @@ import lombok.Data;
  * @author yuanke
  */
 @Data
-@TableName("c_ai_project")
+@TableName("c_ai_workspace")
 public class Project {
 
     @TableId(type = IdType.ASSIGN_UUID)
@@ -34,19 +34,19 @@ public class Project {
     /** 归属用户（c_ai_user.uid；单用户容器，不做共享） */
     private String uid;
 
-    /** 工作区名；implicit 容器可为空（界面上就是侧栏「会话」栏） */
+    /** 工作区名；conversation 工作区可为空（界面上就是侧栏「快速对话」） */
     private String name;
 
     /**
-     * {@link #SELECTION_IMPLICIT} / {@link #SELECTION_SELECTABLE}。
-     * <p>implicit 每人最多一个、由后台懒创建、不可删、只用于「没挂工作区」的会话归属；
-     * selectable 是用户显式创建的本机工作区。
+     * {@link #PURPOSE_CONVERSATION} / {@link #PURPOSE_PROJECT}。
+     * <p>conversation 每人最多一个、由后台懒创建、不可删、承载全部「快速对话」；
+     * project 是用户显式创建的本机工作区。
      */
-    private String selectionStatus;
+    private String purpose;
 
     /**
      * 本机执行器 id（c_ai_executor.id）：工作区的所有目录都在这台电脑上，文件/命令工具经它执行。
-     * <p>用户建的工作区必填；implicit 容器为空（它没有目录，会话走服务器沙盒）。
+     * <p>用户建的工作区必填；conversation 工作区为空（它没有目录，会话走会话级工作目录）。
      * <p><b>本机 OpenSSH 别名工作区</b>此列为「哪台电脑的 ssh 配置」，路由时由
      * {@code ProjectService#executorIdOf} 折算成虚拟执行器 id（{@code ssh-alias:...}）。
      */
@@ -54,7 +54,7 @@ public class Project {
 
     /**
      * 执行后端类型：{@link #BACKEND_LOCAL}（默认，存量行）/ {@link #BACKEND_SSH_ALIAS}。
-     * <p>implicit 容器为 null（没有实际后端）。
+     * <p>conversation 工作区为 null（没有实际后端）。
      */
     private String backendType;
 
@@ -82,7 +82,7 @@ public class Project {
     @TableLogic
     private Integer deleted;
 
-    /** 幂等创建键：自动建 implicit 容器时防并发重复插（唯一索引 uk_uid_idem 兜底） */
+    /** 幂等创建键：自动建 conversation 工作区时防并发重复插（唯一索引 uk_uid_idem 兜底） */
     private String idempotencyKey;
 
     private LocalDateTime createTime;
@@ -91,19 +91,19 @@ public class Project {
 
     // ---------- 常量 ----------
 
-    /** 自动创建的兜底容器：每人一个、不可删、不进工作区列表 */
-    public static final String SELECTION_IMPLICIT = "implicit";
+    /** conversation 工作区：每人一个、不可删、不进工作区列表（= 快速对话） */
+    public static final String PURPOSE_CONVERSATION = "conversation";
 
-    /** 用户显式创建的工作区：可选中、可删 */
-    public static final String SELECTION_SELECTABLE = "selectable";
+    /** 用户显式创建的项目工作区：可选中、可删 */
+    public static final String PURPOSE_PROJECT = "project";
 
     public static final String STATUS_ACTIVE = "active";
 
     /** 已归档：容器收工，会话与产物一条不动，只是不再出现在"正在推进"的列表里 */
     public static final String STATUS_ARCHIVED = "archived";
 
-    /** implicit 容器的幂等键固定值 */
-    public static final String IMPLICIT_IDEMPOTENCY_KEY = "__implicit__";
+    /** conversation 工作区的幂等键固定值 */
+    public static final String CONVERSATION_IDEMPOTENCY_KEY = "__conversation__";
 
     /** 本机执行器目录（默认；存量行 backend_type 为空也按它处理） */
     public static final String BACKEND_LOCAL = "local";

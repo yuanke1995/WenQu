@@ -36,7 +36,7 @@ class WorkspaceKeyContractTest {
     private Project explicitProject(String id) {
         Project p = new Project();
         p.setId(id);
-        p.setSelectionStatus(Project.SELECTION_SELECTABLE);
+        p.setPurpose(Project.PURPOSE_PROJECT);
         return p;
     }
 

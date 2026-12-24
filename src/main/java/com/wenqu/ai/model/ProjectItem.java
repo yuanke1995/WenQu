@@ -14,7 +14,7 @@ import lombok.Data;
  * @author yuanke
  */
 @Data
-@TableName("c_ai_project_item")
+@TableName("c_ai_workspace_item")
 public class ProjectItem {
 
     public static final String STATUS_OPEN = "open";
@@ -27,7 +27,7 @@ public class ProjectItem {
     /** 归属用户（c_ai_user.uid） */
     private String uid;
 
-    /** 所属工作区（c_ai_project.id） */
+    /** 所属工作区（c_ai_workspace.id） */
     private String projectId;
 
     private String title;

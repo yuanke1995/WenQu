@@ -11,6 +11,7 @@
           <div v-if="showSide" class="pj-side">
             <ProjectDirCard />
             <ProjectItemCard />
+            <ProjectAgentCard />
             <ProjectMemCard />
           </div>
         </template>
@@ -29,7 +30,7 @@
 import { computed, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { getProject, setNewSessionProject } from '../api'
+import { getProject } from '../api'
 import { sessionStore } from './store'
 import { previewKindOf } from '../utils/artifactView'
 import { mobileShell } from '../h5/mobile'
@@ -38,11 +39,13 @@ import ProjectPreview from './project/ProjectPreview.vue'
 import ProjectDirCard from './project/ProjectDirCard.vue'
 import ProjectItemCard from './project/ProjectItemCard.vue'
 import ProjectMemCard from './project/ProjectMemCard.vue'
+import ProjectAgentCard from './project/ProjectAgentCard.vue'
 import ProjectModals from './project/ProjectModals.vue'
 import { useProjectLayout } from './project/useProjectLayout'
 import { useProjectRoots } from './project/useProjectRoots'
 import { useProjectFiles } from './project/useProjectFiles'
 import { useProjectItems } from './project/useProjectItems'
+import { useProjectAgentFile } from './project/useProjectAgentFile'
 
 const route = useRoute()
 const router = useRouter()
@@ -78,14 +81,14 @@ function chatItem(it) {
     router.push({ path: '/chat', query: { sid: it.sessionId, ask, ...bind } })
     return
   }
-  // 与页头「新建对话」同一套开关：先指定落点工作区，再跳聊天页
-  setNewSessionProject(id.value)
-  sessionStore.newChatAgent = ''
+  // 与页头「新建对话」同一套意图：目标工作区 + 预填 ask，再跳聊天页
+  sessionStore.newChatIntent = { projectId: id.value, agentId: null }
   sessionStore.newChatTick++
   router.push({ path: '/chat', query: { ask, ...bind } })
 }
 
 const items = useProjectItems({ id, chatItem })
+const agentFile = useProjectAgentFile({ id })
 const layout = useProjectLayout({ id, form, router })
 // provide 不会回灌给提供者自己：本文件模板也要用到的名字必须本地可见
 const { pjWrapEl, inlinePreview, showSide } = layout
@@ -98,7 +101,7 @@ async function load() {
   try {
     const r = await getProject(id.value)
     const p = (r && r.data) || {}
-    if (p.isImplicit) {
+    if (p.isConversation) {
       router.replace('/chat')
       return
     }
@@ -117,7 +120,7 @@ async function load() {
     roots.executorPick.value = undefined
     ensureFileDir()
     loadedOnce.value = true
-    await Promise.all([files.loadFiles(), items.loadMemory(), items.loadItems()])
+    await Promise.all([files.loadFiles(), items.loadMemory(), items.loadItems(), agentFile.loadAgent()])
   } catch (e) {
     message.error('工作区加载失败：' + (e.message || '请重试'))
   } finally {
@@ -136,6 +139,7 @@ watch(id, () => {
   files.fileError.value = ''
   files.clearPreview()
   items.resetForSwitch()
+  agentFile.resetForSwitch()
   load()
 })
 

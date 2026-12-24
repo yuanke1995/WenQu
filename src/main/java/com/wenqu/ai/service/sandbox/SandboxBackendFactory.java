@@ -55,7 +55,7 @@ class SandboxBackendFactory {
 
     private void rejectExplicitWorkspace(String sessionId) {
         Project local = projectService.projectOfSession(sessionId);
-        if (local != null && !Project.SELECTION_IMPLICIT.equals(local.getSelectionStatus())) {
+        if (local != null && !Project.PURPOSE_CONVERSATION.equals(local.getPurpose())) {
             // 用户建的工作区只走直连执行后端（本机执行器 / SSH 远端主机）：这里再建服务器沙盒会把文件弄成两份
             if (!projectService.isDirect(local)) {
                 throw new IllegalStateException("这个工作区还没有绑定执行后端：先在设置里添加源文件夹或绑定 SSH 主机");

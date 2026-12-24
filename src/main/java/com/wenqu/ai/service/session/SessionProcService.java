@@ -347,7 +347,7 @@ public class SessionProcService {
     private String boundExecutor(Session session) {
         if (session == null){ return null; }
         Project project = projectService.projectOfSession(session.getId());
-        if (project != null && !Project.SELECTION_IMPLICIT.equals(project.getSelectionStatus())) {
+        if (project != null && !Project.PURPOSE_CONVERSATION.equals(project.getPurpose())) {
             String ex = project.getExecutorId();
             return ex == null || ex.isBlank() ? null : ex;
         }

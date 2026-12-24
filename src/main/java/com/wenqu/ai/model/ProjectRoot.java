@@ -20,7 +20,7 @@ import lombok.Data;
  * @author yuanke
  */
 @Data
-@TableName("c_ai_project_root")
+@TableName("c_ai_workspace_root")
 public class ProjectRoot {
 
     @TableId(type = IdType.ASSIGN_UUID)
@@ -29,7 +29,7 @@ public class ProjectRoot {
     /** 归属用户（与工作区同口径；查询按 project 走，uid 做双保险） */
     private String uid;
 
-    /** 所属工作区（c_ai_project.id） */
+    /** 所属工作区（c_ai_workspace.id） */
     private String projectId;
 
     /** 展示名 / 虚拟路径首段（唯一，不含斜杠；默认取目录名，重名时自动加序号） */

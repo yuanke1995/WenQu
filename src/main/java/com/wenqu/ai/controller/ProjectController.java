@@ -83,6 +83,21 @@ public class ProjectController {
         return commandService.saveWorkspaceMemory(id, body);
     }
 
+    @Operation(summary = "读取工作区智能体定义", description = "工作区主根 .wenqu/AGENTS.md 的内容；不存在返回空串")
+    @Permission("project:read")
+    @GetMapping("/{id}/agents-md")
+    public ResultJson<ProjectMemoryVo> workspaceAgents(@PathVariable("id") String id) {
+        return queryService.workspaceAgents(id);
+    }
+
+    @Operation(summary = "保存工作区智能体定义", description = "写回主根 .wenqu/AGENTS.md（经执行器原子写）")
+    @Permission("project:write")
+    @PutMapping("/{id}/agents-md")
+    public ResultJson<Boolean> saveWorkspaceAgents(@PathVariable("id") String id,
+                                          @RequestBody ProjectWorkspaceMemoryRequest body) {
+        return commandService.saveWorkspaceAgents(id, body);
+    }
+
     @Operation(summary = "更新工作区设置",
             description = "name / memoryIsolated（记忆隔离：本区会话不注入也不写入个人记忆）/ icon / color。传才改")
     @Permission("project:write")

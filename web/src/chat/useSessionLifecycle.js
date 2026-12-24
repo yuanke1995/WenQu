@@ -5,7 +5,7 @@ import { ref } from 'vue'
 import { createSessionActions } from './sessionActions.js'
 
 export const useSessionLifecycle = ({
-  currentSessionId, messages, historyError, sessionStore, chatStreams, agentMap, hooks,
+  currentSessionId, messages, historyError, sessionStore, agentMap, hooks,
   switchSession, settleSteerOnLeave, router, newSession, deleteSessionApi, loadSessions,
   isLoggedIn, notify,
 }) => {
@@ -31,7 +31,6 @@ export const useSessionLifecycle = ({
     currentSid: () => currentSessionId.value,
     setCurrentSid: sid => { currentSessionId.value = sid },
     list: () => sessionStore.list,
-    streams: chatStreams,
     settleSteer: () => settleSteerOnLeave(),
     switchSession: sid => switchSession(sid),
     clearView: () => { messages.value = []; historyError.value = '' },
@@ -48,16 +47,15 @@ export const useSessionLifecycle = ({
   })
 
   /**
-   * 跨页「新建对话」带的预选智能体（智能体页「试一试」）：消费一次即清。
-   * 不能留在 query 里等对话页再读——createNewSession 会用 query:{sid} 写地址栏，兄弟参数会被抹掉；
-   * 直接把 id 交给 createNewSession 的 presetAgentId，落进新会话的待选值最稳。
+   * 跨页「新建对话」的一次性意图（目标工作区 + 预选智能体）：消费一次即清。
+   * 不能留在 query 里等对话页再读——createNewSession 会用 query:{sid} 写地址栏，兄弟参数会被抹掉。
    */
-  const takeNewSessionAgent = () => {
-    const agent = sessionStore.newChatAgent || undefined
-    sessionStore.newChatAgent = ''
-    return agent
+  const takeNewChatIntent = () => {
+    const intent = sessionStore.newChatIntent
+    sessionStore.newChatIntent = null
+    return intent || { projectId: null, agentId: null }
   }
 
   return { retryHistory, creatingSession, workspaceEpoch, createNewSession,
-           handleDeleteSession, autoPick, takeNewSessionAgent }
+           handleDeleteSession, autoPick, takeNewChatIntent }
 }

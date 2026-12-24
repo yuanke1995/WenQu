@@ -34,7 +34,7 @@ import { computed, onMounted, ref, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import {
-  listAgents, deleteAgent, batchDeleteAgents, setNewSessionProject, listKnowledgeBases,
+  listAgents, deleteAgent, batchDeleteAgents, listKnowledgeBases,
   listAvailableSkills, getMcpStatus, listSubAgents
 } from '../api'
 import EvalGateModal from '../components/agent/EvalGateModal.vue'
@@ -204,13 +204,12 @@ const onImportFile = ev => {
 }
 
 /**
- * 试一试：先按「新建对话」的同一套规则开一条空白会话，再把该助手钉成这一会话下一问的作答方。
- * 走跨页 tick 而不是 ?agent=：新建会话会重写地址为 ?sid=...，query 里的兄弟参数会被抹掉；
- * 预选值交给会话落位链路（sessionStore.newChatAgent → createNewSession 的 presetAgentId）才不会丢。
+ * 试一试：先按「新建对话」的同一套规则开一条空白会话（不指定工作区 → 快速对话），
+ * 再把该助手钉成这一会话下一问的作答方。
+ * 走跨页 tick 而不是 ?agent=：新建会话会重写地址为 ?sid=...，query 里的兄弟参数会被抹掉。
  */
 const tryAgent = a => {
-  setNewSessionProject('')              // 试一试不继承侧栏上次选中的工作区
-  sessionStore.newChatAgent = String(a.id)
+  sessionStore.newChatIntent = { projectId: null, agentId: String(a.id) }
   sessionStore.newChatTick++
   router.push({ path: '/chat' })
 }

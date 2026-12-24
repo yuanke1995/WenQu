@@ -8,6 +8,7 @@ import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.project.ProjectService;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.agents.ToolAssemblyService;
@@ -35,6 +36,7 @@ class WenquAgentxPolicyService {
 
     private final AgentService agentService;
     private final SessionService sessionService;
+    private final ProjectService projectService;
     private final ToolAssemblyService toolAssembly;
     private final ConfigService configService;
     private final ChatRunRuntime runtime;
@@ -60,7 +62,27 @@ class WenquAgentxPolicyService {
      * 本轮是否「不使用知识库」（{@code c_ai_agent.knowledge_disabled=1}，纯角色智能体）。
      */
     public boolean knowledgeDisabledFor(ChatCommand cmd) {
-        return blocksKnowledge(agentOf(cmd));
+        // 会话覆盖 > 智能体：给每个会话一个自己的“是否检索知识库”开关（连内置问渠也能关）。
+        Boolean override = sessionService.knowledgeDisabledOf(cmd.getSessionId());
+        if (override != null) { return override; }
+        Agent a = agentOf(cmd);
+        if (a != null) { return blocksKnowledge(a); }
+        // 无智能体绑定的 project 工作区作答者 = 工作区智能体（.wenqu/AGENTS.md）：
+        // 默认不挂平台知识库检索工具（工作区自己的 knowledge/ 另算），避免又落回问渠的默认库检索。
+        // conversation 工作区（快速对话）空 agentId 会由平台默认问渠兜底，a != null，不走这里。
+        return inProjectWorkspace(cmd.getSessionId());
+    }
+
+    /** 会话是否在 project 工作区（不是快速对话）。 */
+    private boolean inProjectWorkspace(String sessionId) {
+        try {
+            var s = sessionService.sessionById(sessionId);
+            if (s == null || s.getProjectId() == null || s.getProjectId().isBlank()){ return false; }
+            var p = projectService.byId(s.getProjectId());
+            return p != null && com.wenqu.ai.model.Project.PURPOSE_PROJECT.equals(p.getPurpose());
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     public static boolean blocksKnowledge(Agent a) {

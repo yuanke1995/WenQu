@@ -30,8 +30,8 @@ public class ProjectQueryService {
     public ResultJson<List<ProjectRowVo>> list() {
         String uid = RequestUser.uid();
         // 懒创建仍保留：老客户端 / ensureSession / 内部派发还会用到 implicit 兜底容器；
-        // 但它不再是工作区列表里的一个「兜底容器」，前端按 isImplicit 过滤掉
-        projectService.ensureImplicit(uid);
+        // 但它不再是工作区列表里的一个「兜底容器」，前端按 isConversation 过滤掉
+        projectService.ensureConversationWorkspace(uid);
         List<ProjectRowVo> out = new ArrayList<>();
         for (Project p : projectService.listOf(uid)) {
             out.add(view.toDto(p));
@@ -50,6 +50,12 @@ public class ProjectQueryService {
     public ResultJson<ProjectMemoryVo> workspaceMemory(String id) {
         return ResultJson.ok(new ProjectMemoryVo(
                 projectFileService.readWorkspaceMemory(RequestUser.uid(), id)));
+    }
+
+    /** 工作区智能体定义：主根 .wenqu/AGENTS.md 的内容（不存在→空串）。 */
+    public ResultJson<ProjectMemoryVo> workspaceAgents(String id) {
+        return ResultJson.ok(new ProjectMemoryVo(
+                projectFileService.readWorkspaceAgents(RequestUser.uid(), id)));
     }
 
     public ResultJson<ProjectFileListVo> files(String id, String dir) {

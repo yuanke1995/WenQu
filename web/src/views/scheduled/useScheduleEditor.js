@@ -228,7 +228,7 @@ export function useScheduleEditor({ reload, showRuns }) {
     try {
       const r = await listProjects()
       // implicit 兜底容器不是可选的工作区：接口会带上它（name 为空，退化成裸 id），别处选择器都过滤了
-      const list = ((r && r.data) || []).filter(p => p && p.status !== 'archived' && !p.isImplicit)
+      const list = ((r && r.data) || []).filter(p => p && p.status !== 'archived' && !p.isConversation)
       projectOptions.value = list.map(p => {
         const name = p.name || p.displayName || p.id
         return { value: p.id, label: `${name}（${projectKindOf(p)}）` }

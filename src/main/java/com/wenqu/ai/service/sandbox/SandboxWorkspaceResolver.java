@@ -74,7 +74,7 @@ class SandboxWorkspaceResolver {
             return null;
         }
         Project bound = projectService.projectOfSession(sessionId);
-        if (bound != null && !Project.SELECTION_IMPLICIT.equals(bound.getSelectionStatus())) {
+        if (bound != null && !Project.PURPOSE_CONVERSATION.equals(bound.getPurpose())) {
             return explicitWorkspace(sessionId, uid, bound);
         }
         return implicitWorkspace(sessionId, uid, wantsSandbox);

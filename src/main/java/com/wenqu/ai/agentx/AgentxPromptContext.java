@@ -36,6 +36,20 @@ public class AgentxPromptContext {
         return RolePrompt.of(bound, properties.getSystemPrompt());
     }
 
+    /** 工作区智能体的人设：主根 .wenqu/AGENTS.md（空串=没有/读不到）。 */
+    private String workspaceAgentsOf(ChatCommand cmd) {
+        try {
+            String pid = projectService.projectIdOfSession(cmd.getSessionId());
+            if (pid == null || pid.isBlank()){ return ""; }
+            String content = projectFileService.readWorkspaceAgents(cmd.getUserId(), pid);
+            return content == null ? "" : content;
+        } catch (Exception e) {
+            log.warn("[agentx] 读取工作区 AGENTS.md 失败（跳过）session={}: {}",
+                    cmd.getSessionId(), e.getMessage());
+            return "";
+        }
+    }
+
     public String teamGuidance(ChatCommand cmd) {
         if (!Boolean.TRUE.equals(teamActive.apply(cmd))){ return ""; }
         return "\n\n## 智能体团队（已开启）\n"
@@ -146,7 +160,15 @@ public class AgentxPromptContext {
     }
 
     public String sysPromptOf(SysPromptSpec spec) {
-        return rolePrompt(spec.bound()) + projectContext(spec.cmd()) + spec.workspaceMemory()
+        String workspaceAgents = workspaceAgentsOf(spec.cmd());
+        // project 工作区不选智能体（bound=null）时：人格/约定用工作区自己的 AGENTS.md，
+        // 不再落平台默认问渠人设；显式智能体（bound！=null）时把它当“工作区约定”追加在后面。
+        String role = spec.bound() == null && !workspaceAgents.isBlank()
+                ? workspaceAgents : rolePrompt(spec.bound());
+        if (spec.bound() != null && !workspaceAgents.isBlank()) {
+            role = role + "\n\n" + workspaceAgents;
+        }
+        return role + projectContext(spec.cmd()) + spec.workspaceMemory()
                 + spec.userMemoryReadonly() + spec.localEnv()
                 + spec.dispatchDiscipline() + spec.teamGuidance()
                 + ToolDiscipline.guidance(spec.mountedToolNames())

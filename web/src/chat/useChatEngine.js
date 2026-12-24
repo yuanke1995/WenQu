@@ -366,8 +366,8 @@ const { switchSession, historyLoads } = createSessionSwitch({
 
 // 会话生命周期已抽到 useSessionLifecycle.js。
 const { retryHistory, creatingSession, workspaceEpoch, createNewSession,
-        handleDeleteSession, autoPick, takeNewSessionAgent } = useSessionLifecycle({
-  currentSessionId, messages, historyError, sessionStore, chatStreams, agentMap, hooks,
+        handleDeleteSession, autoPick, takeNewChatIntent } = useSessionLifecycle({
+  currentSessionId, messages, historyError, sessionStore, agentMap, hooks,
   switchSession, router, newSession, deleteSessionApi, loadSessions,
   // settleSteerOnLeave 由 useSteerDispatch 在本函数后面才装配（它依赖 streamAnswer），
   // 直接传标识符会触发 TDZ（Cannot access before initialization）→ 整个 setup 抛错白屏。
@@ -379,7 +379,7 @@ const { retryHistory, creatingSession, workspaceEpoch, createNewSession,
 // 路由 watcher 与审批动作已抽到 useChatRouting.js。
 const { resolveApproval } = useChatRouting({
   route, hooks, currentSessionId, historyLoads, switchSession,
-  createNewSession, autoPick, takeNewSessionAgent, sessionStore, chatStreams, messages,
+  createNewSession, autoPick, takeNewChatIntent, sessionStore, chatStreams, messages,
   notify: message, emitNotifChanged, pollRestoredAnswer: sid => pollRestoredAnswer(sid),
   approveToolCall,
   // 这两个由本函数后面的 useHitlRestore / useApprovalClock 装配，此处直接传标识符会 TDZ。
@@ -661,7 +661,7 @@ const {
 // 挂载初始化与产物签名续签已抽到 useEngineBootstrap.js。
 const { ready } = useEngineBootstrap({
   loadSessions, loadAgents, loadSkills, route, switchSession, sessionStore,
-  createNewSession, takeNewSessionAgent, autoPick, hooks,
+  createNewSession, takeNewChatIntent, autoPick, hooks,
   debugEntryVisible, debugDisplayVisible, showRelatedSuggestions,
   userDefaultModel, userDefaultModelIssue, modelIndex, refreshArtifactSigns, artifactSignsStale,
   hydrateThinkLevels,

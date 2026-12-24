@@ -12,7 +12,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.dto.SessionInfo;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Session;
-import com.wenqu.ai.service.project.ProjectService;
 import com.wenqu.ai.vo.session.SessionDeltaVo;
 import lombok.RequiredArgsConstructor;
 
@@ -32,7 +31,6 @@ public class SessionDeltaQuery {
     private static final long DELTA_OVERLAP_MS = 2000L;
 
     private final SessionMapper sessionMapper;
-    private final ProjectService projectService;
     private final SessionListQuery listQuery;
 
     public SessionDeltaVo deltaSessions(String userId, Long sinceMillis) {
@@ -44,7 +42,7 @@ public class SessionDeltaQuery {
         }
         LocalDateTime since = LocalDateTime.ofInstant(
                 Instant.ofEpochMilli(Math.max(0L, sinceMillis - DELTA_OVERLAP_MS)), ZoneId.systemDefault());
-        LambdaQueryWrapper<Session> q = listQuery.baseWrapper(uid, null, null, null);
+        LambdaQueryWrapper<Session> q = listQuery.baseWrapper(uid, null, null);
         q.ge(Session::getUpdateTime, since)
                 .le(Session::getUpdateTime, until)
                 .orderByDesc(Session::getUpdateTime)
@@ -67,18 +65,14 @@ public class SessionDeltaQuery {
     }
 
     private Map<String, Long> activeCounts(String uid) {
-        String implicitId = projectService.implicitIdOf(uid);
         Map<String, Long> counts = new LinkedHashMap<>();
         for (Map<String, Object> row : sessionMapper.selectActiveCountsByProject(uid)) {
             Object pidObj = row.get("pid");
-            String pid = pidObj == null ? "" : String.valueOf(pidObj);
-            String key = pid.isEmpty() || (implicitId != null && implicitId.equals(pid))
-                    ? SessionService.NO_SPACE_PROJECT : pid;
+            String key = pidObj == null ? "" : String.valueOf(pidObj);
             Object cnt = row.get("cnt");
             long n = cnt instanceof Number num ? num.longValue() : 0L;
             counts.merge(key, n, Long::sum);
         }
-        counts.putIfAbsent(SessionService.NO_SPACE_PROJECT, 0L);
         return counts;
     }
 }

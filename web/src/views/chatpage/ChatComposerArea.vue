@@ -376,6 +376,16 @@
         <!-- 技能清单不走库/文档那次请求，别被它的「加载中」挡住 -->
         <div v-if="store.mentionLoading && store.mentionTab !== 'skill'" class="mention-empty">加载中…</div>
         <template v-else-if="store.mentionTab === 'kb'">
+        <div class="mention-item kb-toggle" :class="{ on: knowledgeOff }" role="button" tabindex="0"
+             :title="knowledgeOff ? '本会话已关闭知识库检索（点此恢复跟随智能体）' : '本会话会按智能体默认检索知识库（点此关闭）'"
+             @click.stop="toggleKnowledge" @keydown.enter.stop="toggleKnowledge">
+        <span class="mention-ava"><database-outlined /></span>
+        <div class="mention-text">
+        <span class="mention-name">知识库检索</span>
+        <span class="mention-desc">{{ knowledgeOff ? '已关 · 本会话不检索知识库' : '跟随智能体（开）' }}</span>
+        </div>
+        <span class="kb-toggle-state">{{ knowledgeBusy ? '…' : (knowledgeOff ? '关' : '开') }}</span>
+        </div>
         <div v-for="(k, ki) in store.addRefList" :key="k.id" class="mention-item"
         :class="{ on: store.isAddMentioned('kb', k.id), hi: store.addHi === ki }" @click="store.confirmRefRow('kb', k)">
         <span class="mention-ava"><database-outlined /></span>
@@ -497,7 +507,7 @@
               </a-menu>
             </template>
           </a-dropdown>
-          <a-dropdown v-if="!store.memberViewRoot" v-model:open="store.agentPickerOpen" :trigger="['click']" placement="topLeft">
+          <a-dropdown v-if="!store.memberViewRoot && (!store.sessionWorkspace || store.sessionWorkspace.conversation)" v-model:open="store.agentPickerOpen" :trigger="['click']" placement="topLeft">
           <button class="agent-pill" :class="{ on: !!store.currentAgentId, open: store.agentPickerOpen, 'as-icon': store.isNarrow }"
           title="选择作答的智能体：换人立即生效（下一问起就是它）；不挑就沿用本会话上一问的智能体，新会话用默认助手。模型在右侧选择">
           <AgentAvatar v-if="store.currentAgent" :agent="store.currentAgent" :size="16" />
@@ -638,10 +648,33 @@ import ModelSelect from '../../components/ModelSelect.vue'
 import PendingAtts from '../../chat/PendingAtts.vue'
 import { AimOutlined, CaretRightOutlined, CheckOutlined, ClockCircleOutlined, CloseOutlined, DatabaseOutlined, DeleteOutlined, DownOutlined, EditOutlined, ExclamationCircleOutlined, FileTextOutlined, InfoCircleOutlined, LeftOutlined, LoadingOutlined, OrderedListOutlined, RobotOutlined, SettingOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
 import { computed, inject, ref } from 'vue'
+import { message } from 'ant-design-vue'
+import { setSessionKnowledge } from '../../api'
 // 父页 provide('chatCtx')：一个 reactive 上下文（含 ref 与动作）
 const store = inject('chatCtx')
 const set = (k, v) => { store[k] = v }
 const setRef = (k, el) => { store[k] = el }
+
+// ---- 会话级知识库检索开关（知识库 @ 面板顶部）----
+const knowledgeBusy = ref(false)
+const knowledgeOff = computed(() => store.sessionWorkspace && store.sessionWorkspace.knowledgeDisabled === true)
+const toggleKnowledge = async () => {
+  const sid = store.currentSessionId
+  if (!sid || knowledgeBusy.value) return
+  knowledgeBusy.value = true
+  try {
+    const next = !knowledgeOff.value
+    const r = await setSessionKnowledge(sid, next)
+    if (store.sessionWorkspace) {
+      store.sessionWorkspace.knowledgeDisabled = r && r.data ? r.data.knowledgeDisabled : (next ? true : null)
+    }
+    message.success(next ? '本会话已关闭知识库检索' : '已恢复跟随智能体')
+  } catch (e) {
+    message.error('切换失败：' + (e.message || '请重试'))
+  } finally {
+    knowledgeBusy.value = false
+  }
+}
 
 // 思考强度滑杆：档位数即步数（通常 2~7 档），当前档位在 options 里的下标就是滑块位置
 const thinkCollapsed = ref(false)

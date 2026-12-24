@@ -23,9 +23,7 @@ import com.wenqu.ai.mapper.SessionShareMapper;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.model.SessionShare;
-import com.wenqu.ai.service.agents.ArtifactService;
 import com.wenqu.ai.service.model.ModelRegistryService;
-import com.wenqu.ai.service.project.ProjectService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -55,29 +53,22 @@ public class SessionListQuery {
     private final SessionMapper sessionMapper;
     private final MessageMapper messageMapper;
     private final SessionShareMapper sessionShareMapper;
-    private final ProjectService projectService;
     private final ModelRegistryService modelRegistryService;
 
     /**
      * 会话列表（带工作区过滤）。
      *
-     * @param projectId 可选：只看某个工作区的会话；{@code "__unassigned__"} 只看真正没挂工作区的存量会话；
-     *                  {@code "__nospace__"} 看「不属于任何真实工作区」（没挂工作区 + implicit 兜底容器，
-     *                  侧栏顶部「会话」用）；{@code null}=不限（现状行为）。工作区不是权限边界，只是归属与过滤维度。
+     * @param projectId 可选：只看某个工作区的会话；{@code null}=不限。工作区不是权限边界，只是归属与过滤维度。
+     *                  每用户那个 conversation 工作区的 id 就是侧栏「快速对话」的过滤值。
      */
     public SessionPage listSessions(String userId, String keyword, String cursor, int size, String projectId) {
         final String uid = requireUser(userId);
         final long serverTime = System.currentTimeMillis();
         final int pageSize = Math.max(1, Math.min(size, 100));
         final String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
-        // 「不属于任何真实工作区」：在真没挂工作区之外，并入该用户的 implicit 兜底容器。
-        // 只查一次 id，三路查询共用；不懒创建（implicit 行不存在时本工作区下也不可能有会话）。
-        final String noSpaceImplicitId = SessionService.NO_SPACE_PROJECT.equals(projectId)
-                ? projectService.implicitIdOf(uid) : null;
-        Map<String, Long> groupCounts = countGroups(uid, kw, projectId, noSpaceImplicitId);
+        Map<String, Long> groupCounts = countGroups(uid, kw, projectId);
         List<SessionInfo> items = new ArrayList<>();
-        List<Session> rows = pageRows(new PageInput(uid, kw, cursor, pageSize, projectId, noSpaceImplicitId,
-                items));
+        List<Session> rows = pageRows(new PageInput(uid, kw, cursor, pageSize, projectId, items));
         boolean hasMore = rows.size() > pageSize;
         if (hasMore){ rows = rows.subList(0, pageSize); }
         rows.forEach(s -> items.add(toInfo(s)));
@@ -89,8 +80,8 @@ public class SessionListQuery {
     }
 
     /** 分组计数：窄列查询（is_pinned/update_time/message_count）+ Java 分桶，一次查询覆盖全部桶。 */
-    private Map<String, Long> countGroups(String uid, String kw, String projectId, String noSpaceImplicitId) {
-        LambdaQueryWrapper<Session> countQ = baseWrapper(uid, kw, projectId, noSpaceImplicitId);
+    private Map<String, Long> countGroups(String uid, String kw, String projectId) {
+        LambdaQueryWrapper<Session> countQ = baseWrapper(uid, kw, projectId);
         countQ.select(Session::getIsPinned, Session::getUpdateTime, Session::getMessageCount);
         LocalDateTime startOfToday = LocalDateTime.now().toLocalDate().atStartOfDay();
         LocalDateTime weekStart = startOfToday.minusDays(6);
@@ -114,7 +105,7 @@ public class SessionListQuery {
     }
 
     private record PageInput(String uid, String kw, String cursor, int pageSize, String projectId,
-                             String noSpaceImplicitId, List<SessionInfo> items) {
+                             List<SessionInfo> items) {
     }
 
     /** 本页条目：置顶（仅首页）先塞进 items，返回非置顶游标页的原始行（多取一条探测 hasMore）。 */
@@ -124,15 +115,14 @@ public class SessionListQuery {
         String cursor = in.cursor();
         int pageSize = in.pageSize();
         String projectId = in.projectId();
-        String noSpaceImplicitId = in.noSpaceImplicitId();
         List<SessionInfo> items = in.items();
         if (cursor == null || cursor.isBlank()) {
-            LambdaQueryWrapper<Session> pinnedQ = baseWrapper(uid, kw, projectId, noSpaceImplicitId);
+            LambdaQueryWrapper<Session> pinnedQ = baseWrapper(uid, kw, projectId);
             pinnedQ.eq(Session::getIsPinned, 1)
                     .orderByDesc(Session::getUpdateTime);
             sessionMapper.selectList(pinnedQ).forEach(s -> items.add(toInfo(s)));
         }
-        LambdaQueryWrapper<Session> pageQ = baseWrapper(uid, kw, projectId, noSpaceImplicitId);
+        LambdaQueryWrapper<Session> pageQ = baseWrapper(uid, kw, projectId);
         pageQ.eq(Session::getIsPinned, 0);
         if (cursor != null && !cursor.isBlank()) {
             PageCursor c = decodeCursor(cursor);
@@ -172,7 +162,7 @@ public class SessionListQuery {
      *  第二页之后，侧栏整页"暂无会话"而组头计数正常。空会话的复用由
      *  {@code createOrReuseEmptySession} 在服务端管理，不依赖列表返回空会话。 */
     public LambdaQueryWrapper<Session> baseWrapper(String uid, String kw,
-                                                    String projectId, String noSpaceImplicitId) {
+                                                    String projectId) {
         LambdaQueryWrapper<Session> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Session::getUserId, uid);
         // 主列表只看未归档的会话：归档会话收敛到个人设置「归档管理」，不占侧栏
@@ -180,21 +170,8 @@ public class SessionListQuery {
         wrapper.ne(Session::getKind, SessionService.KIND_TEMP);
         wrapper.ne(Session::getKind, SessionService.KIND_TEAM);
         wrapper.gt(Session::getMessageCount, 0);
-        // 工作区过滤（可选）：
-        //   __nospace__      = 不属于任何真实工作区（没挂工作区 + implicit 兜底容器）
-        //   __unassigned__   = 真正没挂工作区的存量会话（产物页共用这个口径）
-        //   其余非空值        = 按工作区 id 精确匹配
-        if (SessionService.NO_SPACE_PROJECT.equals(projectId)) {
-            final String implicitId = noSpaceImplicitId;
-            wrapper.and(w -> {
-                w.isNull(Session::getProjectId);
-                if (implicitId != null && !implicitId.isBlank()) {
-                    w.or().eq(Session::getProjectId, implicitId);
-                }
-            });
-        } else if (ArtifactService.UNASSIGNED_PROJECT.equals(projectId)) {
-            wrapper.isNull(Session::getProjectId);
-        } else if (projectId != null && !projectId.isBlank()) {
+        // 工作区过滤（可选）：按 workspace id 精确匹配（conversation 工作区的 id 就是「快速对话」）。
+        if (projectId != null && !projectId.isBlank()) {
             wrapper.eq(Session::getProjectId, projectId);
         }
         if (kw != null) {

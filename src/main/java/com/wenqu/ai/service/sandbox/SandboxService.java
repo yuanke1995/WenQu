@@ -31,7 +31,7 @@ import io.agentscope.harness.agent.sandbox.SandboxContext;
  *
  * <p><b>已知取舍（如实记录，不是待修 bug）</b>：同一工作区下<b>并发</b>的多个会话共用同一容器，
  * 彼此的 shell 进程与文件系统可见。会话级已有一轮互斥（{@code ChatRuntime#tryBeginTurn}），
- * 跨会话没有。当前不补工作区级互斥——真出现并发工作流需求时，补法是在 {@code c_ai_project} 上加一把
+ * 跨会话没有。当前不补工作区级互斥——真出现并发工作流需求时，补法是在 {@code c_ai_workspace} 上加一把
  * 轮级锁，而不是再拆沙盒。
  *
  * @author yuanke

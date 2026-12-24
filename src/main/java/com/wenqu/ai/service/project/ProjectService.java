@@ -25,11 +25,11 @@ import com.wenqu.ai.service.session.SessionService;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 工作区容器（{@code c_ai_project}）的服务层。
+ * 工作区容器（{@code c_ai_workspace}）的服务层。
  *
  * <p>本类只做三件事，刻意保持薄——工作区不是权限模型，也不是编排单元：
  * <ol>
- *   <li>{@link #ensureImplicit(String)}：给用户拿到（必要时懒创建）那个唯一的 implicit 兜底容器；</li>
+ *   <li>{@link #ensureConversationWorkspace(String)}：给用户拿到（必要时懒创建）那个唯一的 implicit 兜底容器；</li>
  *   <li>{@link #projectIdOfSession(String)}：由会话反推工作区——沙盒作用域与产物归属共用这一个入口，
  *       避免两处各写一套推导而漂移；</li>
  *   <li>{@link #listOf(String)}：列出该用户的工作区（implicit 在前）。</li>
@@ -79,12 +79,12 @@ public class ProjectService {
      * @param uid 用户 uid；空/SYSTEM 返回 null（不建工作区，调用方按「无工作区」继续）
      * @return 兜底容器；uid 不可用时返回 null
      */
-    public Project ensureImplicit(String uid) {
+    public Project ensureConversationWorkspace(String uid) {
         if (uid == null || uid.isBlank() || com.wenqu.ai.util.RequestUser.SYSTEM.equals(uid)) {
             // SYSTEM/游客不建工作区：他们没有一个可持续的身份，建了也无从归属（分享页访客会话同理）
             return null;
         }
-        Project existing = findImplicit(uid);
+        Project existing = findConversationWorkspace(uid);
         if (existing != null){ return existing; }
 
         Project p = new Project();
@@ -94,12 +94,12 @@ public class ProjectService {
         p.setId(java.util.UUID.randomUUID().toString().replace("-", ""));
         p.setUid(uid);
         p.setName(null); // implicit 不给名字：它不是用户建的工作区，界面上只体现为侧栏「会话」栏
-        p.setSelectionStatus(Project.SELECTION_IMPLICIT);
+        p.setPurpose(Project.PURPOSE_CONVERSATION);
         p.setStatus(Project.STATUS_ACTIVE);
         p.setDeleted(0);
         // 显式给时间：insert 不会回读 DB 默认值，不设的话创建响应里 createTime 是 null（列表里又有值，前后不一致）
         p.setCreateTime(java.time.LocalDateTime.now());
-        p.setIdempotencyKey(Project.IMPLICIT_IDEMPOTENCY_KEY);
+        p.setIdempotencyKey(Project.CONVERSATION_IDEMPOTENCY_KEY);
         try {
             projectMapper.insert(p);
             log.info("[PROJECT] 懒创建 implicit 兜底容器 uid={} id={}", uid, p.getId());
@@ -112,27 +112,27 @@ public class ProjectService {
             log.warn("[FAIL-LOUD] implicit 兜底容器创建失败 uid={}: {}", uid, e.getMessage());
             return null;
         }
-        return findImplicit(uid);
+        return findConversationWorkspace(uid);
     }
 
     /**
      * 只读：该用户已有的 implicit 兜底容器 id；没有则返回 {@code null}。
      *
-     * <p>与 {@link #ensureImplicit(String)} 的区别是<b>不懒创建</b>：会话列表的
+     * <p>与 {@link #ensureConversationWorkspace(String)} 的区别是<b>不懒创建</b>：会话列表的
      * 「不属于任何真实工作区」过滤会反复调用它，为了一个过滤条件去插一行工作区是副作用。
      * 没有 implicit 行时，用户也不可能有挂在该工作区下的会话（会话落工作区晚于工作区创建），
      * 返回 null 让调用方只按 {@code project_id IS NULL} 过滤即可。
      */
-    public String implicitIdOf(String uid) {
+    public String conversationWorkspaceIdOf(String uid) {
         if (uid == null || uid.isBlank()){ return null; }
-        Project p = findImplicit(uid);
+        Project p = findConversationWorkspace(uid);
         return p == null ? null : p.getId();
     }
 
-    private Project findImplicit(String uid) {
+    private Project findConversationWorkspace(String uid) {
         return projectMapper.selectOne(new LambdaQueryWrapper<Project>()
                 .eq(Project::getUid, uid)
-                .eq(Project::getSelectionStatus, Project.SELECTION_IMPLICIT)
+                .eq(Project::getPurpose, Project.PURPOSE_CONVERSATION)
                 .last("LIMIT 1"));
     }
 
@@ -213,10 +213,9 @@ public class ProjectService {
      *
      * <p>与 {@link SessionService#resolveTargetProject} 的关键区别：那个拒绝**归档区**（那是"新建"的
      * 规矩，归档=不接新活）；移动是整理动作，允许把东西挪进归档区——归拢历史不该被"收工"挡住。
-     * <p>{@code __none__} 常量直接复用 {@link SessionService#NO_PROJECT}（同包同值，避免两处各写一份漂移）。
      */
     public String resolveMoveTarget(String uid, String projectId) {
-        if (projectId == null || projectId.isBlank() || SessionService.NO_PROJECT.equals(projectId)){ return null; }
+        if (projectId == null || projectId.isBlank()){ return null; }
         Project p = ownedOrNull(uid, projectId);
         if (p == null) {
             throw new IllegalArgumentException("工作区不存在或不属于你：" + projectId);
@@ -232,7 +231,7 @@ public class ProjectService {
         if (uid == null || uid.isBlank()){ return List.of(); }
         List<Project> all = projectMapper.selectList(new LambdaQueryWrapper<Project>()
                 .eq(Project::getUid, uid)
-                .orderByAsc(Project::getSelectionStatus)   // implicit < selectable（字典序 i < s，恰好是想要的顺序）
+                .orderByAsc(Project::getPurpose)   // implicit < selectable（字典序 i < s，恰好是想要的顺序）
                 .orderByDesc(Project::getCreateTime));
         return all == null ? List.of() : all;
     }
@@ -267,7 +266,7 @@ public class ProjectService {
         p.setId(java.util.UUID.randomUUID().toString().replace("-", ""));
         p.setUid(uid);
         p.setName(trimmed);
-        p.setSelectionStatus(Project.SELECTION_SELECTABLE);
+        p.setPurpose(Project.PURPOSE_PROJECT);
         p.setExecutorId(executorId.trim());
         p.setBackendType(Project.BACKEND_LOCAL);
         p.setSshAlias(null);
@@ -307,7 +306,7 @@ public class ProjectService {
         p.setId(java.util.UUID.randomUUID().toString().replace("-", ""));
         p.setUid(uid);
         p.setName(trimmed);
-        p.setSelectionStatus(Project.SELECTION_SELECTABLE);
+        p.setPurpose(Project.PURPOSE_PROJECT);
         p.setBackendType(Project.BACKEND_SSH_ALIAS);
         p.setExecutorId(executorId.trim());
         p.setSshAlias(alias);
@@ -326,7 +325,7 @@ public class ProjectService {
     public Project bindSshAliasRoots(String uid, String projectId, String executorId, String sshAlias,
                                      List<RootSpec> roots) {
         Project p = ownedProject(uid, projectId);
-        if (Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus())) {
+        if (Project.PURPOSE_CONVERSATION.equals(p.getPurpose())) {
             throw new IllegalArgumentException("「会话」栏不是一个工作区，不能绑定目录");
         }
         if (executorId == null || executorId.isBlank()) {
@@ -375,15 +374,18 @@ public class ProjectService {
      */
     public void delete(String uid, String projectId) {
         Project p = ownedProject(uid, projectId);
-        if (Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus())) {
-            throw new IllegalArgumentException("「会话」栏不是一个工作区，不能删除");
+        if (Project.PURPOSE_CONVERSATION.equals(p.getPurpose())) {
+            throw new IllegalArgumentException("「快速对话」不是一个工作区，不能删除");
         }
-        // 先摘归属（两条 update 都是集合操作，幂等；即便随后工作区行删除失败也不会留下悬空引用）。
-        // 会话级权限档位一并清掉：它只对工作区有意义，跟着会话留在「会话」栏里就成了没有入口的隐性约束
-        sessionMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Session>()
-                .eq(Session::getProjectId, p.getId())
-                .set(Session::getProjectId, null)
-                .set(Session::getPermissionPreset, null));
+        // 先改归属（集合操作，幂等；即便随后工作区行删除失败也不会留下悬空引用）：
+        // 会话改挂该用户的 conversation 工作区（快速对话），不再是 NULL；
+        // 会话级权限档位保留——它是会话自己的状态，不随工作区消失。
+        Project conversation = ensureConversationWorkspace(uid);
+        if (conversation != null) {
+            var move = new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Session>();
+            sessionMapper.update(null, move.eq(Session::getProjectId, p.getId())
+                    .set(Session::getProjectId, conversation.getId()));
+        }
         artifactMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Artifact>()
                 .eq(Artifact::getProjectId, p.getId())
                 .set(Artifact::getProjectId, null));
@@ -395,7 +397,7 @@ public class ProjectService {
                 .eq(com.wenqu.ai.model.ProjectItem::getUid, uid));
         // 逻辑删除工作区行（@TableLogic 自动写 deleted=1，select 自动过滤）
         projectMapper.deleteById(p.getId());
-        log.info("[PROJECT] 删除工作区（会话/产物已摘归属，本机文件未动）uid={} id={} name={}",
+        log.info("[PROJECT] 删除工作区（会话改挂快速对话、产物已摘归属，本机文件未动）uid={} id={} name={}",
                 uid, p.getId(), p.getName());
     }
 
@@ -442,7 +444,7 @@ public class ProjectService {
     @Transactional
     public Project bindRoots(String uid, String projectId, String executorId, List<RootSpec> roots) {
         Project p = ownedProject(uid, projectId);
-        if (Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus())) {
+        if (Project.PURPOSE_CONVERSATION.equals(p.getPurpose())) {
             throw new IllegalArgumentException("「会话」栏不是一个工作区，不能绑定目录");
         }
         if (executorId == null || executorId.isBlank()) {
@@ -657,7 +659,7 @@ public class ProjectService {
     private static boolean applyName(Project p, String name) {
         if (name == null){ return false; }
         String n = name.trim();
-        if (!Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus()) && n.isEmpty()) {
+        if (!Project.PURPOSE_CONVERSATION.equals(p.getPurpose()) && n.isEmpty()) {
             throw new IllegalArgumentException("工作区名不能为空");
         }
         if (n.length() > MAX_NAME_LEN) {
@@ -669,7 +671,7 @@ public class ProjectService {
 
     private static boolean applyMemoryIsolated(Project p, Boolean memoryIsolated) {
         if (memoryIsolated == null){ return false; }
-        if (Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus())) {
+        if (Project.PURPOSE_CONVERSATION.equals(p.getPurpose())) {
             throw new IllegalArgumentException("「会话」栏不是一个工作区，没有记忆隔离可开");
         }
         p.setMemoryIsolated(Boolean.TRUE.equals(memoryIsolated) ? 1 : 0);
@@ -689,7 +691,7 @@ public class ProjectService {
         if (!Project.STATUS_ACTIVE.equals(status) && !Project.STATUS_ARCHIVED.equals(status)) {
             throw new IllegalArgumentException("状态只能是 active 或 archived");
         }
-        if (Project.STATUS_ARCHIVED.equals(status) && Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus())) {
+        if (Project.STATUS_ARCHIVED.equals(status) && Project.PURPOSE_CONVERSATION.equals(p.getPurpose())) {
             throw new IllegalArgumentException("「会话」栏不是一个工作区，不能归档");
         }
         if (Project.STATUS_ARCHIVED.equals(status)) {

@@ -7,7 +7,7 @@
 
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { message } from 'ant-design-vue'
-import { updateProject, setNewSessionProject } from '../../api'
+import { updateProject } from '../../api'
 import { sessionStore, loadSessions as refreshSidebarSessions } from './../store'
 import { isNarrow } from '../../h5/mobile'
 
@@ -91,8 +91,7 @@ export function useProjectLayout({ id, form, router }) {
 
   // ---------- 新建对话 ----------
   const goChat = () => {
-    setNewSessionProject(id.value)
-    sessionStore.newChatAgent = ''
+    sessionStore.newChatIntent = { projectId: id.value, agentId: null }
     sessionStore.newChatTick++
     router.push('/chat')
   }

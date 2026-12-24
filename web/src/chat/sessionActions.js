@@ -1,5 +1,6 @@
 // @ts-check
-// 会话生命周期动作（actions 层）：新建（复用空会话优先）、自动落到最近会话、删除后的落点。
+// 会话生命周期动作（actions 层）：新建、自动落到最近会话、删除后的落点。
+import { rememberNewSessionTarget } from './newSessionTarget.js'
 
 /**
  * @param creating        ref<boolean> 新建在途标志（防连点）
@@ -23,45 +24,35 @@
  * @param notifySuccess   msg => void
  */
 export const createSessionActions = ({
-  creating, workspaceEpoch, currentSid, setCurrentSid, list, streams,
+  creating, workspaceEpoch, currentSid, setCurrentSid, list,
   settleSteer, switchSession, clearView, setAgentMemory, replaceRoute, replaceHome,
   focusInput, createApi, deleteApi, reloadSessions, isLoggedIn = () => true, notifyError, notifySuccess
 }) => {
   /**
-   * 新建会话。presetAgentId：由「切换智能体」触发时带上目标智能体，落为新会话的待选值
-   * （新会话尚未绑定，首问发出时才由后端锁定）。
+   * 新建会话。参数是跨页意图里的 { projectId, agentId }：
+   * projectId=null → 后端落到该用户的 conversation 工作区（快速对话）；agentId 是预选作答智能体。
+   * 空会话的复用与改挂由服务端 createOrReuseEmptySession 统一裁决（前端不再本地复用）。
    */
-  const createNewSession = async presetAgentId => {
+  const createNewSession = async ({ projectId = null, agentId = undefined } = {}) => {
     if (creating.value) return
     // 登出（清令牌 + 复位 store）之后，挂载/复位引发的收尾动作仍在排队，这里一律作废：
     // 否则会以无令牌身份发出 /session/new，弹一句「创建会话失败：请先登录」
     if (!isLoggedIn()) return
     // 落到空/新会话同样是一次「离开」：上一会话排队中的插话对新会话不生效
     settleSteer()
-    // 空会话复用排除正在流式的会话：列表里的 messageCount 是快照（首条消息 done 后才刷新），
-    // 流式中的会话可能仍记 0——命中它会把当前视图清空而不是开新会话
-    const emptySid = list().find(s => (s.messageCount ?? 0) === 0 && !streams.has(s.id))?.id
-    if (emptySid) {
-      if (presetAgentId !== undefined) setAgentMemory(emptySid, presetAgentId)
-      if (currentSid() !== emptySid) await switchSession(emptySid)
-      // 这一句把视图判成「就是空的」（列表里 messageCount=0），所以失败标记要一起清：
-      // 留着它，界面上会在一条新会话上方画一张「历史没取回来」的错误卡
-      else clearView()
-      replaceRoute(emptySid)
-      focusInput()
-      return
-    }
     creating.value = true
     const prevSid = currentSid()
     try {
-      const r = await createApi()
+      const r = await createApi(projectId)
       if (r.success && r.data?.sessionId) {
         const sid = r.data.sessionId
         setCurrentSid(sid)
         // 服务端领走的往往就是手上这条空会话：id 没变，但归属已经改挂到这次点名的工作区。
         // 页面那个「切会话才重取工作区摘要」的判据不会动，所以要单独喊它一次。
         if (sid === prevSid) workspaceEpoch.value++
-        if (presetAgentId !== undefined) setAgentMemory(sid, presetAgentId)
+        // 归属工作区：显式目标，或 null → 该用户的 conversation 工作区（快速对话）
+        rememberNewSessionTarget(sid, projectId || '')
+        if (agentId !== undefined && agentId !== null) setAgentMemory(sid, agentId)
         clearView()
         replaceRoute(sid)
         await reloadSessions()

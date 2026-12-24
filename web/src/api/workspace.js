@@ -102,6 +102,14 @@ export const saveWorkspaceMemory = (id, content) =>
     method: 'PUT', body: JSON.stringify({ content: content || '' })
   })
 
+// 工作区智能体定义（.wenqu/AGENTS.md）：这个工作区用什么人设/约定就写在这里
+export const getWorkspaceAgents = id => request(`/project/${encodeURIComponent(id)}/agents-md`)
+
+export const saveWorkspaceAgents = (id, content) =>
+  request(`/project/${encodeURIComponent(id)}/agents-md`, {
+    method: 'PUT', body: JSON.stringify({ content: content || '' })
+  })
+
 // 工作区事项清单（C2）：记下 → 去聊 → 勾掉；状态只由用户动作改
 export const listProjectItems = id => request(`/project/${encodeURIComponent(id)}/items`)
 

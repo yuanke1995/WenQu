@@ -80,7 +80,7 @@ public class AgentxSandboxIntent {
     private boolean boundToProject(ChatCommand cmd) {
         try {
             com.wenqu.ai.model.Project p = projectService.projectOfSession(cmd.getSessionId());
-            return p != null && (!com.wenqu.ai.model.Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus())
+            return p != null && (!com.wenqu.ai.model.Project.PURPOSE_CONVERSATION.equals(p.getPurpose())
                     || projectService.isDirect(p));
         } catch (RuntimeException e) {
             log.debug("[PROFILE] 工作区解析失败，按问题意图判档 session={}: {}",

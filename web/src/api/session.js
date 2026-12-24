@@ -6,27 +6,20 @@
 
 import { request, said } from './http.js'
 
-/** 新建会话 */
-// 新建对话的目标工作区：由侧栏工作区行的「+」/ 工作区页入口设置。
-// 为什么放在这里而不是让调用方传参：newSession() 的唯一调用点在 chat/useChatEngine.js
-// （对话引擎内部），侧栏与它没有直接引用关系；用一个显式的 setter 比让引擎去读 store 少一层耦合。
-// 未设置 = 显式不挂工作区（传 __none__）：顶部「新建对话」落进顶栏「会话」。
-const NO_PROJECT = '__none__'
-
-let newSessionProjectId = ''
-
-export const setNewSessionProject = id => { newSessionProjectId = id || '' }
-
-// 只读：侧栏乐观插入会话时要判断它该落进哪个工作区（见 store.markSessionActive）
-export const getNewSessionProject = () => newSessionProjectId
-
-export const newSession = () => {
-  const target = newSessionProjectId || NO_PROJECT
-  return request('/session/new?projectId=' + encodeURIComponent(target), { method: 'POST' })
-}
+/**
+ * 新建会话。projectId 显式传入：工作区 id；不传 = 后端落到该用户的 conversation 工作区（快速对话）。
+ */
+export const newSession = projectId =>
+  request('/session/new' + (projectId ? '?projectId=' + encodeURIComponent(projectId) : ''), { method: 'POST' })
 
 /** 获取会话历史 */
 export const getHistory = (sid, opts) => request(`/session/${sid}`, opts)
+
+/** 会话级知识库检索开关：true=本会话关闭检索；null/false=清掉覆盖 → 跟随智能体。 */
+export const setSessionKnowledge = (sid, disabled) =>
+  request(`/session/${encodeURIComponent(sid)}/knowledge`, {
+    method: 'PUT', body: JSON.stringify({ knowledgeDisabled: disabled === true ? true : null })
+  })
 
 /**
  * 手动压缩会话上下文（/compact、摘要弹窗的「带要求重新压缩」）：早期对话并入摘要，为后续提问腾出空间。
@@ -76,7 +69,7 @@ export const listSessions = (keyword = '', cursor = '', size, projectId = '') =>
   if (keyword) qs.push('keyword=' + encodeURIComponent(keyword))
   if (cursor) qs.push('cursor=' + encodeURIComponent(cursor))
   if (size) qs.push('size=' + size)
-  // 工作区过滤：工作区 id / __unassigned__（真没挂工作区）/ __nospace__（没挂工作区+兜底容器）；空 = 全部
+  // 工作区过滤：工作区 id（conversation 工作区的 id 就是「快速对话」）；空 = 全部
   if (projectId) qs.push('projectId=' + encodeURIComponent(projectId))
   return request('/sessions' + (qs.length ? '?' + qs.join('&') : ''))
 }

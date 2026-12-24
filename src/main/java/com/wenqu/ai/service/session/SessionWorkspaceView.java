@@ -77,7 +77,7 @@ public class SessionWorkspaceView {
         return new SessionWorkspaceVo(
                 text(p == null ? null : p.getId()),
                 projectName(p),
-                p == null || Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus()),
+                p == null || Project.PURPOSE_CONVERSATION.equals(p.getPurpose()),
                 p != null && Project.STATUS_ARCHIVED.equals(p.getStatus()),
                 p != null && projectService.isLocal(p),
                 p != null && projectService.isSshAlias(p),
@@ -92,12 +92,13 @@ public class SessionWorkspaceView {
                 pinnedLocal,
                 // 本轮实际后端：钉住本机但执行器离线时文件在云端沙盒，文件栏文案要跟着变
                 effectiveBackend(s.getWsBackend(), pinnedLocal, wsOnline),
-                text(s.getPermissionPreset()));
+                text(s.getPermissionPreset()),
+                s.getKnowledgeDisabled() == null ? null : s.getKnowledgeDisabled() == 1);
     }
 
-    /** 工作区显示名：implicit 兜底容器没有名字，显示「会话」（与侧栏那一栏同名，不另造名词）。 */
+    /** 工作区显示名：conversation 工作区没有名字，显示「快速对话」（与侧栏那一栏同名）。 */
     private static String projectName(Project p) {
-        if (p == null || p.getName() == null || p.getName().isBlank()){ return "会话"; }
+        if (p == null || p.getName() == null || p.getName().isBlank()){ return "快速对话"; }
         return p.getName();
     }
 
@@ -145,17 +146,16 @@ public class SessionWorkspaceView {
             throw new BizException("会话不存在或不属于你");
         }
         String target = projectService.resolveMoveTarget(uid, projectId);
-        if (Objects.equals(target, s.getProjectId())){ return; }// 幂等：原地移动直接成功// 幂等：原地移动直接成功
-        // 目标不是真工作区（摘归属 / implicit 兜底容器）时，权限档位一起清掉：
-        // 档位只对工作区有意义，留着会在一个没有工作区目录的会话上悄悄生效，而界面上已经没有改它的入口
-        Project targetProject = target == null ? null : projectService.byId(target);
-        boolean dropPreset = targetProject == null
-                || Project.SELECTION_IMPLICIT.equals(targetProject.getSelectionStatus());
+        if (target == null) {
+            // 新模型里会话始终属于一个工作区：请求不指定目标 = 移回该用户的 conversation 工作区（快速对话）
+            Project conversation = projectService.ensureConversationWorkspace(uid);
+            target = conversation == null ? null : conversation.getId();
+        }
+        if (Objects.equals(target, s.getProjectId())){ return; }// 幂等：原地移动直接成功
+        // 会话级权限档位属于会话，移动工作区不改变它（不再随“摘归属”清空）
         var sessionUpdate = new LambdaUpdateWrapper<Session>()
                 .eq(Session::getId, sessionId)
                 .set(Session::getProjectId, target);
-        if (dropPreset){ sessionUpdate.set(Session::getPermissionPreset, null); }
-        // 置空必须走 wrapper 显式 set：updateById 的 NOT_NULL 策略会跳过 null 列（摘归属会静默失效）
         sessionMapper.update(null, sessionUpdate);
         artifactMapper.update(null, new LambdaUpdateWrapper<Artifact>()
                 .eq(Artifact::getSessionId, sessionId)

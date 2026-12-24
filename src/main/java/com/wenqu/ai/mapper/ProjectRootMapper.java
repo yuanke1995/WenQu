@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.wenqu.ai.model.ProjectRoot;
 
 /**
- * 工作区源文件夹（{@code c_ai_project_root}）的 mapper：纯 CRUD，无自定义 SQL。
+ * 工作区源文件夹（{@code c_ai_workspace_root}）的 mapper：纯 CRUD，无自定义 SQL。
  *
  * @author yuanke
  */

@@ -229,7 +229,7 @@
             <a-menu-divider />
             <a-menu-item v-if="ctxMenu.target && ctxMenu.target.status === 'archived'" key="restore"><reload-outlined /> 恢复</a-menu-item>
             <a-menu-item v-else key="archive"><inbox-outlined /> 归档</a-menu-item>
-            <a-menu-item v-if="ctxMenu.target && !ctxMenu.target.isImplicit" key="delete" danger><delete-outlined /> 删除工作区</a-menu-item>
+            <a-menu-item v-if="ctxMenu.target && !ctxMenu.target.isConversation" key="delete" danger><delete-outlined /> 删除工作区</a-menu-item>
           </a-menu>
         </div>
       </Teleport>
@@ -315,7 +315,7 @@ import { PlusOutlined, MessageOutlined, RobotOutlined, FolderOutlined, BarChartO
          ClockCircleOutlined, DeleteOutlined, DownloadOutlined, FolderOpenOutlined, InboxOutlined, ReloadOutlined,
          ArrowsAltOutlined, ShrinkOutlined, SafetyCertificateOutlined, ApartmentOutlined,
          ExportOutlined } from '@ant-design/icons-vue'
-import { logoutApi, setNewSessionProject, listProjects, getTenantPendingCount } from '../api'
+import { logoutApi, listProjects, getTenantPendingCount } from '../api'
 import { themeState, toggleTheme } from '../utils/theme'
 import { authUser, ensureAuth, isAdminSync, isSuperadminSync, clearAuth, tenantStateSync, profileSync } from '../utils/auth'
 import { marketUpdateCount, refreshMarketUpdates } from '../utils/marketUpdates'
@@ -510,12 +510,11 @@ const goChat = to => {
   done.catch(() => {})
 }
 /**
- * 新建对话。projectId 可选：工作区右侧的 + 传该工作区 id；顶栏「新建对话」不传 = 不挂工作区。
- * 落点写进 api 的新会话目标（newSession() 唯一入口在聊天引擎里），再发跨页信号。
+ * 新建对话。projectId 可选：工作区右侧的 + 传该工作区 id；顶栏「新建对话」不传 = 快速对话。
+ * 意图（目标工作区 + 预选智能体）是一次性的，交给聊天页消费。
  */
 const newChat = (projectId = '') => {
-  setNewSessionProject(projectId)
-  sessionStore.newChatAgent = ''  // 普通新建不承接「试一试」留下的预选
+  sessionStore.newChatIntent = { projectId: projectId || null, agentId: null }
   sessionStore.newChatTick++
   goChat('/chat')
 }
@@ -551,10 +550,7 @@ const ctxMenuApi = useContextMenu({
 // 工作区新建后的落点
 const onLocalWsCreated = async id => {
   await loadSessions(undefined, { refreshProjects: true })
-  if (id) {
-    setNewSessionProject(id)
-    router.push('/project/' + id)
-  }
+  if (id) router.push('/project/' + id)
 }
 
 const notifApi = useSidebarNotif({ router, goChat })

@@ -78,7 +78,7 @@ class SandboxContextFactory {
             // 显式工作区走本机执行器（或尚未绑目录），不需要服务器沙盒；直接返回 null，
             // FrameworkSessions 的 sandboxAttached 会置 false。
             Project bound = projectService.projectOfSession(sessionId);
-            if (bound != null && !Project.SELECTION_IMPLICIT.equals(bound.getSelectionStatus())) {
+            if (bound != null && !Project.PURPOSE_CONVERSATION.equals(bound.getPurpose())) {
                 return null;
             }
             var scope = resolver.scopeOf(sessionId, uid);

@@ -29,13 +29,13 @@ public class ProjectViewAssembler {
         return new ProjectRowVo(
                 p.getId(),
                 p.getName(),
-                p.getSelectionStatus(),
+                p.getPurpose(),
                 p.getStatus(),
-                // implicit 容器没有名字；它不是用户建的工作区，界面上就是侧栏那一栏「会话」，
-                // 不另造「会话」栏「兜底容器」这种界面上不存在的名词，也不把这个词写进库里。
-                p.getName() == null || p.getName().isBlank() ? "会话" : p.getName(),
+                // conversation 工作区没有名字；它不是用户建的工作区，界面上是侧栏的「快速对话」。
+                Project.PURPOSE_CONVERSATION.equals(p.getPurpose()) || p.getName() == null || p.getName().isBlank()
+                        ? "快速对话" : p.getName(),
                 p.getMemoryIsolated() == null ? 0 : p.getMemoryIsolated(),
-                Project.SELECTION_IMPLICIT.equals(p.getSelectionStatus()),
+                Project.PURPOSE_CONVERSATION.equals(p.getPurpose()),
                 projectService.isLocal(p),
                 projectService.isSshAlias(p),
                 p.getSshAlias() == null ? "" : p.getSshAlias(),

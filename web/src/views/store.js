@@ -10,7 +10,8 @@
 //   store 负责「按工作区取数 + 重新摊平」，视图只决定怎么渲染。
 import { ref, reactive, shallowReactive } from 'vue'
 import { message } from 'ant-design-vue'
-import { listSessions, listProjects, listScheduledJobs, getNewSessionProject, setNewSessionProject, getSessionDelta } from '../api'
+import { listSessions, listProjects, listScheduledJobs, getSessionDelta } from '../api'
+import { takeNewSessionTarget } from '../chat/newSessionTarget.js'
 import { announce, onAnnounce } from '../utils/tabSync'
 import { getToken } from '../utils/auth'
 import { resetTeamPanelCache } from '../chat/teamPanelCache'
@@ -30,9 +31,6 @@ const CHAT_FIRST_PAGE_SIZE = 10
 const SEARCH_PAGE_SIZE = 20
 // 「查看更多」每次向服务端追加的页大小（游标分页，不按偏移量）
 const MORE_PAGE_SIZE = 20
-
-/** 后端约定的「不属于任何真实工作区」占位符：没挂工作区 + implicit 兜底容器（见 SessionService.NO_SPACE_PROJECT） */
-export const NO_SPACE_KEY = '__nospace__'
 
 // 「已归档」分组的展开状态跨刷新记忆：它是一个低频但需要稳定位置的分区，
 // 每次进来都自动折回去等于让用户每次多点一下。
@@ -66,12 +64,12 @@ export const sessionStore = reactive({
   hasMore: false,
   // 跨页信号（路由 push 在同路径下是 no-op，query 不变 watch 不触发，需显式计数驱动）：
   // newChatTick  新建对话请求（聊天页消费后回写 newChatSeen，避免挂载期重复消费）
-  // newChatAgent 新建对话时预选的作答智能体（智能体页「试一试」等入口写入；聊天页消费后清空）
+  // newChatIntent 新建对话的一次性意图：{ projectId: string|null, agentId: string|null }（聊天页消费后清空）
   // autoPickTick 当前会话被删除等场景 → 聊天页自动落到最近会话或新建
   // shareOpenTick 侧栏会话菜单「分享」→ 聊天页打开分享弹窗（需先切到该会话，故不能只靠路由）
   newChatTick: 0,
   newChatSeen: 0,
-  newChatAgent: '',
+  newChatIntent: null,
   autoPickTick: 0,
   shareOpenTick: 0
 })
@@ -117,7 +115,7 @@ let projectsLoaded = false
 // ---------- 工作区结构 ----------
 
 /** 空的工作区骨架。selectable=false：没挂工作区 / 全部会话这种虚拟分组，不给工作区操作入口 */
-function makeSpace ({ id = '', key = '', name, isImplicit = false, status = 'active', virtual = false, selectable = true,
+function makeSpace ({ id = '', key = '', name, isConversation = false, status = 'active', virtual = false, selectable = true,
                       icon = '', color = '' }) {
   return {
     id,
@@ -125,7 +123,7 @@ function makeSpace ({ id = '', key = '', name, isImplicit = false, status = 'act
     name,
     icon,
     color,
-    isImplicit,
+    isConversation,
     status,
     virtual,
     selectable,
@@ -147,26 +145,24 @@ function makeSpace ({ id = '', key = '', name, isImplicit = false, status = 'act
 }
 
 function spaceOfProject (p) {
+  const conversation = p.purpose === 'conversation' || !!p.isConversation
   return makeSpace({
     id: p.id,
     key: p.id,
-    name: p.displayName || p.name || '未命名工作区',
+    name: conversation ? '快速对话' : (p.displayName || p.name || '未命名工作区'),
     icon: p.icon || '',
     color: p.color || '',
-    isImplicit: !!p.isImplicit,
-    status: p.status || 'active'
+    isConversation: conversation,
+    status: p.status || 'active',
+    // conversation 工作区是隐藏的「快速对话」，不给改名 / 删除 / 归档 / 进工作区页这些入口
+    virtual: conversation,
+    selectable: !conversation
   })
-}
-
-function noSpaceSpace () {
-  // 「不属于任何真实工作区」不是工作区：不给「打开工作区 / 重命名 / 删除」这些对工作区才成立的入口。
-  // 名字与 PC 侧栏分区头「快速对话」同源（顶栏「新建对话」的落点），移动端 sheet 同用这一个名字。
-  return makeSpace({ key: NO_SPACE_KEY, name: '快速对话', virtual: true, selectable: false })
 }
 
 function allSessionsSpace () {
   // 工作区接口不可用时的退化分组：至少让会话仍能按「全部会话」列出来
-  return makeSpace({ key: '', name: '全部会话', isImplicit: true, virtual: true, selectable: false })
+  return makeSpace({ key: '', name: '全部会话', virtual: true, selectable: false })
 }
 
 /**
@@ -177,7 +173,7 @@ function allSessionsSpace () {
 function firstPageSize (space, kw) {
   if (kw) return SEARCH_PAGE_SIZE
   const k = space && space.key
-  return (k === NO_SPACE_KEY || k === '') ? CHAT_FIRST_PAGE_SIZE : FIRST_PAGE_SIZE
+  return (space?.isConversation || k === '') ? CHAT_FIRST_PAGE_SIZE : FIRST_PAGE_SIZE
 }
 
 /**
@@ -301,7 +297,8 @@ export async function loadSessions (keyword, { refreshProjects = false } = {}) {
     // 只列这台电脑绑定的工作区：别的电脑上的仍留在库里，换台电脑登录自然出现。
     // 退化只看接口这次是否成功：本机一个工作区都没有是正常状态，不是接口挂了。
     const defs = projectsOk
-      ? [noSpaceSpace(), ...projects.filter(p => p.status !== 'archived' && !p.isImplicit && projectOnThisComputer(p)).map(spaceOfProject)]
+      ? [ ...projects.filter(p => p.isConversation && projectOnThisComputer(p)).map(spaceOfProject),
+          ...projects.filter(p => !p.isConversation && p.status !== 'archived' && projectOnThisComputer(p)).map(spaceOfProject) ]
       : [allSessionsSpace()]
 
     const loaded = await Promise.all(defs.map(async def => {
@@ -316,13 +313,13 @@ export async function loadSessions (keyword, { refreshProjects = false } = {}) {
 
     sessionStore.spaces = loaded.filter(s => {
       // 「不属于任何真实工作区」：位置固定（第一段「快速对话」），0 条时也保留——空态本身就是信息
-      if (s.key === NO_SPACE_KEY) return true
+      if (s.isConversation) return true
       // 搜索态：0 命中的工作区整组隐藏，否则一屏全是「暂无会话」
       if (kw) return s.count > 0 || !!s.error
       // 普通态：用户显式建的工作区即使还空着也保留——刚建完就要看得见，才谈得上往里放会话
       return true
     })
-    sessionStore.archived = projects.filter(p => p.status === 'archived' && !p.isImplicit && projectOnThisComputer(p)).map(spaceOfProject)
+    sessionStore.archived = projects.filter(p => p.status === 'archived' && !p.isConversation && projectOnThisComputer(p)).map(spaceOfProject)
     sessionStore.archivedLoaded = false
     lastSyncAt = loaded.reduce((m, s) => Math.max(m, Number(s.serverTime) || 0), 0) || Date.now()
     rebuildFlat()
@@ -489,11 +486,12 @@ export async function resyncSessions ({ withProjects = false } = {}) {
     }
     if (gen !== loadGen) return
     const defs = projectsOk
-      ? [noSpaceSpace(), ...projects.filter(p => p.status !== 'archived' && !p.isImplicit && projectOnThisComputer(p)).map(spaceOfProject)]
+      ? [ ...projects.filter(p => p.isConversation && projectOnThisComputer(p)).map(spaceOfProject),
+          ...projects.filter(p => !p.isConversation && p.status !== 'archived' && projectOnThisComputer(p)).map(spaceOfProject) ]
       : [allSessionsSpace()]
     // 结构没变的工作区一律沿用原对象：换成新对象等于把展开态与已加载行一起丢掉
     sessionStore.spaces = defs.map(def => sessionStore.spaces.find(s => s.key === def.key) || def)
-    const archivedDefs = projects.filter(p => p.status === 'archived' && !p.isImplicit && projectOnThisComputer(p)).map(spaceOfProject)
+    const archivedDefs = projects.filter(p => p.status === 'archived' && !p.isConversation && projectOnThisComputer(p)).map(spaceOfProject)
     sessionStore.archived = archivedDefs.map(def => sessionStore.archived.find(s => s.key === def.key) || def)
     const targets = [...sessionStore.spaces, ...(sessionStore.archivedOpen ? sessionStore.archived : [])]
     await Promise.all(targets.map(async space => {
@@ -531,14 +529,6 @@ export async function resyncSessions ({ withProjects = false } = {}) {
  * 回前台增量对齐（#15）：只拉 since 之后的变更/移除会话与各工作区计数，不再整表重拉每个工作区。
  * 游标缺失/搜索态/增量过大（truncated）时退回静默整窗对齐，保证不丢数据。
  */
-function normalizeDeltaRows (rows) {
-  const implicitId = (projectsCache.find(p => p.isImplicit) || {}).id || ''
-  return (rows || []).map(row => ({
-    ...row,
-    projectId: row.projectId && row.projectId !== implicitId ? row.projectId : ''
-  }))
-}
-
 function applyDeltaCounts (counts) {
   for (const space of sessionStore.spaces) {
     if (space.key === '') continue
@@ -565,7 +555,7 @@ async function syncSessionDelta () {
       fallback = true
       return
     }
-    applyDeltaRows(normalizeDeltaRows(d.changed), d.removed || [])
+    applyDeltaRows(d.changed || [], d.removed || [])
     applyDeltaCounts(d.spaceCounts || {})
     if (d.serverTime) lastSyncAt = Number(d.serverTime)
     rebuildFlat()
@@ -648,11 +638,10 @@ export function resetSessionStore ({ broadcast = true } = {}) {
     // 跨页信号一并归零：旧身份残留的未消费信号（如「新建对话」）会在新身份进聊天页时被误消费
     newChatTick: 0,
     newChatSeen: 0,
-    newChatAgent: '',
+    newChatIntent: null,
     autoPickTick: 0,
     shareOpenTick: 0
   })
-  setNewSessionProject('')
   resetTeamPanelCache()
   resetTeamStore()
   clearPlanUi()
@@ -707,7 +696,7 @@ export function markSessionShared (sid, shared) {
 /**
  * 首条消息发出即把会话抬进侧栏（不等回答完成）：列表隐藏空会话，若等 onDone 才刷新，
  * 长回答生成期间新会话在侧栏不可见。纯本地乐观更新，权威数据仍由 onDone 后的 loadSessions 兜底。
- * 属于哪个工作区由 newSessionProjectId 决定（工作区行的 + / 工作区页写入）；没设置就落「不属于任何工作区」。
+ * 属于哪个工作区来自 createNewSession 记下的目标（rememberNewSessionTarget）。
  */
 export function markSessionActive (sid, question) {
   if (!sid || sessionStore.keyword) return   // 搜索态下列表是关键字过滤结果，交给权威刷新
@@ -722,9 +711,9 @@ export function markSessionActive (sid, question) {
     announce({ k: 'row', sid, title: existing.title, updateTime: now, messageCount: existing.messageCount })
     return
   }
-  const pid = getNewSessionProject()
+  const pid = takeNewSessionTarget(sid)
   const space = sessionStore.spaces.find(s => s.id === pid || s.key === pid)
-    || sessionStore.spaces.find(s => s.key === NO_SPACE_KEY)
+    || sessionStore.spaces.find(s => s.isConversation)
     || sessionStore.spaces[0]
   if (!space) return
   const item = {
@@ -780,7 +769,7 @@ export function rememberSession (session, projectId) {
   if (sessionStore.list.some(s => s.id === session.id)) return
   const space = [...sessionStore.spaces, ...sessionStore.archived]
     .find(s => s.id === (projectId || session.projectId))
-    || sessionStore.spaces.find(s => s.key === NO_SPACE_KEY)
+    || sessionStore.spaces.find(s => s.isConversation)
     || sessionStore.spaces[0]
   if (!space) return
   const item = { ...session, projectId: projectId || session.projectId || space.id || '' }

@@ -45,6 +45,17 @@ public class ProjectCommandService {
         }
     }
 
+    /** 保存工作区智能体定义（主根 .wenqu/AGENTS.md）。 */
+    public ResultJson<Boolean> saveWorkspaceAgents(String id, ProjectWorkspaceMemoryRequest body) {
+        String content = body == null ? "" : (body.getContent() == null ? "" : body.getContent());
+        try {
+            projectFileService.saveWorkspaceAgents(RequestUser.uid(), id, content);
+            return ResultJson.ok(true);
+        } catch (IllegalArgumentException e) {
+            return ResultJson.error(400, e.getMessage());
+        }
+    }
+
     public ResultJson<ProjectRowVo> update(String id, ProjectUpdateRequest req) {
         try {
             ProjectService.ProjectUpdate update = new ProjectService.ProjectUpdate(
@@ -155,6 +166,7 @@ public class ProjectCommandService {
         if (source != null) {
             projectItemService.copyItems(uid, source.getId(), p.getId());
         }
+        projectFileService.ensureWorkspaceAgentSkeleton(uid, p.getId());
         return ResultJson.ok(view.toDto(p), "已创建");
     }
 
@@ -178,6 +190,7 @@ public class ProjectCommandService {
         if (source != null) {
             projectItemService.copyItems(uid, source.getId(), p.getId());
         }
+        projectFileService.ensureWorkspaceAgentSkeleton(uid, p.getId());
         return ResultJson.ok(view.toDto(p), "已创建");
     }
 

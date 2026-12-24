@@ -200,8 +200,9 @@ CREATE TABLE IF NOT EXISTS `c_ai_session` (
     `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     `deleted` int DEFAULT '0' COMMENT '逻辑删除: 0=未删除, 1=已删除',
     `kind` varchar(16) NOT NULL DEFAULT 'chat' COMMENT '会话种类：chat=用户对话；temp=平台内部临时会话（跑完即删）；team=智能体团队的持久成员会话（可恢复、可被消息唤醒，不进普通会话列表）',
-    `project_id` varchar(64) DEFAULT NULL COMMENT '所属工作区（c_ai_project.id；NULL=没挂工作区。可空是一等状态：所有读路径都必须容忍 NULL，不按时间/文件名猜测回填）',
+    `workspace_id` varchar(64) NOT NULL COMMENT '所属工作区（c_ai_workspace.id；每用户 conversation 工作区或用户建的 project 工作区）',
     `permission_preset` varchar(32) DEFAULT NULL COMMENT '会话级权限档位：research=仅可查看 / standard=工作区内修改 / autonomous=完全权限；NULL=跟随智能体与平台默认（高于平台上限时按上限执行）',
+    `knowledge_disabled` tinyint DEFAULT NULL COMMENT '会话级知识库检索开关：NULL=跟随智能体；1=本会话关闭检索（不挂知识工具；内置问渠也能被这一层关掉）',
     `ws_backend` varchar(16) DEFAULT NULL COMMENT '会话工作区后端：local=本机执行器目录 / cloud=服务器沙盒（本机离线时兜底）；NULL=尚未解析（隐式会话首次用到文件时解析并落库）',
     `ws_executor_id` varchar(64) DEFAULT NULL COMMENT '本机后端所在执行器（c_ai_executor.id）；cloud=本机执行器离线兜底',
     `ws_root` varchar(1024) DEFAULT NULL COMMENT '本机后端的会话目录（执行器上的绝对路径，首次使用时创建）；cloud=本机执行器离线兜底',
@@ -214,7 +215,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_session` (
     PRIMARY KEY (`id`),
     KEY `idx_deleted_update` (`deleted`,`update_time` DESC),
     KEY `idx_user_update` (`user_id`,`deleted`,`update_time` DESC),
-    KEY `idx_project` (`project_id`),
+    KEY `idx_workspace` (`workspace_id`),
     KEY `idx_team_root` (`tenant_id`,`root_session_id`,`deleted`),
     KEY `idx_team_parent` (`tenant_id`,`parent_session_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='会话';
@@ -599,7 +600,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_artifact` (
     `id` varchar(50) NOT NULL COMMENT '主键ID (UUID)',
     `uid` varchar(64) NOT NULL COMMENT '归属用户（c_ai_user.uid）',
     `session_id` varchar(64) DEFAULT NULL COMMENT '产生该产物的会话（可空：会话清理后成果仍归人）',
-    `project_id` varchar(64) DEFAULT NULL COMMENT '所属工作区（c_ai_project.id；由 session_id 反推写入，NULL=没挂工作区。删工作区时置 NULL 而不删行——"成果归人"这条设计意图不许被级联删除破坏）',
+    `project_id` varchar(64) DEFAULT NULL COMMENT '所属工作区（c_ai_workspace.id；由 session_id 反推写入，NULL=没挂工作区。删工作区时置 NULL 而不删行——"成果归人"这条设计意图不许被级联删除破坏）',
     `filename` varchar(120) NOT NULL COMMENT '产物文件名（已净化，含扩展名）',
     `display_name` varchar(120) DEFAULT NULL COMMENT '用户重命名后的显示名（不含扩展名；不改 filename/object_key）',
     `ext` varchar(10) DEFAULT NULL COMMENT '扩展名（小写，无点）',
@@ -614,13 +615,13 @@ CREATE TABLE IF NOT EXISTS `c_ai_artifact` (
     KEY `idx_project` (`project_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='产物';
 
-CREATE TABLE IF NOT EXISTS `c_ai_project` (
+CREATE TABLE IF NOT EXISTS `c_ai_workspace` (
     `tenant_id` varchar(32) NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户：本行归属的租户）',
     `id` varchar(64) NOT NULL COMMENT '主键ID (UUID)',
     `uid` varchar(64) NOT NULL COMMENT '归属用户（c_ai_user.uid；单用户容器，不做共享）',
-    `name` varchar(255) DEFAULT NULL COMMENT '工作区名；implicit 容器可为空（不给它起名，界面只体现为侧栏「会话」栏）',
-    `selection_status` varchar(20) NOT NULL DEFAULT 'selectable' COMMENT 'implicit=每人一个自动默认（不可删、不进切换器） / selectable=用户显式创建可选中',
-    `executor_id` varchar(64) DEFAULT NULL COMMENT '本机执行器 id（c_ai_executor.id）：工作区的源文件夹都在这台电脑上；implicit 容器为空',
+    `name` varchar(255) DEFAULT NULL COMMENT '工作区名；conversation 工作区为空（界面显示为侧栏「快速对话」）',
+    `purpose` varchar(20) NOT NULL DEFAULT 'project' COMMENT 'project=用户工作区 / conversation=快速对话的隐藏工作区（每用户一个）',
+    `executor_id` varchar(64) DEFAULT NULL COMMENT '本机执行器 id（c_ai_executor.id）：工作区的源文件夹都在这台电脑上；conversation 工作区为空',
     `backend_type` varchar(16) NOT NULL DEFAULT 'local' COMMENT '执行后端：local=本机执行器目录 / ssh=远端 SSH 主机（implicit 容器无实际后端）',
     `ssh_alias` varchar(128) DEFAULT NULL COMMENT '本机 OpenSSH 别名（Host 名，如 wenqu）；backend_type=ssh_alias 时必填',
     `icon` varchar(32) DEFAULT NULL COMMENT '工作区图标（预设图标名，空=默认文件夹）',
@@ -633,14 +634,14 @@ CREATE TABLE IF NOT EXISTS `c_ai_project` (
     `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_uid_idem` (`uid`,`idempotency_key`),
-    KEY `idx_uid_status` (`uid`,`selection_status`,`deleted`)
+    KEY `idx_uid_status` (`uid`,`purpose`,`deleted`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='工作区';
 
-CREATE TABLE IF NOT EXISTS `c_ai_project_root` (
+CREATE TABLE IF NOT EXISTS `c_ai_workspace_root` (
     `tenant_id` varchar(32) NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户）',
     `id` varchar(64) NOT NULL COMMENT '主键ID (UUID)',
     `uid` varchar(64) NOT NULL COMMENT '归属用户（c_ai_user.uid）',
-    `project_id` varchar(64) NOT NULL COMMENT '所属工作区（c_ai_project.id）',
+    `project_id` varchar(64) NOT NULL COMMENT '所属工作区（c_ai_workspace.id）',
     `alias` varchar(120) NOT NULL COMMENT '展示名 / 虚拟路径首段（工作区内唯一，不含斜杠）',
     `path` varchar(1024) NOT NULL COMMENT '执行器上的绝对路径（本机目录）',
     `primary_root` int NOT NULL DEFAULT '0' COMMENT '1=主目录（cwd 与相对路径基准，每个工作区恰好一个）',
@@ -651,11 +652,11 @@ CREATE TABLE IF NOT EXISTS `c_ai_project_root` (
     KEY `idx_project` (`project_id`,`sort_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='工作区源文件夹';
 
-CREATE TABLE IF NOT EXISTS `c_ai_project_item` (
+CREATE TABLE IF NOT EXISTS `c_ai_workspace_item` (
     `tenant_id` varchar(32) NOT NULL DEFAULT 'default' COMMENT '租户ID（Phase 4 多租户）',
     `id` varchar(64) NOT NULL COMMENT '主键ID (UUID)',
     `uid` varchar(64) NOT NULL COMMENT '归属用户（c_ai_user.uid）',
-    `project_id` varchar(64) NOT NULL COMMENT '所属工作区（c_ai_project.id）',
+    `project_id` varchar(64) NOT NULL COMMENT '所属工作区（c_ai_workspace.id）',
     `title` varchar(200) NOT NULL COMMENT '事项标题（清单里的一句话）',
     `note` text COMMENT '补充说明（可空）',
     `status` varchar(16) NOT NULL DEFAULT 'open' COMMENT 'open=未完成 / doing=进行中 / done=已完成',
@@ -869,7 +870,7 @@ CREATE TABLE IF NOT EXISTS `c_ai_workflow` (
     `published_at` datetime DEFAULT NULL COMMENT 'M4：最近一次发布时间',
     `published_by` varchar(64) DEFAULT NULL COMMENT 'M4：最近一次发布者 uid',
     `schedule_cron` varchar(64) DEFAULT NULL COMMENT '定时触发 cron（5 段：分 时 日 月 周；NULL=未配置定时）',
-    `project_id` varchar(64) DEFAULT NULL COMMENT '归属工作区（c_ai_project.id；空=不属于任何工作区）。挂工作区的运行：运行记录与运行期临时会话都归到该工作区，产物随之前进',
+    `project_id` varchar(64) DEFAULT NULL COMMENT '归属工作区（c_ai_workspace.id；空=不属于任何工作区）。挂工作区的运行：运行记录与运行期临时会话都归到该工作区，产物随之前进',
     `schedule_timezone` varchar(64) DEFAULT NULL COMMENT '定时 cron 解释时区（默认 Asia/Shanghai）',
     `schedule_enabled` tinyint NOT NULL DEFAULT '0' COMMENT '定时触发开关（1=启用；只跑已发布版本）',
     `schedule_next_run_at` datetime DEFAULT NULL COMMENT '下次定时执行时刻（扫描器据此触发；未启用为 NULL）',

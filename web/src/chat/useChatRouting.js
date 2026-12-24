@@ -7,7 +7,7 @@ import { resolveApproval as resolveApprovalImpl } from './approvalActions.js'
 
 export const useChatRouting = ({
   route, hooks, currentSessionId, historyLoads, switchSession, handleApprovalDeepLink,
-  createNewSession, autoPick, takeNewSessionAgent, sessionStore,
+  createNewSession, autoPick, takeNewChatIntent, sessionStore,
   chatStreams, messages, notify, emitNotifChanged, pollRestoredAnswer, approveToolCall, approvalLeftSecOf,
 }) => {
   // 路由 query.sid 驱动：只处理"切到某个会话"；sid 清空（新建/删除当前会话）由 tick 信号接管，
@@ -31,7 +31,7 @@ export const useChatRouting = ({
   // 注意不依赖 route.query 状态：tick 触发时路由 push 可能尚未完成，条件里查 sid 会偶发落空
   watch(() => sessionStore.newChatTick, async tick => {
     sessionStore.newChatSeen = tick
-    if (route.path === hooks.chatPath) await createNewSession(takeNewSessionAgent())
+    if (route.path === hooks.chatPath) await createNewSession(takeNewChatIntent())
   })
 
   // 当前会话被删除 → 自动落到最近会话或新建

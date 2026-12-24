@@ -380,6 +380,76 @@ public class ProjectFileService {
         executorFiles.writeText(executorId(p), roots, abs, content == null ? "" : content);
     }
 
+    // ---------- 工作区智能体定义（.wenqu/AGENTS.md / 骨架） ----------
+
+    /** 工作区智能体的人设 + 约定文件；每轮由 harness 的 additionalContextFile 注入。 */
+    public static final String WORKSPACE_AGENTS_FILE = ".wenqu/AGENTS.md";
+    private static final int WORKSPACE_AGENTS_READ_CAP = 64 * 1024;
+
+    /** 新建工作区时写入的 AGENTS.md 骨架（不含任何平台默认智能体的人设）。 */
+    public static final String WORKSPACE_AGENTS_SKELETON =
+            "# 工作区智能体\n\n"
+            + "你是这个工作区的助手，和用户一起在这个目录里把事情做完。\n\n"
+            + "## 行为约定\n\n"
+            + "- 先读工作区里的相关文件，再动手；不确定的事实先确认。\n"
+            + "- 写清你做了哪些改动、验证了什么。\n";
+
+    private static final String WORKSPACE_MEMORY_SKELETON =
+            "# 工作区记忆\n\n"
+            + "> 记录这个工作区的稳定事实：约定、决策、结构、坑、偏好。\n";
+
+    /** 读 {@code 主根/.wenqu/AGENTS.md}；无/离线/不存在 → 空串（同工作区记忆的容错）。 */
+    public String readWorkspaceAgents(String uid, String projectId) {
+        try {
+            Project p = projectService.detail(uid, projectId);
+            if (!projectService.isDirect(p)){ return ""; }
+            List<ProjectRoot> roots = requireRoots(p);
+            String abs = workspaceFileAbs(roots, WORKSPACE_AGENTS_FILE);
+            if (!executorFiles.online(executorId(p))){ return ""; }
+            if (!executorFiles.exists(executorId(p), roots, abs)){ return ""; }
+            return executorFiles.readText(executorId(p), roots, abs, WORKSPACE_AGENTS_READ_CAP);
+        } catch (Exception e) {
+            log.warn("读取工作区智能体定义失败（视为空）：{}", e.getMessage());
+            return "";
+        }
+    }
+
+    public void saveWorkspaceAgents(String uid, String projectId, String content) {
+        Project p = writableProject(uid, projectId);
+        if (!projectService.isDirect(p)){ throw new IllegalArgumentException("这个工作区还没有绑定执行后端或源文件夹"); }
+        List<ProjectRoot> roots = requireRoots(p);
+        executorFiles.writeText(executorId(p), roots,
+                workspaceFileAbs(roots, WORKSPACE_AGENTS_FILE), content == null ? "" : content);
+    }
+
+    /** 新建工作区后补骨架：AGENTS.md（没有才写）+ MEMORY.md（没有才写）；失败只记日志，不挡创建。 */
+    public void ensureWorkspaceAgentSkeleton(String uid, String projectId) {
+        try {
+            Project p = projectService.detail(uid, projectId);
+            if (!projectService.isDirect(p)){ return; }
+            List<ProjectRoot> roots = requireRoots(p);
+            String ex = executorId(p);
+            if (!executorFiles.online(ex)){ return; }
+            writeIfMissing(ex, roots, workspaceFileAbs(roots, WORKSPACE_AGENTS_FILE), WORKSPACE_AGENTS_SKELETON);
+            writeIfMissing(ex, roots, memoryAbs(roots), WORKSPACE_MEMORY_SKELETON);
+        } catch (Exception e) {
+            log.warn("写入工作区智能体骨架失败（不挡新建）: {}", e.getMessage());
+        }
+    }
+
+    private void writeIfMissing(String executorId, List<ProjectRoot> roots, String abs, String text) {
+        if (!executorFiles.exists(executorId, roots, abs)) {
+            executorFiles.writeText(executorId, roots, abs, text);
+        }
+    }
+
+    private static String workspaceFileAbs(List<ProjectRoot> roots, String relative) {
+        ProjectRoot r = primary(roots);
+        String base = r.getPath().replace('\\', '/');
+        while (base.length() > 1 && base.endsWith("/")){ base = base.substring(0, base.length() - 1); }
+        return base + "/" + relative;
+    }
+
     private static String memoryAbs(List<ProjectRoot> roots) {
         ProjectRoot r = primary(roots);
         String base = r.getPath().replace('\\', '/');

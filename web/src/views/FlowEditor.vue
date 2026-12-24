@@ -166,7 +166,7 @@ const name = ref('')
 const projectId = ref('')
 const workspaces = ref([])
 const workspaceOptions = computed(() => workspaces.value
-  .filter(p => p.selectionStatus !== 'implicit' && !p.isImplicit)
+  .filter(p => p.purpose !== 'conversation' && !p.isConversation)
   .map(p => ({ value: p.id, label: p.displayName || p.name || '未命名工作区' })))
 // 拉不到要说出来：空下拉会被读成「我还没有工作区」，而实际是接口挂了
 listProjects()

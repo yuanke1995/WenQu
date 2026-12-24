@@ -39,7 +39,7 @@ class EffectiveWorkspaceContractTest {
     private Project explicit(String id) {
         Project p = new Project();
         p.setId(id);
-        p.setSelectionStatus(Project.SELECTION_SELECTABLE);
+        p.setPurpose(Project.PURPOSE_PROJECT);
         p.setName("项目" + id);
         return p;
     }

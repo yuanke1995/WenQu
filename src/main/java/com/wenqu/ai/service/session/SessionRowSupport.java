@@ -114,8 +114,6 @@ final class SessionRowSupport {
      * @throws BizException 显式传了但工作区不存在或不属于本人
      */
     private String resolveTargetProject(String uid, String projectId) {
-        // 显式「不挂工作区」：不再兜底到 implicit 兜底容器
-        if (SessionService.NO_PROJECT.equals(projectId)){ return null; }
         if (projectId != null && !projectId.isBlank()) {
             Project p = projectService.ownedOrNull(uid, projectId);
             if (p == null) {
@@ -127,8 +125,8 @@ final class SessionRowSupport {
             }
             return p.getId();
         }
-        Project implicit = projectService.ensureImplicit(uid);
-        return implicit == null ? null : implicit.getId();
+        Project conversation = projectService.ensureConversationWorkspace(uid);
+        return conversation == null ? null : conversation.getId();
     }
 
     /**
@@ -269,7 +267,7 @@ final class SessionRowSupport {
         session.setMessageCount(0);
         // 补建的用户会话同样挂到 implicit 兜底容器——否则「老客户端直接带 sessionId 进来」
         // 这条路上的会话会永远没有归属，而它恰恰是最常见的入口（前端新建对话后立刻发问）
-        Project project = projectService.ensureImplicit(session.getUserId());
+        Project project = projectService.ensureConversationWorkspace(session.getUserId());
         if (project != null){ session.setProjectId(project.getId()); }
         try {
             sessionMapper.insert(session);
@@ -423,6 +421,15 @@ final class SessionRowSupport {
      * 设置会话级权限档位。{@code code} 空或 {@code follow}/{@code default} = 清除覆盖，回到跟随智能体。
      * 归属校验由调用方先行完成。
      */
+    /** 会话级知识库检索开关：null=清除（跟随智能体）；true/false=显式覆盖。 */
+    Boolean setKnowledgeDisabled(String sessionId, Boolean disabled) {
+        Integer v = disabled == null ? null : (disabled ? 1 : 0);
+        sessionMapper.update(null, new LambdaUpdateWrapper<Session>()
+                .eq(Session::getId, sessionId)
+                .set(Session::getKnowledgeDisabled, v));
+        return v == null ? null : v == 1;
+    }
+
     String setPermissionPreset(String userId, String sessionId, String code) {
         String v = code == null ? "" : code.trim();
         if (v.isEmpty() || "follow".equalsIgnoreCase(v) || "default".equalsIgnoreCase(v)) {

@@ -2,6 +2,7 @@ package com.wenqu.ai.model;
 
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -113,12 +114,13 @@ public class Session {
     private Long lastReadEventId;
 
     /**
-     * 所属工作区（{@code c_ai_project.id}）。
-     * <p><b>可空是一等状态</b>：{@code NULL} = 没挂工作区（存量会话即此值，不按时间/文件名猜测回填）。
-     * 所有读路径都必须容忍 {@code NULL}，它的语义就是「没有工作区」而不是「数据待修」。
+     * 所属工作区（{@code c_ai_workspace.id}）。
+     * <p><b>始终非空</b>：每用户一个 conversation 工作区（快速对话）或一个 project 工作区；
+     * 会话不再有「没挂工作区」状态（旧的 {@code project_id NULL} 已随全量重构退役）。
      * <p><b>不是权限边界</b>：只做归属与过滤，检索可见性判定不读它。
-     * <p>会话与工作区是**多对一**：一个工作区下可以有很多次对话，这也是为什么不能「把每个会话变成一个工作区」。
+     * <p>会话与工作区是**多对一**：一个工作区下可以有很多次对话。
      */
+    @TableField("workspace_id")
     private String projectId;
 
     /**
@@ -132,6 +134,12 @@ public class Session {
      * 游客会话无论选什么都按只读档执行（见 {@code PermissionPolicyResolver}）。
      */
     private String permissionPreset;
+
+    /**
+     * 会话级知识库检索开关：{@code NULL}=跟随智能体；{@code 1}=本会话关闭检索（不挂知识工具）。
+     * <p>会话覆盖 > 智能体：连内置「问渠」也能被这一层关掉（它的 knowledgeDisabled 不参与判定）。
+     */
+    private Integer knowledgeDisabled;
 
     /**
      * <b>已钉住的本机工作区绑定</b>：{@code local}=本机会话目录，NULL=还没钉住。

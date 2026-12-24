@@ -101,7 +101,7 @@
                         <a-menu-divider />
                         <a-menu-item v-if="row.status === 'archived'" key="restore"><reload-outlined /> 恢复</a-menu-item>
                         <a-menu-item v-else key="archive"><inbox-outlined /> 归档</a-menu-item>
-                        <a-menu-item v-if="!row.isImplicit" key="delete" danger><delete-outlined /> 删除工作区</a-menu-item>
+                        <a-menu-item v-if="!row.isConversation" key="delete" danger><delete-outlined /> 删除工作区</a-menu-item>
                         <!-- single 扁平态：分区头隐去后，它的两个全局入口借住这一栏的 ⋯ 菜单 -->
                         <template v-if="sec.single">
                           <a-menu-divider />
