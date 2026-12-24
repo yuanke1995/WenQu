@@ -40,20 +40,29 @@ const restoreFromServer = async (sidNow, steerQueue, currentSid, listApi) => {
   }
 }
 
-const syncEnqueueItem = async (item, enqueueApi) => {
+const syncEnqueueItem = (item, enqueueApi) => {
   if (!enqueueApi || !item || !item.local) return
-  try {
-    const r = await enqueueApi(item.sid, item.text, item.images || [], item.atts || [])
-    const d = r && r.data
-    if (d && d.id) {
-      item.id = d.id
-      item.local = false
-      item.server = true
-      item.queued = d.status === 'PENDING'
+  // 同一条草稿只允许一次在途入队：stageSteer 与 sendSteer 会先后走到这里，
+  // 没有单飞守卫时并发双写会成两条队列项（服务端虽有唯一键兜底，前端也不该发重复请求）。
+  if (item.enqueuing) return item.enqueuing
+  const pending = (async () => {
+    try {
+      const r = await enqueueApi(item.sid, item.text, item.images || [], item.atts || [])
+      const d = r && r.data
+      if (d && d.id) {
+        item.id = d.id
+        item.local = false
+        item.server = true
+        item.queued = d.status === 'PENDING'
+      }
+    } catch (e) {
+      item.lastError = e?.message || '入队失败'
+    } finally {
+      item.enqueuing = null
     }
-  } catch (e) {
-    item.lastError = e?.message || '入队失败'
-  }
+  })()
+  item.enqueuing = pending
+  return pending
 }
 
 const deliverServerPlanAdjust = async (item, steerItemApi) => {
@@ -167,7 +176,7 @@ export const createSteerQueue = ({ currentSid, hasLiveStream, steerApi,
     if (!sid || !hasLiveStream(sid)) return null
     const item = reactive({ ...payload, text: content, sid, local: true, server: false,
                             sending: false, queued: false, awaiting: false, deferred: false,
-                            attempts: 0, lastError: '', at: Date.now() })
+                            enqueuing: null, attempts: 0, lastError: '', at: Date.now() })
     steerQueue.value = [...steerQueue.value, item]
     syncEnqueue(item)
     return item
@@ -192,7 +201,7 @@ export const createSteerQueue = ({ currentSid, hasLiveStream, steerApi,
 
   /**
    * 点「立即发送」：把这一条作为插话真正发出去。
-   * - 服务端队列里的一条 → POST queue/{id}/steer；没有活轮时留在队列里等下一次轮开跑（行内可见）。
+   * - 服务端队列里的一条 → POST queue/{id}/steer（本轮暂停在审批/提问时由框架 native inject 接住）。
    * - 本地还没同步的一条 → 先入队再走服务端；入队也失败才把内容放回输入框。
    * - 带材料（附件/技能/@/#/计划模式）→ 这轮塞不进去，标成待发，本轮结束按原载荷开新一轮。
    */
@@ -227,10 +236,13 @@ export const createSteerQueue = ({ currentSid, hasLiveStream, steerApi,
         item.awaiting = true
         return
       }
-      // 没有在跑的轮（刚收尾/正等人裁决）：留在队列里，下一轮开跑由服务端 drain 送达
+      // 框架仍没收下（例如步骤刚收尾的竞态）：留在队列，下一轮开跑由服务端 drain。
+      // 重复点「立即发送」只重试，不重复弹同一句提示。
+      const waitError = '本轮当前不收插话（可能在等你审批或回答），已排队，本轮继续后自动送达'
+      const changed = item.lastError !== waitError
       item.queued = true
-      item.lastError = '这一轮暂时收不下（可能正等你作答），已排队等它继续'
-      notify('这句还没送进本轮：' + item.lastError, 'info')
+      item.lastError = waitError
+      if (changed) notify(waitError, 'info')
     } catch (e) {
       item.sending = false
       item.queued = true

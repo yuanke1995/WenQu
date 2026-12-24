@@ -19,6 +19,8 @@ public class SteerItem {
     @TableId(type = IdType.INPUT)
     private String id;
 
+    private String tenantId;
+
     private String sessionId;
 
     private String userId;

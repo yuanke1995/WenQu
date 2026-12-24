@@ -103,11 +103,13 @@ class FrameworkSessionLookup {
     }
 
     /**
-     * 把这句话插进此刻正在跑的那一轮（框架原生 steer，运行中插话）。
+     * 把这句话插进此刻正在跑的那一轮。
+     * <p>正常执行中走 AgentScope {@code steer}（下一步前生效）；本轮暂停在审批/提问上时，
+     * 走框架原生 {@code inject} 写进同一条持久收件箱，等用户答复后的下一步认领。
      *
      * @return 框架的收据号（{@code InputReceipt.inputId}，与 {@code inbox/applied} 里那些 commandId 同源）；
      *         null=这一轮不收插话：进程内没有这条会话的实例（工作流轮、重启后还没在本机答过）、
-     *         没有在跑的 run、或租约已过期
+     *         没有在跑的 run/待答卡、或租约已过期
      */
     public String steer(String userId, String sessionId, String modelText) {
         return steer(userId, sessionId, modelText, null, false);
@@ -126,16 +128,55 @@ class FrameworkSessionLookup {
         if (session == null) {
             return null;
         }
+        Msg multimodal;
         try {
-            Msg multimodal = (visionCapable && imageDataUrls != null && !imageDataUrls.isEmpty())
+            multimodal = (visionCapable && imageDataUrls != null && !imageDataUrls.isEmpty())
                     ? TurnPromptAssembler.buildMultimodalMsgFromDataUrls(modelText, imageDataUrls)
                     : null;
+        } catch (RuntimeException e) {
+            log.info("[agentx] 插话多模态消息构造失败 session={}: {}", sessionId, e.toString());
+            return null;
+        }
+        try {
             return (multimodal != null ? session.steer(List.of(multimodal)) : session.steer(modelText))
                     .inputId();
+        } catch (IllegalStateException noActiveTask) {
+            return steerAtInteractionWait(session, sessionId, modelText, multimodal);
         } catch (RuntimeException e) {
             // 框架对「没有正在跑的轮」抛 IllegalStateException：这不是失败，是插话时机没赶上，
             // 调用方按「未接受」处理（内容退回输入框），不能让人看到 500
             log.info("[agentx] 插话未被框架会话接收 session={}: {}", sessionId, e.toString());
+            return null;
+        }
+    }
+
+    /**
+     * 本轮暂停在审批/提问上时，把插话放进 AgentScope 自己的下一步收件箱。
+     *
+     * <p>DSH 的 {@code Agent.steer()} 只是写 next-step inbox，不要求此刻有可执行 task；
+     * AgentScope 的 {@code AgentSession.steer()} 多了「有活 task 且租约有效」的校验，所以审批挂起时
+     * 会抛 {@code No running task accepts steering}。但 AgentScope 的原生 {@code inject} 正是同一套持久
+     * SessionInbox 的「下一步 beforeStep 再认领」入口，不校验 task；用户答复后的 resume 下一步会消费它，
+     * 并发出 {@code inbox/applied}（我们按收据落 steer 段）。
+     *
+     * <p>只在 {@code session.pending()} 非空（确实挂着一张待答卡、之后必有下一步）时走这条路；
+     * 没有待答卡时不能 inject——那会把话遗留给未来不相干的轮次。
+     */
+    private String steerAtInteractionWait(AgentSession session, String sessionId, String modelText,
+                                          Msg multimodal) {
+        try {
+            if (session.pending().isEmpty()) {
+                log.info("[agentx] 插话未被接收（本轮既没有活 task，也没有待答卡） session={}", sessionId);
+                return null;
+            }
+            AgentSession.InputReceipt receipt = multimodal != null
+                    ? session.inject(List.of(multimodal))
+                    : session.inject(modelText);
+            log.info("[agentx] 本轮暂停在等人处理，插话按 AgentScope 原生 inject 进下一步收件箱 "
+                    + "session={} receipt={}", sessionId, receipt.inputId());
+            return receipt.inputId();
+        } catch (RuntimeException e) {
+            log.info("[agentx] 插话在审批/提问挂起期注入失败 session={}: {}", sessionId, e.toString());
             return null;
         }
     }

@@ -144,6 +144,20 @@ test('立即发送：没有活轮时留在队列里等下一轮（不退回输�
   assert.equal(a.text.value, '')
 })
 
+test('立即发送：本轮在等人审批时只提示一次，重复点击不再刷屏', async () => {
+  const a = setup({ steerItemRet: { data: { accepted: false, reason: 'noLiveRun' } } })
+  const item = a.q.stageSteer({ text: '卡了吗' })
+  await Promise.resolve()
+
+  await a.q.sendSteer(item)
+  await a.q.sendSteer(item)
+
+  assert.equal(item.queued, true)
+  assert.match(item.lastError, /审批或回答/)
+  assert.equal(a.calls.notes.length, 1)
+  assert.match(a.calls.notes[0][1], /自动送达/)
+})
+
 test('立即发送：服务端都没收下时把内容放回输入框（不覆盖已打的字）', async () => {
   const a = setup({ enqueueThrows: true })
   const item = a.q.stageSteer({ text: '插一句' })
@@ -231,4 +245,29 @@ test('计划调整排队：空文本或没有会话不入队', () => {
   assert.equal(a.q.enqueuePlanAdjust('  ', 's1'), null)
   assert.equal(a.q.enqueuePlanAdjust('x', ''), null)
   assert.equal(a.q.steerQueue.value.length, 0)
+})
+
+test('stageSteer 与紧随的 sendSteer 只入队一次（真实 HTTP 延迟下不双写）', async () => {
+  let resolveEnq
+  const a = setup()
+  const q = createSteerQueue({
+    currentSid: () => 's1',
+    hasLiveStream: () => true,
+    enqueueApi: () => {
+      a.calls.enq.push(['s1', '插一句', [], []])
+      // 模拟真实网络延迟：首个请求未返回时 sendSteer 就会走到 syncEnqueue
+      return new Promise(resolve => { resolveEnq = () => resolve({ data: { id: 'q1', status: 'PENDING' } }) })
+    },
+    steerItemApi: (s, id) => { a.calls.steerItem.push([s, id]); return { data: { accepted: true } } },
+    notify: (m, level) => a.calls.notes.push([level || 'warning', m]),
+    textOf: () => a.text.value,
+    setText: v => { a.text.value = v }
+  })
+  const item = q.stageSteer({ text: '插一句' })
+  const sending = q.sendSteer(item)
+  assert.equal(a.calls.enq.length, 1)
+  resolveEnq()
+  await sending
+  assert.equal(a.calls.enq.length, 1)
+  assert.deepEqual(a.calls.steerItem, [['s1', 'q1']])
 })

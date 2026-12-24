@@ -110,8 +110,21 @@ class SteerQueueServiceTest {
         String longText = "x".repeat(900);
         service.enqueue("s1", "u1", longText, null, null);
         var captor = org.mockito.ArgumentCaptor.forClass(SteerItem.class);
-        verify(mapper).insert(captor.capture());
+        verify(mapper).insertIfAbsent(captor.capture());
         assertThat(captor.getValue().getText()).hasSize(801).endsWith("…");
         verify(sessions).assertOwned("s1", "u1");
+    }
+
+    @Test
+    @DisplayName("并发重复入队：唯一键挡下第二次，回读并返回已受理的原始行")
+    void enqueueReusesExistingRowWhenDuplicate() {
+        SteerItem existing = item("original", "PENDING");
+        when(mapper.insertIfAbsent(any())).thenReturn(0);
+        when(mapper.activeByText("s1", "u1", "改方向")).thenReturn(existing);
+
+        var vo = service.enqueue("s1", "u1", "改方向", null, null);
+
+        assertThat(vo.id()).isEqualTo("original");
+        verify(mapper, never()).insert(any(SteerItem.class));
     }
 }

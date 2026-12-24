@@ -60,6 +60,7 @@ public class SteerQueueService implements SteerQueueHooks {
         if (clean.length() > MAX_CHARS){ clean = clean.substring(0, MAX_CHARS) + "…"; }
         SteerItem item = new SteerItem();
         item.setId(UUID.randomUUID().toString().replace("-", ""));
+        item.setTenantId(com.wenqu.ai.util.TenantContext.current());
         item.setSessionId(sessionId);
         item.setUserId(userId);
         item.setText(clean);
@@ -72,7 +73,16 @@ public class SteerQueueService implements SteerQueueHooks {
         item.setAttempts(0);
         // 显式给时间：插入回包要直接给前端排序用，DB 默认值不会回填到实体
         item.setCreatedAt(java.time.LocalDateTime.now());
-        mapper.insert(item);
+        // 唯一键 uk_steer_active_dedup 保证同会话同用户同一句话只受理一次：
+        // 客户端重试/并发双写返回同一条已受理行，不会落成两条 PENDING 被 drain 送两遍。
+        int inserted = mapper.insertIfAbsent(item);
+        if (inserted == 0) {
+            SteerItem existing = mapper.activeByText(sessionId, userId, clean);
+            if (existing != null) {
+                log.info("[STEER-QUEUE] 同句已受理，复用原队列项: session={} item={}", sessionId, existing.getId());
+                return view(existing);
+            }
+        }
         log.info("[STEER-QUEUE] 入队: session={} item={} 字数={} 图={} 附件={}",
                 sessionId, item.getId(), clean.length(), imgs.size(), metas.size());
         return view(item);

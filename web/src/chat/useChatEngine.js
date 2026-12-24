@@ -647,7 +647,7 @@ const send = createSend({
 // 插话派发已抽到 useSteerDispatch.js。这里解构出同名函数，下面调用点不改。
 const { applySteerFrame, flushPendingSteers, settleSteerOnLeave } = useSteerDispatch({
   messages, currentSessionId, loading, text, steerQueue, steerResend, dropApplied, pushTimelineSteer,
-  streamAnswer, notify: message,
+  streamAnswer, notify: message, dropQueuedApi: dropQueued,
 })
 // 手动压缩与摘要面板已抽到 useCompactSession.js。这里解构出同名符号，下面读写点不改。
 const {

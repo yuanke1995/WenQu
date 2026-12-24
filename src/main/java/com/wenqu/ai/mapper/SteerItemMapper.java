@@ -1,6 +1,7 @@
 package com.wenqu.ai.mapper;
 
 import java.util.List;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
@@ -19,6 +20,19 @@ public interface SteerItemMapper extends BaseMapper<SteerItem> {
 
     @Select("SELECT * FROM c_ai_steer_item WHERE id = #{id} LIMIT 1")
     SteerItem byId(@Param("id") String id);
+
+    /** 同会话同用户同内容在活跃生命周期内只入一次队（uk_steer_active_dedup）；返回 0 表示已有同句。
+     *  PENDING 与 STEERED 共用一个唯一键会互相冲突，故状态列恒写 'PENDING'（两态都算「已受理」）。 */
+    @Insert("INSERT IGNORE INTO c_ai_steer_item (id, tenant_id, session_id, user_id, text, images,"
+            + " attachments, status, attempts, created_at) VALUES (#{id}, #{tenantId}, #{sessionId},"
+            + " #{userId}, #{text}, #{images}, #{attachments}, 'PENDING', 0, #{createdAt})")
+    int insertIfAbsent(SteerItem item);
+
+    /** 按业务键回读已受理的那一条（并发重复入队时返回胜出的原始行）。 */
+    @Select("SELECT * FROM c_ai_steer_item WHERE session_id = #{sessionId} AND user_id = #{userId}"
+            + " AND text = #{text} AND status IN ('PENDING','STEERED') ORDER BY created_at ASC LIMIT 1")
+    SteerItem activeByText(@Param("sessionId") String sessionId, @Param("userId") String userId,
+                           @Param("text") String text);
 
     /** 抢占一行（PENDING→STEERED）。返回 0 表示已被别人抢走或已不在排队。 */
     @Update("UPDATE c_ai_steer_item SET status='STEERED', turn_id=#{turnId}, "

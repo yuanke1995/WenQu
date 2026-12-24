@@ -5,7 +5,7 @@ import { reactive } from 'vue'
 
 export const useSteerDispatch = ({ messages, currentSessionId, loading, text,
                                     steerQueue, steerResend, dropApplied, pushTimelineSteer,
-                                    streamAnswer, notify }) => {
+                                    streamAnswer, notify, dropQueuedApi = null }) => {
 
   /**
    * {@code steer} 帧：框架把这句写进了正在跑的这一轮（后端按 inbox/applied 发，位置就是那一刻）。
@@ -24,10 +24,10 @@ export const useSteerDispatch = ({ messages, currentSessionId, loading, text,
                       Array.isArray(f.attachments) ? f.attachments : [])
   }
 
-  /** 按原载荷把一条插话作为完整新一轮发出（与计划「继续对话」同一条通路）
-   *  `fromSteer` 让后端在那句话后面补一句身份声明（"这是上一轮还没答完时补的方向，不是新提问"）——
-   *  不带它，模型会当成用户又问了一遍（短问答必现：它会复述「你消息里的 X 这一段…」），
-   *  插话最核心的「改了方向立刻生效」就废了。 */
+  /** 按原载荷把一条**没送进本轮**的排队插话作为完整新一轮发出（与计划「继续对话」同一条通路）。
+   *  这不是框架收下过的 steer：服务端队列里只有待发文本，消息表还没有这条用户消息，
+   *  所以不能带 fromSteer（它表示「消息已经落库、只差模型听到」，会跳过用户消息落库）。
+   *  这一轮已经收尾，模型会看到上一轮完整回答，按普通后续问题处理即可。 */
   function sendSteerRound (s, origin = null) {
     // origin：发起那一轮的会话与作答智能体（收尾自动派发时用户可能已切走，新一轮必须回到原会话）。
     // 复用自动重试的 prev 通道：「沿用原会话，不读当前 UI 态」。atHome=人还看着这个会话才进气泡列表
@@ -36,12 +36,12 @@ export const useSteerDispatch = ({ messages, currentSessionId, loading, text,
     const userMsg = reactive({ role: 'user', content: s.text, images: s.images || [],
                           attachments: s.attsMeta || [], attachData: s.atts || [],
                           skills: s.skills || [], mentions: s.mentions || [], historyRefs: s.historyRefs || [],
-                          deepThink: !!s.deepThink, planMode: !!s.planMode, fromSteer: true,
+                          deepThink: !!s.deepThink, planMode: !!s.planMode, fromSteer: false,
                           time: Date.now(), messageId: null })
     if (atHome) messages.value.push(userMsg)
     streamAnswer(s.text, s.images || [], null, atHome && messages.value.length === 1, 1, !!s.deepThink,
                  s.atts || [], s.skills || [], s.mentions || [], back, s.historyRefs || '', '', userMsg,
-                 !!s.planMode, false, true)
+                 !!s.planMode, false, false)
   }
 
   /**
@@ -68,6 +68,21 @@ export const useSteerDispatch = ({ messages, currentSessionId, loading, text,
                  false, false, true)
   }
 
+  /** 服务端 PENDING 行与本地投影是两处：补发前只允许一个页面把它认领走。 */
+  async function claimNextQueued (item) {
+    if (!item.server || !item.id || !dropQueuedApi) return true
+    try {
+      const r = await dropQueuedApi(item.sid, item.id)
+      if (r && r.data && r.data.ok) return true
+      // 已被别的设备/服务端先认领：本地这条退场，本页不要再开一轮
+      steerQueue.value = steerQueue.value.filter(s => s !== item)
+      return false
+    } catch (e) {
+      notify('队列项确认失败，这轮先不补发：' + (e?.message || '网络异常'))
+      return false
+    }
+  }
+
   /**
    * 本轮收尾时结算插话：先补发后端没收上的那句，再把还挂在本地队列里的（没点过「立即发送」的、
    * 带材料本轮塞不进去的）作为新一轮交给模型。
@@ -76,7 +91,7 @@ export const useSteerDispatch = ({ messages, currentSessionId, loading, text,
    * <p>一次只派一条（同一会话同时只能跑一轮），剩下的等它结束再派——done 会再次走到这里。
    * @param backendLeft 后端 done 里回来的 pendingSteers：[{ text, messageId }]
    */
-  function flushPendingSteers (backendLeft = [], origin = null) {
+  async function flushPendingSteers (backendLeft = [], origin = null) {
     for (const raw of backendLeft) {
       const t = typeof raw === 'string' ? { text: raw, messageId: '' } : (raw || {})
       if (!t.text) continue
@@ -101,6 +116,12 @@ export const useSteerDispatch = ({ messages, currentSessionId, loading, text,
     }
     const next = steerQueue.value.find(s => !s.sending && !s.planAdjust)
     if (!next) return
+    // 服务端行是另一份投影：先原子认领（只允许 PENDING→DROPPED 的那一次成功）再开新轮。
+    // 不先认领就发，服务端会在新轮 run/start drain 时把同一句再插一次。
+    next.sending = true
+    const claimed = await claimNextQueued(next)
+    next.sending = false
+    if (!claimed) return
     steerQueue.value = steerQueue.value.filter(s => s !== next)
     sendSteerRound(next, origin)
   }
