@@ -999,9 +999,9 @@
 .rp-card { background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 10px; padding: 10px 12px; }
 /* 右栏分段：三颗等宽页签，选中态浮起；失败数是一颗红色小徽标，只压在「过程」上 */
 .member-live-tag { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 11px;
-  font-weight: 600; color: var(--app-accent, #4f6ef7); background: rgba(79,110,247,.08);
-  border: 1px solid rgba(79,110,247,.22); border-radius: 999px; padding: 1px 8px; line-height: 17px; }
-.member-live-tag.is-warn { color: #b26a00; background: rgba(250,173,20,.10); border-color: rgba(250,173,20,.3); }
+  font-weight: 600; color: var(--app-accent); background: var(--app-accent-weak);
+  border: 1px solid var(--app-info-border); border-radius: 999px; padding: 1px 8px; line-height: 17px; }
+.member-live-tag.is-warn { color: var(--app-warn-text); background: var(--app-warn-weak); border-color: var(--app-warn-border); }
 .mlt-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: mlt-blink 1.2s ease-in-out infinite; }
 @keyframes mlt-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 .rp-tabs {

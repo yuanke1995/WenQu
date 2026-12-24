@@ -114,17 +114,17 @@ function fmtTime (ms) { return inboxTime(ms) }
 .inbox-item { display: flex; align-items: flex-start; gap: 9px; padding: 8px 11px;
   border-top: 1px solid var(--app-border, #e6e9ed); }
 .inbox-item:first-child { border-top: 0; }
-.inbox-item.applied { background: #fcfdfc; }
+.inbox-item.applied { background: var(--app-panel-2); }
 .inbox-item.applied .ii-text { color: var(--app-text2, #5f6570); }
 .ii-kind { flex: none; margin-top: 1px; }
 .kind-pill { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 6px;
   font-size: 10px; font-weight: 600; border: 1px solid transparent; white-space: nowrap; }
-.kind-pill.spawn { color: #5b47c6; background: #f4f2ff; border-color: #e4dffb; }
-.kind-pill.assign { color: #1e66c7; background: #edf4ff; border-color: #d3e3fb; }
-.kind-pill.message { color: #1f7a52; background: #ecf8f1; border-color: #cfeadd; }
-.kind-pill.broadcast { color: #8a5a12; background: #fbf4e6; border-color: #f0dfb6; }
-.kind-pill.settled { color: #6b4a9b; background: #f7f2fc; border-color: #e6d8f5; }
-.kind-pill.panel { color: #4b5563; background: #f3f4f6; border-color: #e5e7eb; }
+.kind-pill.spawn { color: var(--app-violet); background: var(--app-violet-weak); border-color: var(--app-violet-border); }
+.kind-pill.assign { color: var(--app-accent); background: var(--app-info-weak); border-color: var(--app-info-border); }
+.kind-pill.message { color: var(--app-ok-text); background: var(--app-ok-weak); border-color: var(--app-ok-border); }
+.kind-pill.broadcast { color: var(--app-warn-text); background: var(--app-warn-weak); border-color: var(--app-warn-border); }
+.kind-pill.settled { color: var(--app-violet); background: var(--app-violet-weak); border-color: var(--app-violet-border); }
+.kind-pill.panel { color: var(--app-text2); background: var(--app-bg-layer-3); border-color: var(--app-border); }
 .ii-main { min-width: 0; flex: 1; }
 .ii-text { font-size: 12px; line-height: 1.6; color: var(--app-text, #1f2329); word-break: break-word; }
 .ii-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 4px; font-size: 10.5px; color: var(--app-text3, #98a0aa); }
@@ -132,22 +132,22 @@ function fmtTime (ms) { return inboxTime(ms) }
 .ii-meta .err { color: var(--app-danger-text, #cf1322); }
 .ii-status { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px;
   font-size: 10px; font-weight: 600; }
-.ii-status.queued { color: #a3691b; background: #faf3e6; border: 1px solid #f0dfb6; }
-.ii-status.applied { color: #3b8f4e; background: #eaf5ec; border: 1px solid #cde8d3; }
-.ii-status.dropped { color: #98a0aa; background: #f2f4f7; border: 1px solid #e6e9ed; }
-.ii-status.failed { color: #cf1322; background: #fff2f0; border: 1px solid #ffccc7; }
+.ii-status.queued { color: var(--app-warn-text); background: var(--app-warn-weak); border: 1px solid var(--app-warn-border); }
+.ii-status.applied { color: var(--app-ok-text); background: var(--app-ok-weak); border: 1px solid var(--app-ok-border); }
+.ii-status.dropped { color: var(--app-text3); background: var(--app-bg-layer-3); border: 1px solid var(--app-border); }
+.ii-status.failed { color: var(--app-danger-text); background: var(--app-danger-weak); border: 1px solid var(--app-danger-border); }
 .ii-act { flex: none; }
 .ii-drop { height: 24px; padding: 0 8px; border: 1px solid var(--app-border, #e6e9ed); border-radius: 7px;
   background: var(--app-panel, #fff); color: var(--app-text2, #5f6570); font-size: 11px; cursor: pointer; }
-.ii-drop:hover:not(:disabled) { border-color: #ffccc7; color: #cf1322; background: #fff2f0; }
+.ii-drop:hover:not(:disabled) { border-color: var(--app-danger-border); color: var(--app-danger-text); background: var(--app-danger-weak); }
 .ii-drop:disabled { opacity: .5; cursor: default; }
 .inbox-empty { padding: 14px 11px; text-align: center; font-size: 11.5px; color: var(--app-text3, #98a0aa); }
 .inbox-skeleton { padding: 11px; display: flex; flex-direction: column; gap: 8px; }
-.sk-line { height: 10px; border-radius: 5px; background: linear-gradient(90deg, #eef0f3 25%, #f6f7f9 50%, #eef0f3 75%);
+.sk-line { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--app-panel-2) 25%, var(--app-panel-3) 50%, var(--app-panel-2) 75%);
   background-size: 200% 100%; animation: sk 1.2s ease-in-out infinite; }
 @keyframes sk { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 .inbox-error { padding: 12px 11px; display: flex; align-items: center; gap: 10px; font-size: 11.5px;
-  color: var(--app-danger-text, #cf1322); background: #fffaf9; }
+  color: var(--app-danger-text, #cf1322); background: var(--app-danger-weak); }
 .mini-retry { height: 24px; padding: 0 9px; border: 1px solid var(--app-border, #e6e9ed); border-radius: 7px;
   background: var(--app-panel, #fff); color: var(--app-text2, #5f6570); font-size: 11px; margin-left: auto; cursor: pointer; }
 </style>

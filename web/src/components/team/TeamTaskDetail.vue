@@ -54,7 +54,7 @@ const ownerIndex = computed(() => {
 .task-detail { display: flex; flex-direction: column; }
 .td-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .td-owner { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--app-text2); border: 0; background: transparent; padding: 0; }
-.td-owner.link { color: #7c3aed; font-weight: 600; cursor: pointer; }
+.td-owner.link { color: var(--app-violet); font-weight: 600; cursor: pointer; }
 .td-owner .mini-av { width: 18px; height: 18px; border-radius: 5px; color: #fff; font-size: 9px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .td-desc { font-size: 12.5px; color: var(--app-text2); line-height: 1.7; }
 .td-sec { font-size: 11px; font-weight: 700; color: var(--app-text3); margin: 14px 0 6px; display: flex; align-items: center; gap: 6px; }
@@ -63,15 +63,15 @@ const ownerIndex = computed(() => {
 .td-empty { font-size: 11.5px; color: var(--app-text3); padding: 4px 0; }
 .td-tl { display: flex; flex-direction: column; gap: 9px; border-left: 1px solid var(--app-border); padding-left: 14px; margin-left: 3px; }
 .td-ev { position: relative; }
-.td-dot { position: absolute; left: -19px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #7c3aed; border: 2px solid var(--app-panel); box-sizing: content-box; }
+.td-dot { position: absolute; left: -19px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--app-violet); border: 2px solid var(--app-panel); box-sizing: content-box; }
 .td-kind { font-size: 12px; font-weight: 650; }
 .td-at { font-size: 10.5px; color: var(--app-text3); }
 .td-detail { font-size: 11.5px; color: var(--app-text2); margin-top: 1px; word-break: break-word; }
-.task-state { font-size: 9.5px; padding: 0 6px; height: 17px; border-radius: 4px; display: inline-flex; align-items: center; background: #f2f4f7; color: #98a0aa; }
-.task-state.done { background: #eaf5ec; color: #3b8f4e; }
-.task-state.prog { background: #eef4ff; color: #2e6be6; }
-.task-state.ready { background: #faf3e6; color: #a3691b; }
-.task-state.fail { background: #fff2f0; color: #cf1322; }
+.task-state { font-size: 9.5px; padding: 0 6px; height: 17px; border-radius: 4px; display: inline-flex; align-items: center; background: var(--app-bg-layer-3); color: var(--app-text3); }
+.task-state.done { background: var(--app-ok-weak); color: var(--app-ok-text); }
+.task-state.prog { background: var(--app-info-weak); color: var(--app-accent); }
+.task-state.ready { background: var(--app-warn-weak); color: var(--app-warn-text); }
+.task-state.fail { background: var(--app-danger-weak); color: var(--app-danger-text); }
 .av-purple { background: linear-gradient(135deg, #8B7CF6, #6D28D9); }
 .av-orange { background: linear-gradient(135deg, #F5A442, #C2761B); }
 .av-blue { background: linear-gradient(135deg, #5E93F5, #2A5FE0); }

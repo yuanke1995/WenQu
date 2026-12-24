@@ -54,8 +54,8 @@ function openItem (it) {
 .feed { display: flex; gap: 7px; padding: 8px 6px; border-radius: 8px; cursor: pointer; }
 .feed:hover { background: var(--app-panel-2); }
 .feed-tag { flex: none; height: 16px; margin-top: 1px; padding: 0 5px; border-radius: 4px; font-size: 9px; font-weight: 650; display: inline-flex; align-items: center; }
-.feed-tag.msg { background: #f5f3ff; color: #7c3aed; }
-.feed-tag.task { background: #eef4ff; color: #2e6be6; }
+.feed-tag.msg { background: var(--app-violet-weak); color: var(--app-violet); }
+.feed-tag.task { background: var(--app-info-weak); color: var(--app-accent); }
 .feed-body { min-width: 0; flex: 1; }
 .feed-line { display: flex; align-items: center; gap: 6px; }
 .feed-line b { font-size: 11px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -1,15 +1,15 @@
 <template>
       <!-- 团队成员会话：宽屏并入标题栏；窄屏此细条提示 -->
-      <div v-if="store.memberViewRoot && store.isNarrow" style="display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid #e6e9ed;background:#f5f3ff;flex:none;">
-        <button style="border:1px solid #ddd6fe;background:#fff;color:#7c3aed;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;" @click="store.backToRootSession">← 返回主会话</button>
+      <div v-if="store.memberViewRoot && store.isNarrow" class="member-back-bar">
+        <button class="member-back-btn" @click="store.backToRootSession">← 返回主会话</button>
         <span class="member-origin-tag">团队成员会话</span>
-        <span v-if="store.memberViewName" style="font-size:12px;color:#5f6570;">{{ store.memberViewName }}</span>
+        <span v-if="store.memberViewName" class="member-back-name">{{ store.memberViewName }}</span>
       </div>
       <!-- PC 标题栏：窄屏隐藏（与移动顶栏形成双顶栏，图里很明显），
            其中的会话查找/分享/状态三个动作改由下面的 MobileChatHead 以图标提供 -->
       <div v-if="!store.isNarrow" class="chat-head">
         <template v-if="store.memberViewRoot">
-          <button style="border:1px solid #ddd6fe;background:#fff;color:#7c3aed;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;flex:none;" @click="store.backToRootSession">← 返回主会话</button>
+          <button class="member-back-btn" @click="store.backToRootSession">← 返回主会话</button>
           <span class="member-origin-tag">团队成员会话</span>
         </template>
         <span class="chat-title">{{ store.memberViewRoot ? (store.memberViewName || '成员会话') : store.currentSessionTitle }}</span>

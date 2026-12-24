@@ -60,6 +60,24 @@ const HISTORY_ROWS = [
   { role: 'ai', content: ANSWER, messageId: 'm-ai', turnId: 't-1', model: MODEL_REF },
 ]
 
+const TEAM_MEMBERS = [
+  { sessionId: 'smoke-member', memberName: 'researcher', name: 'researcher', agentName: '研究员', state: 'RUNNING', role: '资料调研' },
+]
+const TEAM_TASKS = {
+  nodes: [{ id: 't-1', subject: '资料调研', state: 'IN_PROGRESS', ownerName: 'researcher', description: '收集公开资料' }],
+  edges: [],
+}
+const TEAM_PENDING = {
+  items: [{ id: 'p-1', memberSessionId: 'smoke-member', memberName: '研究员', tool: 'bash', label: '等待确认', createdAt: Date.now() - 60_000 }],
+}
+const TEAM_FEED = {
+  items: [{ kind: 'msg', from: '研究员', to: '主助手', text: '资料已整理好', at: new Date(Date.now() - 30_000).toISOString() }],
+}
+const TEAM_INBOX = {
+  items: [{ id: 'i-1', memberSessionId: 'smoke-member', kind: 'MESSAGE', sender: 'lead', textPreview: '补充价格数据', status: 'QUEUED', createdAt: Date.now() - 30_000 }],
+  queued: 1,
+}
+
 // 团队开关的假后端状态：/team 命令开启（展示 chip），聊天意图开启（静默，不展示 chip）
 let teamOn = false
 let teamChip = false
@@ -124,8 +142,11 @@ const ROUTES = [
     match: (m, p) => m === 'POST' && /^\/team\/[^/]+\/enabled$/.test(p),
     reply: () => { teamOn = false; teamChip = false; return json({ enabled: false }) },
   },
-  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/tasks$/.test(p), reply: () => json({ nodes: [], edges: [] }) },
-  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/(members|pending|feed)$/.test(p), reply: () => json([]) },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/members$/.test(p), reply: () => json(TEAM_MEMBERS) },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/tasks$/.test(p), reply: () => json(TEAM_TASKS) },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/pending$/.test(p), reply: () => json(TEAM_PENDING) },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/feed$/.test(p), reply: () => json(TEAM_FEED) },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/inbox$/.test(p), reply: () => json(TEAM_INBOX) },
 ]
 
 const apiReply = (method, path) => {
@@ -268,4 +289,47 @@ test('聊天意图触发团队：输入框不出现团队 chip', async ({ page }
   await expect(editor.locator('.cchip-team')).toHaveCount(0)
   expect(teamOn).toBe(true)
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
+})
+
+// 暗色回归：团队面板此前大量沿用浅色写死色（白底页签/浅紫按钮/浅色状态标签），
+// 切到暗色后整块发白。这里检查团队条、面板、成员抽屉、任务图都取暗色语义 token。
+test('暗色模式：智能体团队 UI 不沿用浅色写死底', async ({ page }) => {
+  teamOn = true
+  teamChip = true
+  await page.addInitScript(() => localStorage.setItem('app_theme', 'dark'))
+
+  const prefLoaded = page.waitForResponse(r => r.url().endsWith('/user/preference'))
+  await page.goto('/chat')
+  await prefLoaded
+  await expect(page.locator('.team-strip')).toBeVisible()
+
+  const rgb = s => (s.match(/[\d.]+/g) || []).map(Number)
+  const luma = s => { const [r, g, b] = rgb(s); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+  const brightBackgrounds = selector => page.evaluate(sel => [...document.querySelectorAll(sel)]
+    .filter(el => {
+      const c = getComputedStyle(el).backgroundColor
+      const m = c.match(/[\d.]+/g)
+      if (!m) return false
+      const [r, g, b, a = 1] = m.map(Number)
+      return a > 0.5 && (0.2126 * r + 0.7152 * g + 0.0722 * b) > 180
+    }).map(el => String(el.className || el.tagName)), selector)
+
+  expect(luma(await page.locator('.ts-t').evaluate(el => getComputedStyle(el).color))).toBeGreaterThan(140)
+  await page.locator('.ts-open').click()
+  await expect(page.locator('.team-panel')).toBeVisible()
+  await expect(page.locator('.itab.on')).toBeVisible()
+  expect(luma(await page.locator('.itab.on').evaluate(el => getComputedStyle(el).backgroundColor))).toBeLessThan(90)
+  expect(luma(await page.locator('.mission-title').evaluate(el => getComputedStyle(el).color))).toBeGreaterThan(140)
+  expect(await brightBackgrounds('.right-panel *')).toEqual([])
+
+  await page.locator('.itab', { hasText: '成员' }).click()
+  await page.locator('.mem-row.nested .mem-main').first().click()
+  await expect(page.locator('.member-drawer')).toBeVisible()
+  expect(await brightBackgrounds('.member-drawer *')).toEqual([])
+  await page.locator('.md-x').click()
+
+  await page.locator('.itab', { hasText: '总览' }).click()
+  await page.locator('.sec-link', { hasText: '展开画布' }).click()
+  await expect(page.locator('.dag-board')).toBeVisible()
+  expect(await brightBackgrounds('.ant-modal *')).toEqual([])
 })

@@ -19,10 +19,12 @@
   --app-accent-faint: #fbfdff;    /* 主色极弱底（基线卡片/结论条这类淡高亮面） */
   --app-danger: #d4552e;
   --app-ok: #3b8f4e;
+  --app-ok-text: #2f7d42;          /* 成功态文字：比指示点更深，保证浅色弱底上的可读性 */
   --app-warn: #c77c14;
   /* ---- 状态语义弱底/描边/文字（成功/警告/危险/信息；弱底用于卡片/标签背景） ---- */
   --app-ok-weak: #eaf5ec;
   --app-ok-weak-hover: #ddefe0;
+  --app-ok-border: #c9ebd2;
   --app-warn-weak: #faf3e6;
   --app-warn-border: #f0dfb6;
   --app-warn-text: #a3691b;
@@ -33,6 +35,11 @@
   --app-info-border: #d6e4ff;
   --app-accent-border: #bcd0f7;
   --app-accent-disabled: #c6d4f2;
+  /* 团队/辅助强调用的紫色：弱底、描边、文字与主色分开，暗色下整体提亮 */
+  --app-violet: #7c3aed;
+  --app-violet-text: #6d3fd4;
+  --app-violet-weak: #f5f3ff;
+  --app-violet-border: #ddd6fe;
   /* ---- 代码与滚动条 ---- */
   --app-code-bg: #f6f8fa;         /* 代码块底 */
   --app-code-inline-bg: #f0f0f0;  /* 行内代码底 */
@@ -123,9 +130,11 @@ html[data-theme='dark'] {
   --app-accent-faint: #1c232e;    /* 主色极弱底（暗）：比 --app-panel 略偏蓝，保持淡高亮层次 */
   --app-danger: #e07a5a;
   --app-ok: #57a86a;
+  --app-ok-text: #6fcf8c;          /* 成功态文字：比指示点再亮一档，暗色弱底上保持可读 */
   --app-warn: #d9a03f;
   --app-ok-weak: #1b2a20;
   --app-ok-weak-hover: #223428;
+  --app-ok-border: #2f4837;
   --app-warn-weak: #2c2517;
   --app-warn-border: #4a3c22;
   --app-warn-text: #d9a03f;
@@ -136,6 +145,10 @@ html[data-theme='dark'] {
   --app-info-border: #2c3a52;
   --app-accent-border: #33405c;
   --app-accent-disabled: #33405c;
+  --app-violet: #b69cff;
+  --app-violet-text: #c7b5ff;
+  --app-violet-weak: #2a2140;
+  --app-violet-border: #463a66;
   --app-code-bg: #22262c;
   --app-code-inline-bg: #2a2f36;
   --app-scrollbar: rgba(255, 255, 255, .18);
@@ -215,14 +228,13 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 .app-pill::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 /* 不带状态点的纯文字胶囊（页头计数等）：状态点只在表达「状态」时才有意义 */
 .app-pill.plain::before { display: none; }
-.app-pill.ok { color: var(--app-ok); background: var(--app-ok-weak); }
+.app-pill.ok { color: var(--app-ok-text); background: var(--app-ok-weak); }
 .app-pill.warn { color: var(--app-warn-text); background: var(--app-warn-weak); }
 .app-pill.err { color: var(--app-danger); background: var(--app-danger-weak); }
 .app-pill.muted { color: var(--app-text3); background: var(--app-bg-layer-3); }
 /* 语义补充色：主色胶囊（内置）与紫色胶囊（页内 Tab / 管理员级） */
 .app-pill.blue { color: var(--app-accent); background: var(--app-accent-weak); }
-.app-pill.violet { color: #7c3aed; background: #f1eafd; }
-html[data-theme='dark'] .app-pill.violet { color: #b69cff; background: #2a2140; }
+.app-pill.violet { color: var(--app-violet); background: var(--app-violet-weak); }
 
 /* 次级图标按钮（无边框，hover 浅蓝底） */
 .app-icon-btn {

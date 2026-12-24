@@ -65,9 +65,9 @@ onMounted(() => {
 
 <style scoped>
 .team-strip { flex: none; display: flex; align-items: center; gap: 10px; padding: 7px 18px; min-height: 44px;
-  background: linear-gradient(90deg, #fbfaff, #f5f8ff); border-bottom: 1px solid #e9e6fa; }
+  background: linear-gradient(90deg, var(--app-violet-weak), var(--app-info-weak)); border-bottom: 1px solid var(--app-violet-border); }
 .ts-avatars { display: flex; align-items: center; flex: none; }
-.ts-av { width: 24px; height: 24px; border-radius: 7px; margin-left: -6px; border: 2px solid #fff; box-shadow: none; font-size: 10px; flex: none; }
+.ts-av { width: 24px; height: 24px; border-radius: 7px; margin-left: -6px; border: 2px solid var(--app-panel); box-shadow: none; font-size: 10px; flex: none; }
 .ts-avatars > :first-child { margin-left: 0; }
 .avatar { display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; }
 .av-purple { background: linear-gradient(135deg, #8B7CF6, #6D28D9); }
@@ -76,23 +76,23 @@ onMounted(() => {
 .av-pink { background: linear-gradient(135deg, #EC6F9E, #B02A5B); }
 .av-teal { background: linear-gradient(135deg, #22B8A6, #0E7490); }
 .ts-text { min-width: 0; }
-.ts-t { font-size: 12px; font-weight: 650; color: #322a63; white-space: nowrap; }
-.ts-s { font-size: 10px; color: #7a7496; white-space: nowrap; margin-top: -1px; }
+.ts-t { font-size: 12px; font-weight: 650; color: var(--app-text); white-space: nowrap; }
+.ts-s { font-size: 10px; color: var(--app-text2); white-space: nowrap; margin-top: -1px; }
 .ts-progress { display: flex; align-items: center; gap: 6px; margin-left: 4px; flex: none; }
 .ts-bars { display: flex; gap: 2px; }
-.ts-bars i { width: 14px; height: 5px; border-radius: 3px; background: #dcdfe8; }
-.ts-bars i.done { background: #3b8f4e; }
-.ts-bars i.prog { background: #2e6be6; }
-.ts-bars i.ready { background: #c77c14; }
-.ts-bars i.fail { background: #cf1322; }
-.ts-progress .num { font-size: 10px; color: #7a7496; font-variant-numeric: tabular-nums; }
+.ts-bars i { width: 14px; height: 5px; border-radius: 3px; background: var(--app-border-strong); }
+.ts-bars i.done { background: var(--app-ok); }
+.ts-bars i.prog { background: var(--app-accent); }
+.ts-bars i.ready { background: var(--app-warn); }
+.ts-bars i.fail { background: var(--app-danger); }
+.ts-progress .num { font-size: 10px; color: var(--app-text3); font-variant-numeric: tabular-nums; }
 .ts-right { margin-left: auto; display: flex; align-items: center; gap: 7px; flex: none; }
 .ts-pending { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 6px;
-  background: #faf3e6; border: 1px solid #f0dfb6; color: #a3691b; font-size: 10.5px; font-weight: 600; }
-.ts-pending i { width: 6px; height: 6px; border-radius: 50%; background: #c77c14; }
-.ts-open { height: 26px; padding: 0 9px; border: 1px solid #ddd6fe; border-radius: 7px; background: #fff; color: #6d3fd4;
+  background: var(--app-warn-weak); border: 1px solid var(--app-warn-border); color: var(--app-warn-text); font-size: 10.5px; font-weight: 600; }
+.ts-pending i { width: 6px; height: 6px; border-radius: 50%; background: var(--app-warn); }
+.ts-open { height: 26px; padding: 0 9px; border: 1px solid var(--app-violet-border); border-radius: 7px; background: var(--app-panel); color: var(--app-violet-text);
   font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.ts-open:hover { background: #f5f3ff; }
+.ts-open:hover { background: var(--app-violet-weak); }
 @media (max-width: 900px) {
   .ts-progress { display: none; }
   .team-strip { padding: 7px 12px; }
