@@ -1,41 +1,26 @@
 package com.wenqu.ai.config;
 
-import java.lang.reflect.Field;
-import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.wenqu.ai.startup.ApiEndpointScanner;
 
 /**
- * 公开端点清单的一致性守卫（单向蕴含）。
- * <p>{@link ApiEndpointScanner#PUBLIC_ENDPOINTS} 是「扫描器标注自检豁免」的端点集——语义上被宣布为公开。
- * 若某个端点在这里，运行时却不被 {@link SecurityConfig#isPublicChannelEndpoint} 放行，
- * 就会出现「扫描器以为公开、实际 403」的静默错位。本测试钉住：清单里的每个端点运行时确实公开。
- * <p>反向（运行时公开但不在清单）不强制——运行时公开集合远大于此清单（它是标注豁免子集），
- * 强求相等会误报。
+ * 标注自检的豁免口径一致性守卫：扫描器不再维护平行手抄清单，
+ * 而是直接复用运行期鉴权真源 {@link SecurityConfig#isPublicChannelEndpoint}。
+ * <p>钉住两件事：① 真公开通道确被放行（扫描器不会误报）；② 受控端点不被放行（标注自检不会漏报）。
  */
 class PublicEndpointConsistencyTest {
 
-    @SuppressWarnings("unchecked")
-    private static Set<String> publicEndpoints() throws Exception {
-        Field f = ApiEndpointScanner.class.getDeclaredField("PUBLIC_ENDPOINTS");
-        f.setAccessible(true);
-        return (Set<String>) f.get(null);
-    }
-
     @Test
-    void everyDeclaredPublicEndpointIsActuallyPublicAtRuntime() throws Exception {
-        Set<String> endpoints = publicEndpoints();
-        assertFalse(endpoints.isEmpty(), "PUBLIC_ENDPOINTS 不应为空");
-
-        for (String entry : endpoints) {
-            String[] parts = entry.split(" ", 2);
-            String method = parts[0];
-            String path = parts[1];
-            assertTrue(SecurityConfig.isPublicChannelEndpoint(method, path)
-                            || SecurityConfig.isPublicUserEndpoint(method, path),
-                    "扫描器宣布公开、运行时却未放行的端点：" + entry);
-        }
+    @DisplayName("公开通道按运行期真源放行、受控端点不放行")
+    void annotationExemptionFollowsRuntimeTruth() {
+        assertTrue(SecurityConfig.isPublicChannelEndpoint("POST", "/api/ai/executor/heartbeat"));
+        assertTrue(SecurityConfig.isPublicChannelEndpoint("GET", "/api/ai/join/tok"));
+        assertTrue(SecurityConfig.isPublicChannelEndpoint("POST", "/api/ai/tenant/materials"));
+        assertFalse(SecurityConfig.isPublicChannelEndpoint("GET", "/api/ai/sessions"));
+        // 单测无 Spring 上下文，仅验证判据纯函数本身；标注自检由 ApiEndpointScanner.needsAnnotation 复用
+        assertTrue(ApiEndpointScanner.class.isAnnotationPresent(org.springframework.stereotype.Component.class));
     }
 }

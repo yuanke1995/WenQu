@@ -417,7 +417,7 @@ public class ApiEndpointScanner implements ApplicationRunner {
         ctx.toInsert.add(api);
         ctx.existing.put(key, api);
         addMenuBindings(ctx.newApiIdsByMenu, defMenus, api.getId());
-        if (perm == null && needsAnnotation(controllerKey(hm), m, pattern)) {
+        if (perm == null && needsAnnotation(hm, m, pattern)) {
             ctx.unannotated.add(m + " " + pattern);
         }
     }
@@ -436,7 +436,7 @@ public class ApiEndpointScanner implements ApplicationRunner {
             ctx.permissionUpdates.put(existed.getId(), existed);
             existed.setPermissionCode(perm);
         }
-        if (perm == null && needsAnnotation(controllerKey(hm), m, pattern)) {
+        if (perm == null && needsAnnotation(hm, m, pattern)) {
             ctx.unannotated.add(m + " " + pattern);
         }
     }
@@ -626,28 +626,21 @@ public class ApiEndpointScanner implements ApplicationRunner {
     }
 
     /**
-     * 设计上的公开通道控制器：整类不需要 @Permission——它们走显式公开端点集，
-     * 标注反而会被误当受控端点。仅影响标注自检的豁免名单，不参与任何判定。
-     * 注意 {@code Auth} 里若混入受控端点（如自助改密），A2 标注扫描时按端点单独标，不受本豁免影响。
+     * 标注自检是否需要盯这个端点：单一真源是运行期实际鉴权口径——
+     * 公开通道（{@link com.wenqu.ai.config.SecurityConfig#isPublicChannelEndpoint}）、
+     * v1 开放契约面（{@code @OpenApi} + {@code OpenApiRegistry}）都不走 RBAC 授权点，
+     * 不应被当成「漏标」。不再维护平行手抄豁免单。
      */
-    private static final Set<String> PUBLIC_CONTROLLER_KEYS = Set.of(
-            "Share", "Scim", "Auth", "Oidc", "Saml", "WorkspaceFileView",
-            "SandboxToolCallback", "ToolInventory");
+    private static final Set<String> PUBLIC_CONTROLLER_KEYS = Set.of("Share", "Scim");
 
-    /** 端点级公开豁免（与 isPublicUserEndpoint 白名单里的公开只读/公开写入口一一对应） */
-    private static final Set<String> PUBLIC_ENDPOINTS = Set.of(
-            "GET /api/ai/agent/available",
-            "GET /api/ai/auth/me",
-            "GET /api/ai/config/public",
-            "GET /api/ai/manual/documents",
-            "GET /api/ai/manual/documents/{id}/content",
-            "GET /api/ai/provider/available",
-            "POST /api/ai/tenant/apply");
+    /** 全库扫描无 kbId 可校验归属，设计上仅管理员级可达（不标授权点）。 */
+    private static final Set<String> ADMIN_ONLY_ENDPOINTS = Set.of("POST /api/ai/graph/repair-moved");
 
-    /** 标注自检是否需要盯这个端点：公开通道控制器与显式公开端点豁免 */
-    private static boolean needsAnnotation(String controllerKey, String method, String path) {
-        if (PUBLIC_CONTROLLER_KEYS.contains(controllerKey)){ return false; }
-        return !PUBLIC_ENDPOINTS.contains(method + " " + path);
+    private static boolean needsAnnotation(HandlerMethod hm, String method, String path) {
+        if (PUBLIC_CONTROLLER_KEYS.contains(controllerKey(hm))){ return false; }
+        if (ADMIN_ONLY_ENDPOINTS.contains(method + " " + path)){ return false; }
+        if (com.wenqu.ai.config.SecurityConfig.isPublicChannelEndpoint(method, path)){ return false; }
+        return !path.startsWith("/api/ai/v1/");
     }
 
     /** 授权点归属：方法级 {@code @Permission} 优先，缺省回落类级默认；都没有 → null（未标注） */

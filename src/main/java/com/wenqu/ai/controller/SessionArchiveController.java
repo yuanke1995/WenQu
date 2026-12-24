@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.SessionArchivePurgeRequest;
 import com.wenqu.ai.service.session.SessionArchiveService;
@@ -30,18 +31,21 @@ public class SessionArchiveController {
 
     private final SessionArchiveService archiveService;
 
+    @Permission("session:write")
     @PutMapping("/session/{sessionId}/archive")
     public ResultJson<String> archive(@PathVariable("sessionId") String sessionId) {
         archiveService.archive(RequestUser.uid(), sessionId);
         return ResultJson.ok("操作成功");
     }
 
+    @Permission("session:write")
     @PutMapping("/session/{sessionId}/unarchive")
     public ResultJson<String> unarchive(@PathVariable("sessionId") String sessionId) {
         archiveService.unarchive(RequestUser.uid(), sessionId);
         return ResultJson.ok("操作成功");
     }
 
+    @Permission("session:read")
     @GetMapping("/session-archives")
     public ResultJson<SessionArchivePageVo> listArchived(
             @Parameter(description = "标题模糊搜索（可选）")
@@ -53,11 +57,13 @@ public class SessionArchiveController {
         return ResultJson.ok(archiveService.listArchived(RequestUser.uid(), keyword, cursor, size));
     }
 
+    @Permission("session:read")
     @GetMapping("/session-archives/count")
     public ResultJson<SessionArchiveCountVo> countArchived() {
         return ResultJson.ok(new SessionArchiveCountVo(archiveService.countArchived(RequestUser.uid())));
     }
 
+    @Permission("session:delete")
     @PostMapping("/session-archives/purge")
     public ResultJson<SessionArchivePurgeVo> purge(@RequestBody SessionArchivePurgeRequest body) {
         int deleted = body != null && Boolean.TRUE.equals(body.getAll())
@@ -66,6 +72,7 @@ public class SessionArchiveController {
         return ResultJson.ok(new SessionArchivePurgeVo(deleted));
     }
 
+    @Permission("session:delete")
     @DeleteMapping("/session/{sessionId}/purge")
     public ResultJson<String> purgeOne(@PathVariable("sessionId") String sessionId) {
         archiveService.purge(RequestUser.uid(), List.of(sessionId));

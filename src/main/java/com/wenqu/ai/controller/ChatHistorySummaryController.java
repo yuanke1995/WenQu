@@ -4,6 +4,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
@@ -31,6 +32,7 @@ public class ChatHistorySummaryController {
     private final HistoryCompactionService historyCompaction;
     private final SessionService sessionService;
 
+    @Permission("session:read")
     @GetMapping("/session/{sessionId}/history-summary")
     public ResultJson<SessionHistorySummaryVo> historySummary(
             @Parameter(description = "会话 ID")

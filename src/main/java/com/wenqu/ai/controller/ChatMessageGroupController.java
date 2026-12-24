@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.vo.chat.KnowledgeDetailVo;
 import com.wenqu.ai.vo.chat.MessageGroupMutationVo;
 import com.wenqu.ai.dto.MessageGroupSwitchRequest;
@@ -31,6 +32,7 @@ public class ChatMessageGroupController {
 
     private final ChatMessageGroupWebService webService;
 
+    @Permission("knowledge:read")
     @GetMapping("/knowledge/{knowledgeId}")
     public ResultJson<KnowledgeDetailVo> knowledgeDetail(
             @Parameter(description = "知识块 ID")
@@ -38,6 +40,7 @@ public class ChatMessageGroupController {
         return webService.knowledgeDetail(knowledgeId);
     }
 
+    @Permission("session:write")
     @DeleteMapping("/message-group/{assistantMessageId}")
     public ResultJson<String> deleteMessageGroup(
             @Parameter(description = "该轮回答（assistant 消息）ID")
@@ -45,6 +48,7 @@ public class ChatMessageGroupController {
         return webService.deleteMessageGroup(assistantMessageId);
     }
 
+    @Permission("session:write")
     @PostMapping("/message-group/switch")
     public ResultJson<MessageGroupMutationVo> switchMessageVariant(
             @Parameter(description = "{\"messageId\": \"当前版本的消息 ID\", \"delta\": -1 或 1}")
@@ -52,6 +56,7 @@ public class ChatMessageGroupController {
         return webService.switchMessageVariant(body);
     }
 
+    @Permission("session:write")
     @PostMapping("/message-group/undo")
     public ResultJson<MessageGroupMutationVo> undoDeleteMessageGroup(
             @Parameter(description = "{\"messageId\": \"该轮回答（assistant 消息）ID\"}")

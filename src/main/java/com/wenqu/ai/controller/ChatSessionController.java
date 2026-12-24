@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.dto.ChatSessionBatchDeleteRequest;
 import com.wenqu.ai.dto.ChatSessionFlagRequest;
 import com.wenqu.ai.dto.ChatSessionWorkspaceRequest;
@@ -35,6 +36,7 @@ import lombok.RequiredArgsConstructor;
 public class ChatSessionController {
     private final ChatSessionWebService sessionWebService;
 
+    @Permission("session:read")
     @GetMapping("/sessions")
     public ResultJson<SessionPage> listSessions(
             @Parameter(description = "搜索关键词（可选，按标题/消息内容模糊匹配）")
@@ -49,6 +51,7 @@ public class ChatSessionController {
         return sessionWebService.listSessions(keyword, cursor, size, workspaceId);
     }
 
+    @Permission("session:read")
     @GetMapping("/sessions/delta")
     public ResultJson<SessionDeltaVo> deltaSessions(
             @Parameter(description = "上次同步游标（毫秒）")
@@ -56,58 +59,68 @@ public class ChatSessionController {
         return sessionWebService.deltaSessions(since);
     }
 
+    @Permission("session:write")
     @PutMapping("/session/{sessionId}/pin")
     public ResultJson<String> updatePin(@PathVariable("sessionId") String sessionId,
                                 @RequestBody ChatSessionFlagRequest body, HttpServletRequest httpRequest) {
         return sessionWebService.updatePin(sessionId, body);
     }
 
+    @Permission("session:write")
     @PutMapping("/session/{sessionId}/favorite")
     public ResultJson<String> updateFavorite(@PathVariable("sessionId") String sessionId,
                                      @RequestBody ChatSessionFlagRequest body, HttpServletRequest httpRequest) {
         return sessionWebService.updateFavorite(sessionId, body);
     }
 
+    @Permission("session:write")
     @PutMapping("/session/{sessionId}/rename")
     public ResultJson<String> renameSession(@PathVariable("sessionId") String sessionId,
                                     @RequestBody ChatSessionRenameRequest body, HttpServletRequest httpRequest) {
         return sessionWebService.renameSession(sessionId, body);
     }
 
+    @Permission("session:read")
     @GetMapping("/session/{sessionId}/workspace")
     public ResultJson<SessionWorkspaceVo> sessionWorkspace(@PathVariable("sessionId") String sessionId) {
         return sessionWebService.sessionWorkspace(sessionId);
     }
 
+    @Permission("session:write")
     @PutMapping("/session/{sessionId}/project")
     public ResultJson<Void> moveSessionWorkspace(@PathVariable("sessionId") String sessionId,
                                          @RequestBody ChatSessionWorkspaceRequest body) {
         return sessionWebService.moveSessionWorkspace(sessionId, body);
     }
 
+    @Permission("session:read")
     @GetMapping("/session/{sessionId}")
     public ResultJson<List<Map<String, Object>>> getHistory(@PathVariable("sessionId") String sessionId,
         HttpServletRequest httpRequest) {
         return sessionWebService.getHistory(sessionId);
     }
 
+    @Permission("session:delete")
     @DeleteMapping("/session/{sessionId}")
     public ResultJson<String> deleteSession(@PathVariable("sessionId") String sessionId,
         HttpServletRequest httpRequest) {
         return sessionWebService.deleteSession(sessionId);
     }
 
+    @Permission("session:delete")
     @DeleteMapping("/sessions")
     public ResultJson<String> clearAllSessions(HttpServletRequest httpRequest) {
         return sessionWebService.clearAllSessions();
     }
 
+    @Permission("session:delete")
     @PostMapping("/sessions/batch-delete")
     public ResultJson<SessionBatchDeleteVo> batchDeleteSessions(@RequestBody ChatSessionBatchDeleteRequest body,
                                           HttpServletRequest httpRequest) {
         return sessionWebService.batchDeleteSessions(body);
     }
 
+    @Permission("session:write")
     @PostMapping("/session/new")
     public ResultJson<SessionNewVo> newSession(
             @RequestParam(value = "workspaceId", required = false) String workspaceId,

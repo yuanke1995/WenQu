@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.teamapi.TeamWebService;
 import com.wenqu.ai.vo.team.TeamDrainVo;
@@ -31,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 
 /** 智能体团队：会话级开关、成员列表、成员消息（UI 面板用；模型侧走 team_* 工具）。 */
 @RestController
+@Permission("chat:use")
 @RequestMapping("/api/ai/team")
 @RequiredArgsConstructor
 @Tag(name = "智能体团队", description = "会话级团队开关、成员发现与消息")

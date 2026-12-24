@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.service.workspace.WorkspaceTurnChangesService;
@@ -34,6 +35,7 @@ public class ChatTurnChangesController {
     @Operation(summary = "取一轮里某个文件的改动差异",
             description = "按消息与文件下标取该文件的 unified diff；内容由本机执行器现算，服务端不留缓存。"
                     + "仅归属人可读。")
+    @Permission("session:read")
     @GetMapping("/message/{messageId}/changes/{index}/diff")
     public ResultJson<Map<String, Object>> turnChangesDiff(
             @Parameter(description = "消息 ID")

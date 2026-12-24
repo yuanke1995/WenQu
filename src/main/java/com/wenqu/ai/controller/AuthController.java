@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.vo.auth.BrandVo;
 import com.wenqu.ai.vo.auth.FirstRunVo;
 import com.wenqu.ai.vo.auth.LoginVo;
@@ -67,6 +68,7 @@ public class AuthController {
     }
 
     @Operation(summary = "修改本人密码", description = "{\"oldPassword\":\"...\",\"newPassword\":\"...\"}")
+    @Permission("self:password")
     @PostMapping("/password")
     public ResultJson<String> changePassword(@RequestBody AuthChangePasswordRequest body) {
         return webService.changePassword(body);
