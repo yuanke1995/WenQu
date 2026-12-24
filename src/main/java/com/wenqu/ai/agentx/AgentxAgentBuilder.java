@@ -143,6 +143,18 @@ public class AgentxAgentBuilder {
                 .abstractFilesystem(frameworkFs)
                 .artifactDeliveryTarget(new com.wenqu.ai.sandbox.WenquArtifactDeliveryTarget(artifactService))
                 .disableWebTools();
+        try {
+            // 工作区子智能体声明：主根 .wenqu/subagents/*.md（与 AgentScope 同名文件约定，收进 .wenqu 防撞根目录）
+            var fileSubagents = io.agentscope.harness.agent.subagent.AgentSpecLoader.loadFromFilesystem(
+                    frameworkFs, java.nio.file.Path.of(".wenqu/subagents"));
+            if (fileSubagents != null && !fileSubagents.isEmpty()) {
+                agentBuilder.subagents(fileSubagents);
+            }
+        } catch (RuntimeException e) {
+            // 文件解析失败不该让整轮问答起不来：跳过这些声明
+            org.slf4j.LoggerFactory.getLogger(AgentxAgentBuilder.class)
+                    .warn("[agentx] 读取 .wenqu/subagents 失败（跳过）: {}", e.getMessage());
+        }
         middlewareSet.apply(new AgentxMiddlewareSet.ApplySpec(agentBuilder, cmd, policy, slot,
                 stepBudget, repeatGuard, toolGate, !subagentTargets.isEmpty()));
         return agentBuilder;

@@ -73,6 +73,7 @@ public class AgentxModelWiring {
                 // 压缩摘要用独立的 MeteredModel（kind=compress），成本才进得了台账。
                 .compaction(modelConfig.compactionConfig(cmd, auxModel, hooks.modelRef()))
 
-                .workspace(stateDir);
+                .workspace(stateDir)
+                .planFileDirectory(".wenqu/plans");
     }
 }
