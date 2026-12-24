@@ -1,7 +1,7 @@
 <template>
   <!-- 移动到工作区：会话/产物共用的归属整理弹窗。
        目标列表刻意包含「已归档」的工作区——归档=不接新活，但整理历史不该被"收工"挡住；
-       implicit 兜底容器不进列表（它与「不挂任何工作区」在侧栏同属「会话」栏，给两个入口只会让人猜）。 -->
+       conversation 工作区（快速对话）不进列表（它与「不挂任何工作区」在侧栏同属「会话」栏，给两个入口只会让人猜）。 -->
   <a-modal v-model:open="visible" :title="title" ok-text="移动" cancel-text="取消" :confirm-loading="saving" @ok="confirm">
     <a-radio-group v-model:value="picked" class="mws-list">
       <a-radio v-for="p in targets" :key="p.id" :value="p.id" class="mws-item">
@@ -24,7 +24,7 @@ import { projectOnThisComputer } from '../utils/localExecutor'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
-  // 全部工作区（含 implicit 与已归档；组件内过滤 implicit）
+  // 全部工作区（含 conversation 工作区与已归档；组件内过滤 conversation 工作区）
   projects: { type: Array, default: () => [] },
   currentId: { type: String, default: '' },
   title: { type: String, default: '移动到工作区' },
@@ -38,7 +38,7 @@ const visible = computed({
   set: v => emit('update:open', v)
 })
 const picked = ref('')
-// 与侧栏「工作区」分区同一口径：implicit 兜底容器和别的电脑上的工作区都不列。
+// 与侧栏「工作区」分区同一口径：conversation 工作区（快速对话）和别的电脑上的工作区都不列。
 // 后者留在库里，换那台电脑登录自然出现；在这里列出来只会多出一个同名的、分不清的选项。
 const targets = computed(() => props.projects.filter(p => !p.isConversation && projectOnThisComputer(p)))
 

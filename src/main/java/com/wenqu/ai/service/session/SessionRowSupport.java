@@ -108,7 +108,7 @@ final class SessionRowSupport {
     }
 
     /**
-     * 解析本轮的目标工作区：显式传入 → 校验归属；未传 → 该用户的 implicit 兜底容器。
+     * 解析本轮的目标工作区：显式传入 → 校验归属；未传 → 该用户的 conversation 工作区（快速对话）。
      *
      * @return 工作区 id；无真实用户身份/解析不出返回 null（问答照常，只是无归属）
      * @throws BizException 显式传了但工作区不存在或不属于本人
@@ -144,7 +144,7 @@ final class SessionRowSupport {
         try {
             Session empty = findEmptySession(uid);
             // 注意用 projectResolved=true：targetProject 为 null 表示用户显式要一条「不挂工作区」的
-            // 会话，不能再走 createSession 的旧口径把它兜底到 implicit 兜底容器。
+            // 会话，不能再走 createSession 的旧口径把它兜底到 conversation 工作区（快速对话）。
             if (empty == null){ return createSession(uid, SessionService.KIND_CHAT, targetProject, true); }
             // 空会话没有任何内容，改归属无副作用：用户在工作区 B 点「新建对话」就该拿到 B 的空会话；
             // 从顶部「新建对话」进来（targetProject=null）时则要把它从旧工作区上摘下来——
@@ -265,7 +265,7 @@ final class SessionRowSupport {
         session.setId(sessionId);
         session.setUserId(requireUser(userId));
         session.setMessageCount(0);
-        // 补建的用户会话同样挂到 implicit 兜底容器——否则「老客户端直接带 sessionId 进来」
+        // 补建的用户会话同样挂到 conversation 工作区（快速对话）——否则「老客户端直接带 sessionId 进来」
         // 这条路上的会话会永远没有归属，而它恰恰是最常见的入口（前端新建对话后立刻发问）
         Project project = projectService.ensureConversationWorkspace(session.getUserId());
         if (project != null){ session.setProjectId(project.getId()); }

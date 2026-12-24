@@ -29,10 +29,10 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <p>本类只做三件事，刻意保持薄——工作区不是权限模型，也不是编排单元：
  * <ol>
- *   <li>{@link #ensureConversationWorkspace(String)}：给用户拿到（必要时懒创建）那个唯一的 implicit 兜底容器；</li>
+ *   <li>{@link #ensureConversationWorkspace(String)}：给用户拿到（必要时懒创建）那个唯一的 conversation 工作区（快速对话）；</li>
  *   <li>{@link #projectIdOfSession(String)}：由会话反推工作区——沙盒作用域与产物归属共用这一个入口，
  *       避免两处各写一套推导而漂移；</li>
- *   <li>{@link #listOf(String)}：列出该用户的工作区（implicit 在前）。</li>
+ *   <li>{@link #listOf(String)}：列出该用户的工作区（conversation 工作区在前）。</li>
  * </ol>
  *
  * <p><b>为什么用侧效"懒创建"而不是建用户时种一行</b>：种在 {@code UserService} 里会漏掉
@@ -74,7 +74,7 @@ public class ProjectService {
     }
 
     /**
-     * 该用户的 implicit 兜底容器；不存在则创建。
+     * 该用户的 conversation 工作区（快速对话）；不存在则创建。
      *
      * @param uid 用户 uid；空/SYSTEM 返回 null（不建工作区，调用方按「无工作区」继续）
      * @return 兜底容器；uid 不可用时返回 null
@@ -93,7 +93,7 @@ public class ProjectService {
         // 自己先赋值后，MyBatis-Plus 见 id 非空就不再生成。
         p.setId(java.util.UUID.randomUUID().toString().replace("-", ""));
         p.setUid(uid);
-        p.setName(null); // implicit 不给名字：它不是用户建的工作区，界面上只体现为侧栏「会话」栏
+        p.setName(null); // conversation 工作区不给名字：它不是用户建的工作区，界面上只体现为侧栏「会话」栏
         p.setPurpose(Project.PURPOSE_CONVERSATION);
         p.setStatus(Project.STATUS_ACTIVE);
         p.setDeleted(0);
@@ -102,25 +102,25 @@ public class ProjectService {
         p.setIdempotencyKey(Project.CONVERSATION_IDEMPOTENCY_KEY);
         try {
             projectMapper.insert(p);
-            log.info("[PROJECT] 懒创建 implicit 兜底容器 uid={} id={}", uid, p.getId());
+            log.info("[PROJECT] 懒创建 conversation 工作区（快速对话） uid={} id={}", uid, p.getId());
             return p;
         } catch (DuplicateKeyException e) {
             // 并发抢插：另一个线程已经建好了，回到"查得到"那条路
-            log.debug("[PROJECT] implicit 容器并发创建，改用已存在那一行 uid={}", uid);
+            log.debug("[PROJECT] conversation 工作区并发创建，改用已存在那一行 uid={}", uid);
         } catch (Exception e) {
             // fail-loud：建不出来就让上层看到，不要假装有工作区（宁可无工作区继续问答）
-            log.warn("[FAIL-LOUD] implicit 兜底容器创建失败 uid={}: {}", uid, e.getMessage());
+            log.warn("[FAIL-LOUD] conversation 工作区（快速对话）创建失败 uid={}: {}", uid, e.getMessage());
             return null;
         }
         return findConversationWorkspace(uid);
     }
 
     /**
-     * 只读：该用户已有的 implicit 兜底容器 id；没有则返回 {@code null}。
+     * 只读：该用户已有的 conversation 工作区（快速对话） id；没有则返回 {@code null}。
      *
      * <p>与 {@link #ensureConversationWorkspace(String)} 的区别是<b>不懒创建</b>：会话列表的
      * 「不属于任何真实工作区」过滤会反复调用它，为了一个过滤条件去插一行工作区是副作用。
-     * 没有 implicit 行时，用户也不可能有挂在该工作区下的会话（会话落工作区晚于工作区创建），
+     * 没有 conversation 行时，用户也不可能有挂在该工作区下的会话（会话落工作区晚于工作区创建），
      * 返回 null 让调用方只按 {@code project_id IS NULL} 过滤即可。
      */
     public String conversationWorkspaceIdOf(String uid) {
@@ -224,14 +224,14 @@ public class ProjectService {
     }
 
     /**
-     * 该用户可见的工作区列表：implicit 兜底容器在前，其余按创建时间倒序。
+     * 该用户可见的工作区列表：conversation 工作区（快速对话）在前，其余按创建时间倒序。
      * <p>不返回已逻辑删除的行（MyBatis-Plus {@code @TableLogic} 自动过滤）。
      */
     public List<Project> listOf(String uid) {
         if (uid == null || uid.isBlank()){ return List.of(); }
         List<Project> all = projectMapper.selectList(new LambdaQueryWrapper<Project>()
                 .eq(Project::getUid, uid)
-                .orderByAsc(Project::getPurpose)   // implicit < selectable（字典序 i < s，恰好是想要的顺序）
+                .orderByAsc(Project::getPurpose)   // conversation 工作区在前（字典序 i < s，恰好是想要的顺序）
                 .orderByDesc(Project::getCreateTime));
         return all == null ? List.of() : all;
     }
@@ -368,9 +368,9 @@ public class ProjectService {
      *
      * <p><b>本机文件不删</b>：目录在用户电脑上，问渠只摘服务器上的归属；删除工作区绝不等于删硬盘。
      *
-     * <p><b>implicit 兜底容器不可删</b>：它是每个人的兜底归属，删了会让新会话无处可挂。
+     * <p><b>conversation 工作区（快速对话）不可删</b>：它是每个人的兜底归属，删了会让新会话无处可挂。
      *
-     * @throws IllegalArgumentException 工作区不存在/不属于该用户/implicit 容器
+     * @throws IllegalArgumentException 工作区不存在/不属于该用户/conversation 工作区
      */
     public void delete(String uid, String projectId) {
         Project p = ownedProject(uid, projectId);
@@ -681,7 +681,7 @@ public class ProjectService {
     /**
      * 归档 / 恢复工作区。
      * <p>归档不是删除：会话与产物一条不动，只把这个容器从"正在推进"降级为"已收工"。
-     * implicit 兜底容器不允许归档（它是侧栏「会话」栏那批无工作区会话的归属根）。
+     * conversation 工作区（快速对话）不允许归档（它是侧栏「会话」栏那批无工作区会话的归属根）。
      * <p><b>归档即停活</b>：归属该工作区的已启用定时任务会被自动停用（打快照标记），
      * 恢复时只还原被归档停掉的那一批——用户自己停用的任务不会被擅自放跑。
      * 没有这条，「归档」只是折起侧栏，任务周一早上照跑照烧额度，与"收工"的字面意思相反。

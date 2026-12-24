@@ -63,7 +63,7 @@ export const browseSshAlias = (executorId, alias, path) => request(`/executor/ss
 
 export const testSshAlias = (executorId, alias) => request('/executor/ssh-alias/test', { method: 'POST', body: JSON.stringify({ executorId, alias }), timeout: 30000 })
 
-// 我的工作区容器（implicit 兜底容器在前，前端会过滤掉）；首次调用会懒创建 implicit 行
+// 我的工作区容器（conversation 工作区（快速对话）在前，前端会过滤掉）；首次调用会懒创建 conversation 行
 export const listProjects = () => request('/project/list')
 
 // 工作区 = 本机上的一个或多个真实目录；roots[0] 是主目录（cwd 与相对路径基准）
@@ -123,7 +123,7 @@ export const updateProjectItem = (id, itemId, body) =>
 export const deleteProjectItem = (id, itemId) =>
   request(`/project/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`, { method: 'DELETE' })
 
-// 归档 / 恢复工作区（不动会话与产物，implicit 兜底容器不可归档）
+// 归档 / 恢复工作区（不动会话与产物，conversation 工作区（快速对话）不可归档）
 export const setProjectStatus = (id, status) =>
   said(request(`/project/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }), { k: 'spaces' })
 

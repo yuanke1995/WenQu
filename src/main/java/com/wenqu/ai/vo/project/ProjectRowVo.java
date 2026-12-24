@@ -7,12 +7,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(description = "工作区行")
 public record ProjectRowVo(
         @Schema(description = "工作区 ID") String id,
-        @Schema(description = "工作区名称（implicit 容器为 null）") String name,
-        @Schema(description = "选择状态：implicit=会话兜底容器 / explicit=用户创建") String purpose,
+        @Schema(description = "工作区名称（conversation 工作区为 null）") String name,
+        @Schema(description = "分类：conversation=快速对话工作区 / project=用户创建") String purpose,
         @Schema(description = "状态：active=使用中 / archived=已归档") String status,
-        @Schema(description = "展示名（implicit 容器显示「会话」）") String displayName,
+        @Schema(description = "展示名（conversation 工作区显示「会话」）") String displayName,
         @Schema(description = "记忆是否隔离：1=是 0=否") Integer memoryIsolated,
-        @Schema(description = "是否是 implicit 兜底容器") boolean isConversation,
+        @Schema(description = "是否是 conversation 工作区（快速对话）") boolean isConversation,
         @Schema(description = "是否是本机目录工作区") boolean isLocal,
         @Schema(description = "是否是 SSH 别名工作区") boolean isSshAlias,
         @Schema(description = "SSH 别名（非 SSH 工作区为空串）") String sshAlias,

@@ -193,8 +193,8 @@ export function useArtifactList({ onRowsPruned }) {
     projects.value.filter(p => p.purpose !== 'conversation' && !projectOnThisComputer(p)).map(p => p.id)))
   /** 当前要展示的产物：接口按账号返回，这里剔掉属于别的电脑工作区的那部分（勾选/全选也据此算） */
   const visibleRows = computed(() => rows.value.filter(r => !otherComputerIds.value.has(r.projectId)))
-  /** implicit 兜底容器的 id：它的产物在分组时并入「会话」栏，不再单独出一个兜底容器分组 */
-  const implicitProjectId = computed(() => (projects.value.find(p => p.purpose === 'conversation') || {}).id || '')
+  /** conversation 工作区（快速对话）的 id：它的产物在分组时并入「会话」栏，不再单独出一个兜底容器分组 */
+  const conversationProjectId = computed(() => (projects.value.find(p => p.purpose === 'conversation') || {}).id || '')
 
   const hasFilters = computed(() => !!filters.keyword.trim() || !!filters.projectId
     || filters.kind !== 'all' || filters.timeRange !== 'all' || filters.expiring)
@@ -223,7 +223,7 @@ export function useArtifactList({ onRowsPruned }) {
     const byKey = new Map()
     for (const r of visibleRows.value) {
       const raw = r.projectId || ''
-      const k = raw && raw === implicitProjectId.value ? '' : raw
+      const k = raw && raw === conversationProjectId.value ? '' : raw
       if (!byKey.has(k)) byKey.set(k, [])
       byKey.get(k).push(r)
     }
@@ -298,7 +298,7 @@ export function useArtifactList({ onRowsPruned }) {
 
   return {
     rows, projects, stats, loading, error, viewMode, selectionMode, selectedIds, searchRef, filters,
-    realProjects, visibleRows, implicitProjectId, hasFilters, resultCount, resultSize,
+    realProjects, visibleRows, conversationProjectId, hasFilters, resultCount, resultSize,
     selectedRows, selectedSize, allChecked, someChecked, emptyTitle, emptyHint, emptyIcon,
     groups, ...loader,
     applyFilters, resetAll, clearFilters, selectProject, selectKind, toggleExpiring, selectMonth,

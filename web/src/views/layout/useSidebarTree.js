@@ -157,7 +157,7 @@ export function useSidebarTree({ searchKw }) {
   const soloSpace = computed(() => sessionStore.spaces.find(s => s.isConversation) || null)
   const projectSpaces = computed(() => sessionStore.spaces.filter(s => !s.isConversation))
 
-  // 分区数据：第一段「快速对话」= 不属于任何真实工作区的会话（没挂工作区 + implicit 兜底容器，
+  // 分区数据：第一段「快速对话」= 不属于任何真实工作区的会话（没挂工作区 + conversation 工作区（快速对话），
   // 后端用 __nospace__ 一次过滤）——名字与顶栏「新建对话」的落点对齐，和「工作区」段互斥；
   // 第二段「工作区」= 用户新建的工作区 + 已归档。
   // 两段共用同一套行模板，bare 控制有没有工作区头；single（仅工作区段）控制有没有分区头——

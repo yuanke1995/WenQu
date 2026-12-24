@@ -14,7 +14,7 @@ import com.wenqu.ai.vo.project.ProjectRowVo;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 工作区只读查询：列表（懒创建 implicit 兜底）、详情、工作区记忆、目录/文本/事项列表。
+ * 工作区只读查询：列表（懒创建 conversation 工作区）、详情、工作区记忆、目录/文本/事项列表。
  *
  * @author yuanke
  */
@@ -29,7 +29,7 @@ public class ProjectQueryService {
 
     public ResultJson<List<ProjectRowVo>> list() {
         String uid = RequestUser.uid();
-        // 懒创建仍保留：老客户端 / ensureSession / 内部派发还会用到 implicit 兜底容器；
+        // 懒创建仍保留：老客户端 / ensureSession / 内部派发还会用到 conversation 工作区（快速对话）；
         // 但它不再是工作区列表里的一个「兜底容器」，前端按 isConversation 过滤掉
         projectService.ensureConversationWorkspace(uid);
         List<ProjectRowVo> out = new ArrayList<>();

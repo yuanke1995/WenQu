@@ -371,6 +371,22 @@ public class ProjectFileService {
         }
     }
 
+    /** 今日工作区记忆流水：{@code .wenqu/memory/YYYY-MM-DD.md}（不存在→空串）。 */
+    public String readWorkspaceDailyMemory(String uid, String projectId) {
+        try {
+            Project p = projectService.detail(uid, projectId);
+            if (!projectService.isDirect(p)){ return ""; }
+            List<ProjectRoot> roots = requireRoots(p);
+            String abs = workspaceFileAbs(roots, ".wenqu/memory/" + java.time.LocalDate.now() + ".md");
+            if (!executorFiles.online(executorId(p))){ return ""; }
+            if (!executorFiles.exists(executorId(p), roots, abs)){ return ""; }
+            return executorFiles.readText(executorId(p), roots, abs, 8 * 1024);
+        } catch (Exception e) {
+            log.warn("读取工作区今日记忆流水失败（视为空）：{}", e.getMessage());
+            return "";
+        }
+    }
+
     /** 写回工作区级记忆（{@code 主根/.wenqu/MEMORY.md}），经执行器原子写。 */
     public void saveWorkspaceMemory(String uid, String projectId, String content) {
         Project p = writableProject(uid, projectId);

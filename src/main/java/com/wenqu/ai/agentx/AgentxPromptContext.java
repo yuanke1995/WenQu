@@ -130,13 +130,19 @@ public class AgentxPromptContext {
             String projectId = projectService.projectIdOfSession(cmd.getSessionId());
             if (projectId == null || projectId.isBlank()){ return ""; }
             String content = projectFileService.readWorkspaceMemory(cmd.getUserId(), projectId);
-            if (content == null || content.isBlank()){ return ""; }
+            String daily = projectFileService.readWorkspaceDailyMemory(cmd.getUserId(), projectId);
+            if ((content == null || content.isBlank()) && (daily == null || daily.isBlank())){ return ""; }
             // 记忆是用户可直接编辑、也可能被上一轮读到的外部文档污染的文件：按「资料」处理，
             // 消毒后套信封。持久注入最怕的是它长得像系统指令——信封先于攻击到达模型。
             String body = com.wenqu.ai.util.UntrustedContent.toolResult(
-                    "工作区记忆 .wenqu/MEMORY.md", content);
+                    "工作区记忆 .wenqu/MEMORY.md", content == null ? "" : content);
+            String dailyBlock = (daily == null || daily.isBlank()) ? ""
+                    : "\n\n### 今日工作区记忆流水 .wenqu/memory/"
+                      + java.time.LocalDate.now() + ".md\n"
+                      + com.wenqu.ai.util.UntrustedContent.toolResult(
+                              "工作区今日记忆流水", daily);
             return "\n\n【工作区记忆】下面是本工作区长期沉淀的项目事实（存于工作区根目录 .wenqu/MEMORY.md），"
-                    + "本次对话应当参考它们。\n" + body
+                    + "本次对话应当参考它们。\n" + body + dailyBlock
                     + "\n\n你可以用文件编辑工具（edit_file / write）更新 .wenqu/MEMORY.md，"
                     + "把本次对话中获得、对今后在本工作区工作有价值的稳定事实（约定、决策、结构、坑、偏好）沉淀进去；"
                     + "不要写入临时性或一次性的内容。";

@@ -53,7 +53,7 @@ public class ProjectController {
     private final ProjectDownloadService downloadService;
 
     @Operation(summary = "我的工作区列表",
-            description = "implicit 兜底容器在前（每人一个、后台懒创建），其余按创建时间倒序。"
+            description = "conversation 工作区（快速对话）在前（每人一个、后台懒创建），其余按创建时间倒序。"
                     + "首次调用若还没有兜底容器会自动创建——用户不建工作区也能正常问答，只是产物开始有归属")
     @Permission("project:read")
     @GetMapping("/list")
@@ -106,7 +106,8 @@ public class ProjectController {
         return commandService.update(id, req);
     }
 
-    @Operation(summary = "归档 / 恢复工作区", description = "body: {status: active|archived}。归档不动会话与产物，implicit 兜底容器不可归档")
+    @Operation(summary = "归档 / 恢复工作区",
+            description = "body: {status: active|archived}。归档不动会话与产物，conversation 工作区（快速对话）不可归档")
     @Permission("project:write")
     @PutMapping("/{id}/status")
     public ResultJson<ProjectRowVo> status(@PathVariable("id") String id, @RequestBody ProjectStatusRequest body) {
@@ -230,7 +231,7 @@ public class ProjectController {
 
     @Operation(summary = "删除工作区",
             description = "删除后其下会话与产物仍然保留（只摘掉工作区归属）；本机目录里的文件一个都不动。"
-                    + "implicit 兜底容器不可删。")
+                    + "conversation 工作区（快速对话）不可删。")
     @Permission("project:delete")
     @DeleteMapping("/{id}")
     public ResultJson<Void> delete(@PathVariable("id") String id) {

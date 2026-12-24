@@ -47,7 +47,7 @@ export const sessionStore = reactive({
   list: [],
   loading: false,
   keyword: '',
-  // 工作区分组（active）：第一段是「不属于任何真实工作区」（implicit 兜底容器 + 没挂工作区），其余是用户自己建的工作区
+  // 工作区分组（active）：第一段是「不属于任何真实工作区」（conversation 工作区（快速对话） + 没挂工作区），其余是用户自己建的工作区
   spaces: [],
   // 已归档工作区：只记名单，展开「已归档」时才真正取会话（避免每次刷新都白跑 N 个请求）
   archived: [],
@@ -292,7 +292,7 @@ export async function loadSessions (keyword, { refreshProjects = false } = {}) {
     if (gen !== loadGen) return null
 
     // 「不属于任何真实工作区」始终参与取数且排在最前：侧栏第一段「快速对话」就是它——
-    // implicit 兜底容器的会话也算在内，所以它不再出现在「工作区」列表里。
+    // conversation 工作区（快速对话）的会话也算在内，所以它不再出现在「工作区」列表里。
     // 工作区接口不可用时退化成「全部会话」一个分组，此时不再单列这一段（否则同一批会话出现两次）。
     // 只列这台电脑绑定的工作区：别的电脑上的仍留在库里，换台电脑登录自然出现。
     // 退化只看接口这次是否成功：本机一个工作区都没有是正常状态，不是接口挂了。

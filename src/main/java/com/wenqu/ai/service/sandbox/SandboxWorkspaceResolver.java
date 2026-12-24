@@ -77,7 +77,7 @@ class SandboxWorkspaceResolver {
         if (bound != null && !Project.PURPOSE_CONVERSATION.equals(bound.getPurpose())) {
             return explicitWorkspace(sessionId, uid, bound);
         }
-        return implicitWorkspace(sessionId, uid, wantsSandbox);
+        return conversationWorkspace(sessionId, uid, wantsSandbox);
     }
 
     private EffectiveWorkspace explicitWorkspace(String sessionId, String uid, Project bound) {
@@ -131,7 +131,7 @@ class SandboxWorkspaceResolver {
         return k.toString();
     }
 
-    private EffectiveWorkspace implicitWorkspace(String sessionId, String uid, boolean wantsSandbox) {
+    private EffectiveWorkspace conversationWorkspace(String sessionId, String uid, boolean wantsSandbox) {
         SessionWorkspaceService.Workspace ws = sessionWorkspace == null
                 ? null : sessionWorkspace.resolve(sessionId, uid);
         if (wantsSandbox && ws != null && ws.local()) {
