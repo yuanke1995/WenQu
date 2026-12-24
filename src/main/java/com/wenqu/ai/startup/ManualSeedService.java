@@ -36,7 +36,7 @@ import lombok.extern.slf4j.Slf4j;
  *       （见本包 {@code package-info} 的铁律）；</li>
  *   <li><b>幂等增量</b>：按源文件 SHA-256 指纹（c_ai_document.source_hash）判定——
  *       指纹未变且状态生效则跳过（<b>跳过不花钱</b>）；变更/新增整篇重建
- *       （删旧文档走 {@link DocumentService#delete} 全套清理）；</li>
+ *       （旧手册篇目走 {@link DocumentService#purge} 彻底清除，不进入用户回收站）；</li>
  *   <li><b>权限语义</b>：库 builtin=1 ⇒ 消费侧（检索/对话/帮助中心）经
  *       ResourceVisibilityService.canReadBuiltinKb 登录即可读；管理侧入口仅管理员级；
  *       服务层 update/delete 另有 builtin 拦截双保险；</li>

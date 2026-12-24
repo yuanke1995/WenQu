@@ -13,6 +13,7 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 文档批量操作编排：回收站批量恢复/彻底删除/清空、批量删除、批量重解析、批量启停。
@@ -22,6 +23,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DocumentBatchService {
 
     private final DocumentAccessGuard guard;
@@ -31,16 +33,30 @@ public class DocumentBatchService {
     public ResultJson<String> purgeRecycle(String kbId) {
         int ok = 0;
         int skipped = 0;
+        int failed = 0;
+        String firstFailure = null;
         for (var d : documentService.recycleList(kbId)) {
             try {
-                guard.requireDocManage(d);
+                guard.requireRecycledManage(d.getId());
+            } catch (Exception e) {
+                skipped++;
+                continue;
+            }
+            try {
                 documentService.purge(d.getId());
                 ok++;
             } catch (Exception e) {
-                skipped++;
+                failed++;
+                if (firstFailure == null) {
+                    firstFailure = e.getMessage() == null ? d.getFileName() : e.getMessage();
+                }
+                log.warn("[AUDIT] 清空回收站删除失败 docId={} file={}: {}", d.getId(), d.getFileName(), e.getMessage());
             }
         }
-        return ResultJson.ok("已彻底删除 " + ok + " 个" + (skipped > 0 ? "，跳过 " + skipped + " 个无权限文档" : ""));
+        String msg = "已彻底删除 " + ok + " 个"
+                + (skipped > 0 ? "，跳过 " + skipped + " 个无权限文档" : "")
+                + (failed > 0 ? "，" + failed + " 个删除失败（首条：" + firstFailure + "）" : "");
+        return ok == 0 && failed > 0 ? ResultJson.error(msg) : ResultJson.ok(msg, msg);
     }
 
     public ResultJson<List<RecycleBatchItemVo>> batchRestore(DocumentIdsRequest body) {

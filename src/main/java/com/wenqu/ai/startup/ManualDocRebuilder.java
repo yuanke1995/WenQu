@@ -35,14 +35,15 @@ class ManualDocRebuilder {
     }
 
     /**
-     * 重建单篇：删旧文档（全套清理：向量/知识块/关键词索引/版本快照）→ 建新文档 → 分块 → 逐块向量化+关键词索引。
+     * 重建单篇：彻底清除旧文档（向量/知识块/关键词索引/版本快照）→ 建新文档 → 分块 → 逐块向量化+关键词索引。
+     * 旧手册篇目属于系统同步产物，不进入任何人的回收站，因此这里走物理清除而不是软删。
      *
      * @return true=成功（文档 status=0 且指纹已落）；false=失败（文档 status=3、指纹留空 → 下次启动自愈重建）
      */
     boolean rebuildDoc(KnowledgeBase kb, ManualSeedService.ManualFile mf, AiDocument old) {
         try {
             if (old != null) {
-                documentService.delete(old.getId());
+                documentService.purge(old.getId());
             }
         } catch (Exception e) {
             // 旧文档向量删除失败：保留旧行下次重试（不产生"MySQL 已删、向量残留"孤儿）

@@ -56,13 +56,18 @@ public class DocumentAccessGuard {
     }
 
     /**
-     * 回收站行的管理权校验。回收站行对 {@code selectById} 恒为 null，只能走 getRecycled；
-     * 取不到时给出专属原因——批量接口逐项回报失败原因，说成「文档不存在」会被读成权限问题。
+     * 回收站行的管理权校验：管理员可管理其可见的全部回收站行（与 recycle 列表的
+     * 「管理员全量」口径一致），普通用户仍只能管理自己上传的文档。回收站行对
+     * {@code selectById} 恒为 null，只能走 getRecycled；取不到时给出专属原因——
+     * 批量接口逐项回报失败原因，说成「文档不存在」会被读成权限问题。
      */
     public void requireRecycledManage(String id) {
         AiDocument doc = documentService.getRecycled(id);
         if (doc == null) {
             throw new BizException("回收站中没有该文档（可能已被彻底删除）");
+        }
+        if (isAdmin()) {
+            return;
         }
         requireDocManage(doc);
     }
