@@ -158,6 +158,8 @@ const pageCtx = {
   ...files,
   // 事项与记忆
   ...items,
+  // 工作区智能体文件（AGENTS.md）编辑/折叠态
+  ...agentFile,
   // 模板要用的纯函数 / 常量
   previewKindOf
 }
