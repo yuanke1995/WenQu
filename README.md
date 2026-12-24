@@ -117,7 +117,7 @@ docker run -d --name redis-stack -p 6379:6379 redis/redis-stack-server:latest
 
 > 宿主端口按实际部署自行映射，后端以 `REDIS_HOST`/`REDIS_PORT` 指向该端口（docker-compose 的映射见 `docker-compose.yml`）。RedisVectorStore 自动配置使用 **Jedis** 客户端，工作区已引入 `redis.clients:jedis` 且 `spring.data.redis.client-type: jedis`。Redis 同时承载框架会话状态，连不上时应用启动即失败，不做降级运行。
 
-**数据库**：库需预先存在（库名按环境配置，默认 `wenqu_ai`）。表结构由 Flyway 管理：空库首次启动执行 `db/migration/V1__baseline.sql`（2026-12-21 已把 V1~V52 合并为单一基线，空库一次建出全部 96 张表），之后不再重放；存量库自动 baseline 到 V1（不执行历史清理 DML），并把已应用迁移的 checksum 对齐本地基线（`FlywayConfig` 启动时 repair 后 migrate）。新增结构变更一律追加 `V2+` 迁移（现有 `V2__session_archive.sql`、`V3__webhook_turn_idempotency.sql`），不再改 V1。存量库缺列缺索引仍由 `SchemaMigrator` 启动期补齐（只加不删）。也可手动执行：
+**数据库**：库需预先存在（库名按环境配置，默认 `wenqu_ai`）。表结构由 Flyway 管理：空库首次启动执行 `db/migration/V1__baseline.sql`（2026-12-21 已把 V1~V52 合并为单一基线，空库一次建出全部 96 张表），之后不再重放；存量库自动 baseline 到 V1（不执行历史清理 DML），并把已应用迁移的 checksum 对齐本地基线（`FlywayConfig` 启动时 repair 后 migrate）。新增结构变更一律追加 `V2+` 迁移（现有 `V2__session_archive.sql`、`V3__webhook_turn_idempotency.sql`、`V4__doc_indexed_outbox.sql`、`V5__session_team_chip.sql`、`V6__team_inbox_item.sql`、`V7__steer_queue_idempotency.sql`），不再改 V1。存量库缺列缺索引仍由 `SchemaMigrator` 启动期补齐（只加不删）。也可手动执行：
 
 ```bash
 mysql -h<db-host> -P<db-port> -uroot -p wenqu_ai < src/main/resources/db/migration/V1__baseline.sql
