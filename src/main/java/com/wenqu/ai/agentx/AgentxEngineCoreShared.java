@@ -51,7 +51,7 @@ public class AgentxEngineCoreShared {
         this.pendingAbandoner = new AgentxPendingAbandoner(depsA.sessions(), toolCardBuilder);
         this.pendingAnnouncer = new AgentxPendingAnnouncer(depsA.sessions(), askCardBuilder,
                 depsA.configService(), displayNames, depsC.turnNotify(), workspace::workspaceRootsOf);
-        this.infra = new AgentxFrameworkInfra(depsA.configService(), depsB.redisProperties());
+        this.infra = new AgentxFrameworkInfra(depsA.configService(), depsA.environment(), depsB.redisProperties());
     }
 
     TurnPersister persister() { return persister; }

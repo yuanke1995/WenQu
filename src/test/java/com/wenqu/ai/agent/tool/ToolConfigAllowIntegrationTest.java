@@ -55,6 +55,9 @@ class ToolConfigAllowIntegrationTest {
                 .contains("searchKnowledge")
                 .contains("agent_spawn", "skill_manage")   // HarnessPlatformTools 白名单
                 .doesNotContain("officeConvert");          // 名单外业务工具被裁
+        // 平台工具由 strictAllow=false 放行，不得塞进 allow 造成 ToolFilter 对未激活工具逐条 WARN
+        assertThat(config.getAllow()).doesNotContain("listMessages", "agent_spawn", "plan_enter");
+        assertThat(io.agentscope.harness.agent.tools.ToolFilter.isAllowed("listMessages", config)).isTrue();
     }
 
     @Test

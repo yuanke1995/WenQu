@@ -66,8 +66,14 @@ public class RedisTurnStateStore implements TurnStateStore {
                 redisUtil.deleteObject(key);
                 removed++;
             }
-            log.warn("[TURN] 启动清理遗留轮锁 {} 个（{} 个持有者仍存活，保留）",
-                    removed, keys.size() - removed);
+            // 这是启动自检的正常结果（清理数 0、持有者都还活着=常态），不是异常；
+            // 真清掉了死进程留下的锁才值得点名，那种情况仍按 INFO 记录清理量。
+            int kept = keys.size() - removed;
+            if (removed > 0) {
+                log.info("[TURN] 启动清理遗留轮锁 {} 个（{} 个持有者仍存活，保留）", removed, kept);
+            } else {
+                log.info("[TURN] 启动轮锁自检：无遗留，{} 个持有者仍存活", kept);
+            }
         } catch (Exception e) {
             throw new IllegalStateException("启动清理遗留轮锁失败（Redis 不可用）", e);
         }

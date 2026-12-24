@@ -26,6 +26,7 @@ import redis.clients.jedis.UnifiedJedis;
 public class AgentxFrameworkInfra {
 
     private final ConfigService configService;
+    private final org.springframework.core.env.Environment environment;
     private final RedisProperties redisProperties;
 
     private volatile AgentStateStore cachedStateStore;
@@ -86,8 +87,12 @@ public class AgentxFrameworkInfra {
                     .fromJedis(requireRedis(), "agentscope:");
             distributedStoreResolved = true;
             log.info("[agentx] 记忆/压缩节流与 consolidation watermark 使用 Redis 跨副本协调");
-            log.warn("[agentx] 多副本提示：记忆文件仍落本地 chat.agentscopeStateDir，"
-                    + "请确保各副本挂同一共享卷，否则同一用户在不同副本记忆不一致");
+            // 单副本（standard）下记忆文件落本地盘是唯一受支持形态，不是多副本风险；
+            // 只有显式切到企业档才提示共享卷要求，避免每次首轮都打一条与该部署无关的 WARN。
+            if (!"standard".equalsIgnoreCase(environment.getProperty("wenqu.deployment.profile", "standard"))) {
+                log.warn("[agentx] 多副本提示：记忆文件仍落本地 chat.agentscopeStateDir，"
+                        + "请确保各副本挂同一共享卷，否则同一用户在不同副本记忆不一致");
+            }
             return cachedDistributedStore;
         }
     }

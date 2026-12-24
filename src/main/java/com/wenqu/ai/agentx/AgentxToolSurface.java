@@ -194,20 +194,27 @@ final class AgentxToolSurface {
                 allow.add(name);
             }
         }
-        // 框架在 build 期后挂的工具没有问渠描述符：文件/记忆/会话/产物/读图/平台工具按同一份名单纳入。
-        allow.addAll(frameworkSurfaceNames());
+        // 框架在 build 期后挂的工具没有问渠描述符：文件/记忆/会话/产物/读图/平台技能加载按同一份名单纳入。
+        // 只对已注册的名字做并集：read_image 等按模型/文件系统条件挂载的工具，条件不满足时不在 Toolkit 里，
+        // 塞进 allow 只会让框架 ToolFilter 对未知名逐条打 WARN。
+        Set<String> registered = registeredNames == null ? Set.of() : new LinkedHashSet<>(registeredNames);
+        for (String name : frameworkSurfaceNames()) {
+            if (registered.contains(name)){ allow.add(name); }
+        }
         return com.wenqu.ai.agent.tool.ToolConfigFactory.fromPolicyAndAllow(policy, allow);
     }
 
     /**
-     * 框架在 build 期挂进 Toolkit、没有问渠描述符的那批工具名（文件/记忆/会话/产物/读图/平台/平台技能加载）。
+     * 框架在 build 期挂进 Toolkit、没有问渠描述符的那批工具名（文件/记忆/会话/产物/读图/平台技能加载）。
+     * <p>平台工具（{@code HarnessPlatformTools.NAMES}）刻意不进 allow：本轮 ToolsConfig 是
+     * {@code strictAllow=false}，框架对平台工具一律放行；把它们塞进 allow 反而会让
+     * {@code ToolFilter.warnUnknown} 对未激活的平台工具逐条打 WARN 且语义自相矛盾。
      * <p>这只决定「哪些工具挂给模型」（工具面），与权限判定无关——免确认 ALLOW 由
      * {@link AgentxPermissions#contextOf} 按每把工具自己的 {@code checkPermissions} 声明决定，
      * 不再依赖这里的名单，也就不会出现「新增一把恒 ASK 工具就得回来补名单」的补丁。
      */
     static Set<String> frameworkSurfaceNames() {
         Set<String> names = new LinkedHashSet<>(FRAMEWORK_SURFACE_TOOLS);
-        names.addAll(io.agentscope.harness.agent.tools.HarnessPlatformTools.NAMES);
         names.add("load_skill_through_path");
         return names;
     }

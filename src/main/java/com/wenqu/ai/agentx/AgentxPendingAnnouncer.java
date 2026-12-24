@@ -116,9 +116,12 @@ public class AgentxPendingAnnouncer {
         String rawPlan = AgentxTextUtil.planTextOf(toolInputOf(data.get("call")),
                 recording == null ? null : recording.planMarkdown);
         if (AgentxTextUtil.NO_PLAN_BODY.equals(rawPlan)) {
-            // 「模型没调 plan_write」是排查用的内部原因，只进日志
-            log.warn("[PLAN] 本轮 plan_exit 没带计划正文（未取得 plan_write 的 content）: session={} tool={}",
-                    cmd.getSessionId(), tool);
+            // 框架把 plan_enter 也记成 confirmation 待办：进入计划位不是「提交计划」，
+            // 没有正文是这一帧的正常形态，只在真正提交计划（plan_exit）却没取到正文时告警。
+            if (!"plan_enter".equals(tool)) {
+                log.warn("[PLAN] 本轮 plan_exit 没带计划正文（未取得 plan_write 的 content）: session={} tool={}",
+                        cmd.getSessionId(), tool);
+            }
         }
         // 用户口径的保底：正文里出现沙盒/运行目录路径就收成文件名
         String planText = PlanCopy.stripInternalPaths(rawPlan, planInternalRoots());

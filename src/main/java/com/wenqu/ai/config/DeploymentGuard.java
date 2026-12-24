@@ -41,7 +41,9 @@ public class DeploymentGuard {
             throw new IllegalStateException(
                     "未知部署档位 wenqu.deployment.profile=" + profile + "（只支持 standard / enterprise）");
         }
-        log.warn("[DEPLOY] 单副本模式 profile={}：{}",
+        // 默认且唯一支持的 single/standard 是正常部署形态，配置回显用 INFO；
+        // 非法 mode/profile 已在上面 fail-loud 抛出，不应把每次启动都记成 WARN。
+        log.info("[DEPLOY] 单副本模式 profile={}：{}",
                 profile, "standard".equals(profile) ? "企业面隐藏" : "企业面全开");
     }
 }

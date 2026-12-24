@@ -23,6 +23,7 @@ public class AgentxEngineDepsA {
 
     private final ModelRegistryService modelRegistry;
     private final ConfigService configService;
+    private final org.springframework.core.env.Environment environment;
     private final AppProperties properties;
     private final WenquAgentxTools tools;
     private final FrameworkSessions sessions;
@@ -40,6 +41,10 @@ public class AgentxEngineDepsA {
 
     public ConfigService configService() {
         return configService;
+    }
+
+    public org.springframework.core.env.Environment environment() {
+        return environment;
     }
 
     public AppProperties properties() {
