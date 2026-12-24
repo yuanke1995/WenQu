@@ -437,6 +437,47 @@ public class ProjectFileService {
         }
     }
 
+    /** 工作区资料目录：{@code .wenqu/knowledge/KNOWLEDGE.md} 全文 + 同目录文件清单进 prompt。 */
+    public static final String WORKSPACE_KNOWLEDGE_DIR = ".wenqu/knowledge";
+    private static final int WORKSPACE_KNOWLEDGE_READ_CAP = 24 * 1024;
+
+    /**
+     * 生成「工作区资料」提示段：KNOWLEDGE.md 入口全文 + 文件路径清单（其它文件正文由模型按需 read）。
+     * 无 / 离线 / 文件不存在 → 空串。读失败只记日志（辅助上下文不应拖垮一轮）。
+     */
+    public String readWorkspaceKnowledgePrompt(String uid, String projectId) {
+        try {
+            Project p = projectService.detail(uid, projectId);
+            if (!projectService.isDirect(p)){ return ""; }
+            List<ProjectRoot> roots = requireRoots(p);
+            if (!executorFiles.online(executorId(p))){ return ""; }
+            String dirAbs = workspaceFileAbs(roots, WORKSPACE_KNOWLEDGE_DIR);
+            StringBuilder out = new StringBuilder();
+            String entry = workspaceFileAbs(roots, WORKSPACE_KNOWLEDGE_DIR + "/KNOWLEDGE.md");
+            if (executorFiles.exists(executorId(p), roots, entry)) {
+                String text = executorFiles.readText(executorId(p), roots, entry, WORKSPACE_KNOWLEDGE_READ_CAP);
+                if (text != null && !text.isBlank()){ out.append(text.trim()).append("\n\n"); }
+            }
+            try {
+                List<Map<String, Object>> raw = executorFiles.list(executorId(p), roots, dirAbs);
+                StringBuilder names = new StringBuilder();
+                int n = 0;
+                for (Map<String, Object> one : raw) {
+                    String name = String.valueOf(one.getOrDefault("name", ""));
+                    if (name.isBlank() || name.startsWith(".")){ continue; }
+                    names.append("- ").append(WORKSPACE_KNOWLEDGE_DIR).append('/').append(name)
+                            .append(Boolean.TRUE.equals(one.get("isDir")) ? "/" : "").append('\n');
+                    if (++n >= 80){ break; }
+                }
+                if (n > 0) { out.append("文件：\n").append(names); }
+            } catch (Exception ignore) { /* 目录列不出来不影响入口文件 */ }
+            return out.toString().trim();
+        } catch (Exception e) {
+            log.warn("读取工作区资料索引失败（视为空）：{}", e.getMessage());
+            return "";
+        }
+    }
+
     private void writeIfMissing(String executorId, List<ProjectRoot> roots, String abs, String text) {
         if (!executorFiles.exists(executorId, roots, abs)) {
             executorFiles.writeText(executorId, roots, abs, text);

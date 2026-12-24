@@ -159,6 +159,21 @@ public class AgentxPromptContext {
                                 String teamGuidance, Set<String> mountedToolNames, boolean relatedSuggestions) {
     }
 
+    /** 工作区资料（.wenqu/knowledge）提示段；无/读不到 → 空串。 */
+    private String workspaceKnowledgeOf(ChatCommand cmd) {
+        try {
+            String pid = projectService.projectIdOfSession(cmd.getSessionId());
+            if (pid == null || pid.isBlank()){ return ""; }
+            String content = projectFileService.readWorkspaceKnowledgePrompt(cmd.getUserId(), pid);
+            if (content == null || content.isBlank()){ return ""; }
+            return "\n\n【工作区资料】本工作区 .wenqu/knowledge/ 的资料（入口全文 + 文件清单；"
+                    + "需要时用文件工具读具体文件，不要臆测）：\n" + content;
+        } catch (Exception e) {
+            log.warn("[agentx] 读取工作区资料失败（跳过）session={}: {}", cmd.getSessionId(), e.getMessage());
+            return "";
+        }
+    }
+
     public String sysPromptOf(SysPromptSpec spec) {
         String workspaceAgents = workspaceAgentsOf(spec.cmd());
         // project 工作区不选智能体（bound=null）时：人格/约定用工作区自己的 AGENTS.md，
@@ -168,7 +183,7 @@ public class AgentxPromptContext {
         if (spec.bound() != null && !workspaceAgents.isBlank()) {
             role = role + "\n\n" + workspaceAgents;
         }
-        return role + projectContext(spec.cmd()) + spec.workspaceMemory()
+        return role + projectContext(spec.cmd()) + spec.workspaceMemory() + workspaceKnowledgeOf(spec.cmd())
                 + spec.userMemoryReadonly() + spec.localEnv()
                 + spec.dispatchDiscipline() + spec.teamGuidance()
                 + ToolDiscipline.guidance(spec.mountedToolNames())
