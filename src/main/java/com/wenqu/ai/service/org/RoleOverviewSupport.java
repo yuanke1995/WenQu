@@ -7,10 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.model.ApiEndpoint;
 import com.wenqu.ai.model.Menu;
-import com.wenqu.ai.model.UserRole;
 import com.wenqu.ai.vo.rbac.RoleOverviewSummaryVo;
 import com.wenqu.ai.vo.rbac.RoleOverviewVo;
 import com.wenqu.ai.vo.rbac.RoleStatsVo;
@@ -65,9 +63,7 @@ final class RoleOverviewSupport {
     private static long countExpiring(RoleService service) {
         try {
             LocalDateTime now = LocalDateTime.now();
-            return service.userRoleMapper().selectCount(new LambdaQueryWrapper<UserRole>()
-                    .gt(UserRole::getExpireAt, now)
-                    .le(UserRole::getExpireAt, now.plusDays(7)));
+            return service.userRoleMapper().countExpiringBetween(now, now.plusDays(7));
         } catch (Exception e) {
             return 0;
         }

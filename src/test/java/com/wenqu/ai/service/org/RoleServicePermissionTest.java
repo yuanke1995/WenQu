@@ -4,7 +4,6 @@ import java.lang.reflect.Field;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.apache.ibatis.builder.MapperBuilderAssistant;
 import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -12,8 +11,6 @@ import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.wenqu.ai.mapper.ApiEndpointMapper;
 import com.wenqu.ai.mapper.DepartmentMapper;
 import com.wenqu.ai.mapper.MenuMapper;
@@ -50,8 +47,6 @@ class RoleServicePermissionTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        // LambdaQueryWrapper 依赖 MP 的 TableInfo lambda 缓存；纯单测无 MyBatis 上下文，手动补登记
-        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), UserRole.class);
         roleMapper = mock(RoleMapper.class);
         apiEndpointMapper = mock(ApiEndpointMapper.class);
         rolePermissionMapper = mock(com.wenqu.ai.mapper.RolePermissionMapper.class);
@@ -266,13 +261,13 @@ class RoleServicePermissionTest {
     @Test
     @DisplayName("最后一名管理员账号：删除/降级守门 true")
     void lastAdminGuard() {
-        when(userRoleMapper.selectCount(any())).thenReturn(1L);
+        when(userRoleMapper.countActiveByRoleCodes(any(), any())).thenReturn(1L);
         givenRoles(role("admin", 1), role("user", 0));
         UserRoleService urs = new UserRoleService(
                 mock(AuditService.class), userRoleMapper, roleService, mock(UserMapper.class),
                 mock(ReplicaCoordination.class));
         assertThat(urs.isLastAdminAccount()).isTrue();
-        when(userRoleMapper.selectCount(any())).thenReturn(3L);
+        when(userRoleMapper.countActiveByRoleCodes(any(), any())).thenReturn(3L);
         assertThat(urs.isLastAdminAccount()).isFalse();
     }
 
@@ -281,31 +276,26 @@ class RoleServicePermissionTest {
     @Test
     @DisplayName("revokeIdpRole 只删 idp 行：手动行不动（D1 对偶）")
     void revokeIdpKeepsManual() {
-        when(userRoleMapper.delete(any())).thenReturn(1);
+        when(userRoleMapper.deleteByUidAndRoleCodeAndGrantedBy(any(), any(), any())).thenReturn(1);
         UserRoleService urs = new UserRoleService(
                 mock(AuditService.class), userRoleMapper, roleService, mock(UserMapper.class),
                 mock(ReplicaCoordination.class));
         urs.revokeIdpRole("u1", "editor");
-        // 验证删除条件携带 granted_by='idp'：用 ArgumentCaptor 太啰嗦，这里断言 delete 被调用一次即可；
-        // SQL 语义由 mapper 层保证（wrapper 带 eq(granted_by,'idp')）
-        org.mockito.Mockito.verify(userRoleMapper, org.mockito.Mockito.times(1)).delete(any());
+        org.mockito.Mockito.verify(userRoleMapper, org.mockito.Mockito.times(1))
+                .deleteByUidAndRoleCodeAndGrantedBy("u1", "editor", "idp");
     }
 
     @Test
     @DisplayName("G9 修复：grant 不再删别的来源行（只删同 granted_by）")
     void grantNoLongerSweepsOtherSourceRows() {
-        when(userRoleMapper.delete(any())).thenReturn(1);
+        when(userRoleMapper.deleteByUidAndRoleCodeAndGrantedBy(any(), any(), any())).thenReturn(1);
         when(userRoleMapper.insert(any(UserRole.class))).thenReturn(1);
         UserRoleService urs = new UserRoleService(
                 mock(AuditService.class), userRoleMapper, roleService, mock(UserMapper.class),
                 mock(ReplicaCoordination.class));
         urs.grant("u1", "editor", "idp");
-        org.mockito.ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.Wrapper<UserRole>> captor =
-                org.mockito.ArgumentCaptor.forClass(com.baomidou.mybatisplus.core.conditions.Wrapper.class);
-        org.mockito.Mockito.verify(userRoleMapper).delete(captor.capture());
-        // 删除条件必须携带 granted_by='idp'
-        String sql = captor.getValue().getSqlSegment();
+        org.mockito.Mockito.verify(userRoleMapper)
+                .deleteByUidAndRoleCodeAndGrantedBy("u1", "editor", "idp");
         org.mockito.Mockito.verify(userRoleMapper).insert(any(UserRole.class));
-        assertThat(sql).contains("granted_by");
     }
 }

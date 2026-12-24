@@ -1,20 +1,18 @@
 package com.wenqu.ai.model;
 
 import java.time.LocalDateTime;
-import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
 /**
  * 用户-角色多对多（取代 {@code c_ai_user.role} 单值列）：一个用户可持多个角色，
  * 授权判定取并集（任一角色为管理员级即管理员；接口/菜单权限各角色授权结果取并集）。
  * <p>
- * 复合主键 {@code (uid, role_code)}——实体不声明 @TableId（MyBatis-Plus 不支持复合主键），
- * 一律走 Wrapper 查询/删除，不用 selectById/updateById。
+ * 复合主键 {@code (uid, role_code)}——纯 POJO、不是 MyBatis-Plus 实体（MP 不支持复合主键），
+ * 数据访问全部走 {@code UserRoleMapper} 的显式 SQL，不用 selectById/updateById。
  *
  * @author yuanke
  */
 @Data
-@TableName("c_ai_user_role")
 public class UserRole {
 
     /** 本地账号 (c_ai_user.uid) */

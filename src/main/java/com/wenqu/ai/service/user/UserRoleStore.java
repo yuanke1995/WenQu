@@ -8,7 +8,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.UserRoleMapper;
 import com.wenqu.ai.model.UserRole;
@@ -16,7 +15,6 @@ import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.service.ops.AuditService;
 import com.wenqu.ai.service.org.RoleService;
 import com.wenqu.ai.service.session.ReplicaCoordination;
-import com.wenqu.ai.service.org.RoleCommandSupport;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -53,8 +51,7 @@ final class UserRoleStore {
     Map<String, List<UserRole>> roleRowsOfUids(Collection<String> uids) {
         Map<String, List<UserRole>> out = new LinkedHashMap<>();
         if (uids == null || uids.isEmpty()){ return out; }
-        List<UserRole> rows = mapper.selectList(
-                new LambdaQueryWrapper<UserRole>().in(UserRole::getUid, uids));
+        List<UserRole> rows = mapper.selectByUids(uids);
         LocalDateTime now = LocalDateTime.now();
         for (UserRole r : rows) {
             if (r.getExpireAt() != null && r.getExpireAt().isBefore(now)){ continue; }
@@ -73,8 +70,7 @@ final class UserRoleStore {
 
     private List<String> loadRoles(String uid) {
         try {
-            List<UserRole> rows = mapper.selectList(new LambdaQueryWrapper<UserRole>()
-                    .eq(UserRole::getUid, uid));
+            List<UserRole> rows = mapper.selectByUid(uid);
             // C1：过期行当场不认（定时回收是 5 分钟粒度的清理，判定必须即刻生效——回收窗口内不给僵尸角色续命）
             rows.removeIf(r -> r.getExpireAt() != null && r.getExpireAt().isBefore(LocalDateTime.now()));
             if (rows.isEmpty()){ return List.of("user"); }
@@ -126,8 +122,7 @@ final class UserRoleStore {
                 normalized.add(code);
             }
         }
-        mapper.delete(new LambdaQueryWrapper<UserRole>()
-                .eq(UserRole::getUid, uid).eq(UserRole::getGrantedBy, "manual"));
+        mapper.deleteByUidAndGrantedBy(uid, "manual");
         for (String code : normalized) {
             UserRole r = new UserRole();
             r.setUid(uid);
@@ -153,10 +148,7 @@ final class UserRoleStore {
     void grant(String uid, String roleCode, String grantedBy) {
         if (roleCode == null || roleCode.isBlank()){ return; }
         String src = grantedBy == null || grantedBy.isBlank() ? "manual" : grantedBy.trim().toLowerCase();
-        mapper.delete(new LambdaQueryWrapper<UserRole>()
-                .eq(UserRole::getUid, uid)
-                .eq(UserRole::getRoleCode, roleCode.trim().toLowerCase())
-                .eq(UserRole::getGrantedBy, src));
+        mapper.deleteByUidAndRoleCodeAndGrantedBy(uid, roleCode.trim().toLowerCase(), src);
         UserRole r = new UserRole();
         r.setUid(uid);
         r.setRoleCode(roleCode.trim().toLowerCase());
@@ -175,10 +167,7 @@ final class UserRoleStore {
     /** 撤销某用户的一个 IdP 授予角色（组移除/组删除联动）：只删 {@code granted_by='idp'} 行。 */
     void revokeIdpRole(String uid, String roleCode) {
         if (uid == null || uid.isBlank() || roleCode == null || roleCode.isBlank()){ return; }
-        mapper.delete(new LambdaQueryWrapper<UserRole>()
-                .eq(UserRole::getUid, uid)
-                .eq(UserRole::getRoleCode, roleCode.trim().toLowerCase())
-                .eq(UserRole::getGrantedBy, "idp"));
+        mapper.deleteByUidAndRoleCodeAndGrantedBy(uid, roleCode.trim().toLowerCase(), "idp");
         invalidator.invalidateAndBroadcast(uid);
         // G12 对偶：IdP 自动回收（组移除/组删除联动）同样补留痕
         audit.record("[AUDIT] 撤销 IdP 角色 uid={} code={}", uid, roleCode.trim().toLowerCase());
@@ -187,22 +176,19 @@ final class UserRoleStore {
     /** 删除用户的全部角色行（账号删除/离职回收时级联清理） */
     void removeAll(String uid) {
         if (uid == null || uid.isBlank()){ return; }
-        mapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUid, uid));
+        mapper.deleteByUid(uid);
         invalidator.invalidateAndBroadcast(uid);
     }
 
     /** 持有某角色的用户数（删除角色的守门依据；过期行不算）。 */
     long countOfRole(String roleCode) {
-        Long n = mapper.selectCount(RoleCommandSupport.activeRoleRows()
-                .eq(UserRole::getRoleCode, roleCode));
-        return n == null ? 0 : n;
+        return mapper.countActiveByRoleCode(roleCode, LocalDateTime.now());
     }
 
     /** 持有任一给定角色的 uid 清单（去重；过期行不算） */
     List<String> uidsWithAnyRole(Collection<String> roleCodes) {
         if (roleCodes == null || roleCodes.isEmpty()){ return List.of(); }
-        List<UserRole> rows = mapper.selectList(RoleCommandSupport.activeRoleRows()
-                .in(UserRole::getRoleCode, roleCodes));
+        List<UserRole> rows = mapper.selectActiveByRoleCodes(roleCodes, LocalDateTime.now());
         if (rows.isEmpty()){ return List.of(); }
         Set<String> uids = new LinkedHashSet<>();
         for (UserRole r : rows){ uids.add(r.getUid()); }
@@ -213,21 +199,17 @@ final class UserRoleStore {
     boolean isLastAdminAccount() {
         List<String> adminCodes = roleService.adminCodes();
         if (adminCodes.isEmpty()){ return false; }
-        Long n = mapper.selectCount(RoleCommandSupport.activeRoleRows()
-                .in(UserRole::getRoleCode, adminCodes));
-        return n != null && n <= 1;
+        return mapper.countActiveByRoleCodes(adminCodes, LocalDateTime.now()) <= 1;
     }
 
     /** C1：定时回收已到期角色行（对齐既有 @Scheduled 基建，5 分钟节拍）。 */
     int sweepExpired() {
         LocalDateTime now = LocalDateTime.now();
-        List<UserRole> expired = mapper.selectList(new LambdaQueryWrapper<UserRole>()
-                .isNotNull(UserRole::getExpireAt).lt(UserRole::getExpireAt, now));
+        List<UserRole> expired = mapper.selectExpiredBefore(now);
         if (expired.isEmpty()){ return 0; }
         Set<String> uids = new LinkedHashSet<>();
         for (UserRole r : expired){ uids.add(r.getUid()); }
-        mapper.delete(new LambdaQueryWrapper<UserRole>()
-                .isNotNull(UserRole::getExpireAt).lt(UserRole::getExpireAt, now));
+        mapper.deleteExpiredBefore(now);
         for (String uid : uids){ invalidator.invalidateAndBroadcast(uid); }
         audit.record("[AUDIT] 临时授权到期回收 rows={} uids={}", expired.size(), uids);
         return expired.size();
@@ -236,10 +218,7 @@ final class UserRoleStore {
     /** 即将过期清单（C1 提醒）：未来 days 天内到期的行（含已过期未清扫的） */
     List<UserRole> expiringWithinDays(int days) {
         LocalDateTime now = LocalDateTime.now();
-        return mapper.selectList(new LambdaQueryWrapper<UserRole>()
-                .isNotNull(UserRole::getExpireAt)
-                .lt(UserRole::getExpireAt, now.plusDays(Math.max(1, days)))
-                .orderByAsc(UserRole::getExpireAt));
+        return mapper.selectExpiringBeforeOrderByExpireAt(now.plusDays(Math.max(1, days)));
     }
 
     /** 供判定工具使用：角色集合中任一为管理员级 */

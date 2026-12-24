@@ -14,7 +14,6 @@ import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.mapper.UserRoleMapper;
 import com.wenqu.ai.memory.MemoryService;
 import com.wenqu.ai.model.User;
-import com.wenqu.ai.model.UserRole;
 import com.wenqu.ai.vo.user.UserBatchFailureVo;
 import com.wenqu.ai.vo.user.UserBatchVo;
 import com.wenqu.ai.service.auth.AuthService;
@@ -215,10 +214,7 @@ public class OrgMemberWriteService {
 
     private void loadManualRoles(String uid, List<String> currentManual,
                                  Map<String, LocalDateTime> currentExpires) {
-        for (var ur : userRoleMapper.selectList(
-                new LambdaQueryWrapper<UserRole>()
-                        .eq(UserRole::getUid, uid)
-                        .eq(UserRole::getGrantedBy, "manual"))) {
+        for (var ur : userRoleMapper.selectByUidAndGrantedBy(uid, "manual")) {
             currentManual.add(ur.getRoleCode());
             if (ur.getExpireAt() != null){ currentExpires.put(ur.getRoleCode(), ur.getExpireAt()); }
         }
@@ -226,9 +222,7 @@ public class OrgMemberWriteService {
 
     private Map<String, String> roleSources(String uid) {
         Map<String, String> sources = new LinkedHashMap<>();
-        for (var ur : userRoleMapper.selectList(
-                new LambdaQueryWrapper<UserRole>()
-                        .eq(UserRole::getUid, uid))) {
+        for (var ur : userRoleMapper.selectByUid(uid)) {
             sources.put(ur.getRoleCode(), ur.getGrantedBy());
         }
         return sources;

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.model.Role;
 import com.wenqu.ai.model.RoleDataScope;
 import com.wenqu.ai.model.User;
@@ -14,7 +15,6 @@ import com.wenqu.ai.vo.rbac.RoleDataScopeVo;
 import com.wenqu.ai.vo.rbac.RoleMemberVo;
 import com.wenqu.ai.vo.rbac.RoleOptionVo;
 import com.wenqu.ai.vo.rbac.RoleVo;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
 /**
  * 角色列表、成员与数据范围的只读查询（从 {@link RoleService} 抽出）。
@@ -74,7 +74,7 @@ final class RoleQuerySupport {
     /** 各角色成员数（角色列表出参用；一次全量，表小） */
     static Map<String, Long> memberCountsByRole(RoleService service) {
         Map<String, Long> out = new LinkedHashMap<>();
-        for (UserRole ur : service.userRoleMapper().selectList(RoleCommandSupport.activeRoleRows())) {
+        for (UserRole ur : service.userRoleMapper().selectActive(LocalDateTime.now())) {
             out.merge(ur.getRoleCode(), 1L, Long::sum);
         }
         return out;
@@ -83,8 +83,7 @@ final class RoleQuerySupport {
     /** 角色成员清单（谁挂着这个角色；granted_by 区分手动/IdP 授予） */
     static List<RoleMemberVo> membersOfRole(RoleService service, String code) {
         List<RoleMemberVo> out = new ArrayList<>();
-        for (UserRole ur : service.userRoleMapper().selectList(
-                RoleCommandSupport.activeRoleRows().eq(UserRole::getRoleCode, code))) {
+        for (UserRole ur : service.userRoleMapper().selectActiveByRoleCode(code, LocalDateTime.now())) {
             User u = service.userMapper().selectById(ur.getUid());
             // 用户已删但角色行残留：username/status 为 null（脏数据显形）
             out.add(new RoleMemberVo(ur.getUid(), ur.getGrantedBy(),

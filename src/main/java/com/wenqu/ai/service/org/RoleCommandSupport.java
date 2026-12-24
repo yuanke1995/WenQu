@@ -8,11 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Role;
 import com.wenqu.ai.model.RoleDataScope;
-import com.wenqu.ai.model.UserRole;
 import com.wenqu.ai.vo.rbac.DenyRuleVo;
 
 /**
@@ -93,9 +91,8 @@ public final class RoleCommandSupport {
         if (r.getBuiltin() != null && r.getBuiltin() == 1){ throw new BizException("内置角色不可删除"); }
         // 占用计数走 c_ai_user_role（多角色模型）；直接依赖 Mapper 而非 UserRoleService，避免服务环依赖
         // 过期行不占位：到期即失效的临时授权不该把角色钉成「删不掉」
-        Long used = service.userRoleMapper().selectCount(
-              activeRoleRows().eq(UserRole::getRoleCode, code));
-        if (used != null && used > 0) {
+        long used = service.userRoleMapper().countActiveByRoleCode(code, LocalDateTime.now());
+        if (used > 0) {
             throw new BizException("仍有 " + used + " 名用户使用该角色，请先调整其角色");
         }
         service.roleMapper().deleteById(code);
@@ -254,17 +251,6 @@ public final class RoleCommandSupport {
         return s;
     }
 
-    /**
-     * 未过期的角色行条件：到期行既不给权限，也不算「这个角色还有人」。
-     * <p>反查/守门口径必须与判定同侧——{@code delete(code)} 的占用数、成员徽标、最后一名管理员
-     * 保护按原始行算的话，一条已过期的管理员授权会同时骗过这三处：界面说角色删不掉、
-     * 徽标说还有人挂着、并且挡住下一次管理员调整说「不能删最后一个」。
-     */
-    public static LambdaQueryWrapper<UserRole> activeRoleRows() {
-        return new LambdaQueryWrapper<UserRole>()
-                .and(w -> w.isNull(UserRole::getExpireAt)
-                        .or().gt(UserRole::getExpireAt, LocalDateTime.now()));
-    }
 
     private static String normalizeCode(String code) {
         String c = code == null ? "" : code.trim().toLowerCase();

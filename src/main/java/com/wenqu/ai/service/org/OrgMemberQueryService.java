@@ -76,9 +76,7 @@ public class OrgMemberQueryService {
             //（界面一直写着「组映射授予的角色在成员管理中不可改」，此前没实现：勾了也勾不动 IdP 行，
             // 表现为静默无效）。enabledRoles 取启用角色全集，与 roles 对齐口径。
             Map<String, String> roleSources = new LinkedHashMap<>();
-            for (UserRole ur : userRoleMapper.selectList(
-                    new LambdaQueryWrapper<UserRole>()
-                            .eq(UserRole::getUid, u.getUid()))) {
+            for (UserRole ur : userRoleMapper.selectByUid(u.getUid())) {
                 roleSources.put(ur.getRoleCode(), ur.getGrantedBy());
             }
             // 身份来源（统一身份表）：成员管理「单点登录」列与解绑判定的数据源
