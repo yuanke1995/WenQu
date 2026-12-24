@@ -159,6 +159,18 @@ public class AgentxPromptContext {
                                 String teamGuidance, Set<String> mountedToolNames, boolean relatedSuggestions) {
     }
 
+    /** 工作区工具白名单/黑名单 JSON（.wenqu/tools.json）；无/读不到 → 空串。 */
+    public String workspaceToolsJson(ChatCommand cmd) {
+        try {
+            String pid = projectService.projectIdOfSession(cmd.getSessionId());
+            if (pid == null || pid.isBlank()){ return ""; }
+            return projectFileService.readWorkspaceToolsJson(cmd.getUserId(), pid);
+        } catch (Exception e) {
+            log.warn("[agentx] 读取工作区 tools.json 失败（跳过）session={}: {}", cmd.getSessionId(), e.getMessage());
+            return "";
+        }
+    }
+
     /** 工作区资料（.wenqu/knowledge）提示段；无/读不到 → 空串。 */
     private String workspaceKnowledgeOf(ChatCommand cmd) {
         try {

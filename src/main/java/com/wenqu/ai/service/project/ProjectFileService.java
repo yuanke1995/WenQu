@@ -422,6 +422,24 @@ public class ProjectFileService {
                 workspaceFileAbs(roots, WORKSPACE_AGENTS_FILE), content == null ? "" : content);
     }
 
+    /** 工作区工具白名单 / 黑名单：{@code .wenqu/tools.json}（缺省=空；只做收窄，不会放宽）。 */
+    public static final String WORKSPACE_TOOLS_FILE = ".wenqu/tools.json";
+
+    public String readWorkspaceToolsJson(String uid, String projectId) {
+        try {
+            Project p = projectService.detail(uid, projectId);
+            if (!projectService.isDirect(p)){ return ""; }
+            List<ProjectRoot> roots = requireRoots(p);
+            String abs = workspaceFileAbs(roots, WORKSPACE_TOOLS_FILE);
+            if (!executorFiles.online(executorId(p))){ return ""; }
+            if (!executorFiles.exists(executorId(p), roots, abs)){ return ""; }
+            return executorFiles.readText(executorId(p), roots, abs, 16 * 1024);
+        } catch (Exception e) {
+            log.warn("读取工作区 tools.json 失败（视为空）：{}", e.getMessage());
+            return "";
+        }
+    }
+
     /** 新建工作区后补骨架：AGENTS.md（没有才写）+ MEMORY.md（没有才写）；失败只记日志，不挡创建。 */
     public void ensureWorkspaceAgentSkeleton(String uid, String projectId) {
         try {
