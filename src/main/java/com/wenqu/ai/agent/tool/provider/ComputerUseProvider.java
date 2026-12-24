@@ -58,6 +58,21 @@ public class ComputerUseProvider implements ToolFamilyProvider {
                 SideEffect.MUTATE, null, false, true);
     }
 
+    /**
+     * 装配判据必须与 {@link #callbacks} 同源：桌面只在完全权限档可挂。
+     * <p>此前只有 callbacks 判了这条，exposes 仍按常规档说「可挂」；工具面改成组激活、
+     * 建实例又按「权限全开」备工具后，这处偏差会把标准档的桌面组误激活。
+     */
+    @Override
+    public boolean exposes(ToolDescriptor d, ToolMountContext mc) {
+        if (mc == null || !mc.masterOn() || mc.guestMode()){ return false; }
+        if (!mc.approvalPolicyAllows(family())){ return false; }
+        var policy = mc.permissionPolicy();
+        if (policy == null || policy.sandboxMode()
+                != com.wenqu.ai.agent.permission.SandboxMode.DANGER_FULL_ACCESS){ return false; }
+        return ToolFamilyProvider.super.exposes(d, mc);
+    }
+
     @Override
     public List<ToolCallback> callbacks(ToolMountContext mc) {
         if (mc == null || !mc.masterOn()){ return List.of(); }

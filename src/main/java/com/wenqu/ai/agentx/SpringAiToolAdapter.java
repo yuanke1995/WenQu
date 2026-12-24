@@ -3,6 +3,7 @@ package com.wenqu.ai.agentx;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
@@ -50,8 +51,11 @@ public final class SpringAiToolAdapter extends ToolBase {
     private final Supplier<Map<String, Object>> contextSupplier;
     /** 本轮策略：按调用取（实例常驻，轮与轮之间档位可能变）；引擎传 slot 的当前轮，测试可传常量。 */
     private final Supplier<ExecutionPolicy> policy;
-    /** 本轮是否要求「执行前问人」（智能体档位的审批模式为 ask 且该工具登记为需要审批）。 */
-    private final boolean approvalRequired;
+    /**
+     * 本轮是否要求「执行前问人」（智能体档位的审批模式为 ask 且该工具登记为需要审批）。
+     * <p>必须按调用现读：用户中途切档（如完全权限 → 工作区内修改）后下一次工具调用就要按新档位判。
+     */
+    private final BooleanSupplier approvalRequired;
     /**
      * 框架引擎这条路上「问人」这件事是否真的有人能答。
      * <p>人在回路还没接框架确认事件之前必须为 false：返回 {@code ask} 会挂出一张没人能批的卡，
@@ -71,7 +75,7 @@ public final class SpringAiToolAdapter extends ToolBase {
      * 本会话是否已对这把工具选过「本次会话都允许」（审批卡上的会话级放行）。
      * <p>实例跨轮常驻，所以必须是调用期现读的供应器，不能把某一轮的结果烘进来。
      */
-    private final java.util.function.BooleanSupplier sessionApproved;
+    private final BooleanSupplier sessionApproved;
 
     /** 固定档位入口（测试与「实例只活一轮」的调用方用）：等价于 {@code () -> policy}。 */
     public SpringAiToolAdapter(ToolCallback callback, boolean readOnly,
@@ -102,7 +106,21 @@ public final class SpringAiToolAdapter extends ToolBase {
                                Supplier<ExecutionPolicy> policy, boolean approvalRequired,
                                boolean approvalCanAsk, boolean untrustedResult,
                                Supplier<AgentxTaint> taint,
-                               java.util.function.BooleanSupplier sessionApproved) {
+                               BooleanSupplier sessionApproved) {
+        this(callback, readOnly, contextSupplier, policy, () -> approvalRequired, approvalCanAsk,
+                untrustedResult, taint, sessionApproved);
+    }
+
+    /**
+     * 按调用现取「本轮要不要问人」的入口：切档后下一次工具调用即读新档位，
+     * 不能把建实例那一刻的布尔值烘进来（否则放宽/收紧都要等下一轮）。
+     */
+    public SpringAiToolAdapter(ToolCallback callback, boolean readOnly,
+                               Supplier<Map<String, Object>> contextSupplier,
+                               Supplier<ExecutionPolicy> policy, BooleanSupplier approvalRequired,
+                               boolean approvalCanAsk, boolean untrustedResult,
+                               Supplier<AgentxTaint> taint,
+                               BooleanSupplier sessionApproved) {
         super(callback.getToolDefinition().name(), callback.getToolDefinition().description(),
                 schemaOf(callback), readOnly, true, false, null, false, false);
         this.callback = callback;
@@ -150,7 +168,7 @@ public final class SpringAiToolAdapter extends ToolBase {
         // 这类命令要人确认）。DSH 同样没有「读入外部内容 → 审批升级」这一层。
         PermissionMode mode = context == null ? null : context.getMode();
         // 「本次会话都允许」按工具名生效：这一把已被用户在本会话里放行就不再弹卡，其余工具照旧
-        if (approvalRequired && mode != PermissionMode.DONT_ASK
+        if (approvalRequired != null && approvalRequired.getAsBoolean() && mode != PermissionMode.DONT_ASK
                 && (sessionApproved == null || !sessionApproved.getAsBoolean())) {
             if (!approvalCanAsk) {
                 return Mono.just(PermissionDecision.deny("该工具需要执行前确认，而本轮回合没有可应答的在场通道："

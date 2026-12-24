@@ -44,4 +44,45 @@ public class AgentxPermissionContextSync {
             log.warn("[agentx] 权限上下文刷新失败（沿用上一轮）session={} err={}", sessionId, e.toString());
         }
     }
+
+    /**
+     * 活轮内的同一份权限上下文：只在内存里的 {@code AgentState} 上替换，不写会话日志。
+     *
+     * <p><b>为什么不能调 {@link #sync}</b>：这一轮还开着时框架占着会话写租约，{@code replacePermissionContext}
+     * 会以 {@code Session already has an active writer} 失败。工具执行前的权限裁决读的是同一份活状态
+     * （{@code FileSystemToolGate} 的拒绝后自愈就只改内存、不落库），所以这里也只改内存，下一轮开轮时
+     * 的 {@link #sync} 会按当时档位把结果落库。
+     *
+     * @return 真的换了上下文才返回 true（调用方据此决定是否还要继续同步工具面）
+     */
+    public boolean syncLive(ChatCommand cmd, ExecutionPolicy policy) {
+        String sessionId = cmd.getSessionId();
+        if (sessionId == null || sessionId.isBlank()){ return false; }
+        String uid = cmd.getUserId() == null || cmd.getUserId().isBlank() ? "guest" : cmd.getUserId();
+        var agent = sessions.agentOf(uid, sessionId);
+        // 本进程没有这一会话的实例：没有可刷新的活状态，不算失败（下一轮走开轮路径）。
+        if (agent == null){ return true; }
+        PermissionContextState expected = AgentxPermissions.contextOf(policy, cmd.getGuestMcpServers(),
+                agent.getToolkit(), AgentxTextUtil.canInteract(cmd));
+        try {
+            var state = agent.getDelegate().getAgentState(uid, sessionId);
+            if (state == null){ return false; }
+            if (expected.equals(state.getPermissionContext())){ return true; }
+            PermissionContextState previous = state.getPermissionContext();
+            state.setPermissionContext(expected);
+            // 临时补丁：框架活状态里的 permissionContext 改了，但正在裁决的 PermissionEngine 仍是
+            // 开轮时缓存的那份。反射把它原地换掉；失败就把 state 回退，交给正常路径下一轮重试。
+            if (!AgentxPermissionEngineReflection.swap(agent.getDelegate(), uid, sessionId, expected)) {
+                state.setPermissionContext(previous);
+                log.warn("[agentx] 活轮权限上下文反射刷新失败，已回退 state session={}", sessionId);
+                return false;
+            }
+            log.info("[agentx] 活轮权限上下文已在内存刷新 session={} policy={}", sessionId,
+                    policy == null ? "null" : policy.describe());
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("[agentx] 活轮权限上下文刷新失败 session={} err={}", sessionId, e.toString());
+            return false;
+        }
+    }
 }

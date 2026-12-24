@@ -5,6 +5,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import com.wenqu.ai.agent.chat.ChatCommand;
+import io.agentscope.core.state.AgentState;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -58,6 +59,42 @@ public class FrameworkToolSurface {
      */
     public java.util.List<String> applyToolSurface(ChatCommand cmd, java.util.Set<String> allowed,
                                                    com.wenqu.ai.agent.permission.ExecutionPolicy policy) {
+        return apply(cmd, allowed, policy, true);
+    }
+
+    /**
+     * 活轮内（工具裁决前）的同一套工具面：只改内存里的 {@code AgentState}，不落库。
+     *
+     * <p>轮还开着时框架占着会话写租约，{@link #applyToolSurface} 的落库会被拒
+     * （{@code Session already has an active writer}）。工具权限引擎下一模型步读的是同一份活状态，
+     * 所以只改内存即可；下一轮开轮时 {@link #applyToolSurface} 会重新按档位落库。
+     * 这与 {@code AgentxToolSurfaceInspector#hideFromToolSurface}「只改活状态、不落库」同一条口径。
+     */
+    public java.util.List<String> applyToolSurfaceLive(ChatCommand cmd, java.util.Set<String> allowed,
+                                                      com.wenqu.ai.agent.permission.ExecutionPolicy policy) {
+        return apply(cmd, allowed, policy, false);
+    }
+
+    /**
+     * 把工具面写到调用方给的 {@code AgentState} 上（{@code onActing} 的 {@code RuntimeContext}
+     * 里那份才是工具执行器实际读的活状态；{@code getAgentState(uid,sid)} 取到的对象在活轮里
+     * 不一定是同一份）。只改内存，不落库。
+     */
+    public java.util.List<String> applyToolSurfaceToState(AgentState state, ChatCommand cmd,
+                                                          java.util.Set<String> allowed,
+                                                          com.wenqu.ai.agent.permission.ExecutionPolicy policy) {
+        return apply(cmd, allowed, policy, false, state);
+    }
+
+    private java.util.List<String> apply(ChatCommand cmd, java.util.Set<String> allowed,
+                                         com.wenqu.ai.agent.permission.ExecutionPolicy policy,
+                                         boolean persist) {
+        return apply(cmd, allowed, policy, persist, null);
+    }
+
+    private java.util.List<String> apply(ChatCommand cmd, java.util.Set<String> allowed,
+                                         com.wenqu.ai.agent.permission.ExecutionPolicy policy,
+                                         boolean persist, AgentState stateOverride) {
         String key = keyOf.apply(cmd);
         FrameworkSessions.Held h = heldLookup.apply(key);
         if (h == null || h.agent() == null){ return java.util.List.of(); }
@@ -77,7 +114,7 @@ public class FrameworkToolSurface {
                 : (allowed != null && allowed.contains(name));
         java.util.List<String> problems = new java.util.ArrayList<>();
         SurfaceCtx ctx = new SurfaceCtx(h, key, managed, allowed, want, problems);
-        java.util.Set<String> activated = writeActivatedGroups(ctx, uid, cmd.getSessionId());
+        java.util.Set<String> activated = writeActivatedGroups(ctx, uid, cmd.getSessionId(), persist, stateOverride);
         if (activated == null){ return problems; }
         verifySurface(ctx, activated);
         verifySurface(ctx, activated);
@@ -140,14 +177,19 @@ public class FrameworkToolSurface {
      * 把本轮工具面写成组激活集（相对更新，只动问渠管的这张面）；返回最终激活集，
      * null=框架拒了这次状态写入（调用方沿用旧面并如实告知用户）。
      */
-    private java.util.Set<String> writeActivatedGroups(SurfaceCtx ctx, String uid, String sessionId) {
+    private java.util.Set<String> writeActivatedGroups(SurfaceCtx ctx, String uid, String sessionId,
+                                                         boolean persist, AgentState stateOverride) {
         FrameworkSessions.Held h = ctx.h();
         String key = ctx.key();
         java.util.Set<String> managed = ctx.managed();
         java.util.function.Predicate<String> want = ctx.want();
         java.util.List<String> problems = ctx.problems();
         try {
-            var state = h.agent().getDelegate().getAgentState(uid, sessionId);
+            var state = stateOverride != null
+                    ? stateOverride : h.agent().getDelegate().getAgentState(uid, sessionId);
+            if (state == null) {
+                return null;
+            }
             var toolContext = state.getToolContext();
             java.util.Set<String> current = new java.util.LinkedHashSet<>(toolContext.getActivatedGroups());
             java.util.List<String> toAdd = new java.util.ArrayList<>();
@@ -159,8 +201,11 @@ public class FrameworkToolSurface {
             }
             if (!toAdd.isEmpty() || !toRemove.isEmpty()) {
                 toolContext.replaceActivatedGroups(toRemove, toAdd);
-                h.agent().getDelegate().saveAgentState(uid, sessionId);
-                log.info("[agentx] 会话 {} 本轮工具面：+{} -{}", key, toAdd, toRemove);
+                if (persist) {
+                    h.agent().getDelegate().saveAgentState(uid, sessionId);
+                }
+                log.info("[agentx] 会话 {} 本轮工具面{}：+{} -{}", key,
+                        persist ? "" : "（只改活状态）", toAdd, toRemove);
             }
             // 框架返回的是 List：包装成 Set 保持方法契约（调用方按集合做包含判定）
             return new java.util.LinkedHashSet<>(toolContext.getActivatedGroups());

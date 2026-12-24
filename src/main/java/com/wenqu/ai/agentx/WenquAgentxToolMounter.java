@@ -3,6 +3,7 @@ package com.wenqu.ai.agentx;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Component;
@@ -59,9 +60,11 @@ class WenquAgentxToolMounter {
             // 唯一豁免：游客轮里发布者授权名单内的 MCP 工具按「发布者预批」处理——分享页没有审批卡
             // 通道（approvalCanAsk=false），不豁免的话名单挂上了也一把调不动，逐个 deny 白烧步数。
             // 名单外的一切照旧：装配期根本不会挂，这里也拦不到。
-            boolean needsApproval = AgentxApprovalRules.asksHuman(policy)
-                    && toolRegistry.requiresApproval(name)
-                    && !mc.guestPreapproved(name);
+            // 「要不要问人」里的档位那一半必须按调用现读：用户中途切档后下一次工具调用就按新档位判。
+            // 登记性质与游客预批不随轮变，在建实例时算好一次即可。
+            boolean registeredNeedsApproval = toolRegistry.requiresApproval(name) && !mc.guestPreapproved(name);
+            BooleanSupplier needsApproval = () -> registeredNeedsApproval
+                    && AgentxApprovalRules.asksHuman(policyOf(slot, policy));
             // 只读标记同样只问登记处那一份等级（读类/纯计算=只读）。未登记的名字按非只读处理，
             // 与上面那条审批口径一致：宁可少给，不给「平台不知道它会干什么」的工具放行。
             boolean readOnly = toolRegistry.find(name)

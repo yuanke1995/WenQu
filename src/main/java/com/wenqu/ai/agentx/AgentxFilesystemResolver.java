@@ -1,6 +1,8 @@
 package com.wenqu.ai.agentx;
 
+import java.util.function.Supplier;
 import com.wenqu.ai.agent.chat.ChatCommand;
+import com.wenqu.ai.agent.permission.SandboxMode;
 import com.wenqu.ai.service.project.EffectiveWorkspace;
 import com.wenqu.ai.service.project.ProjectService;
 import com.wenqu.ai.service.sandbox.SandboxService;
@@ -34,12 +36,28 @@ public class AgentxFilesystemResolver {
         String sessionId = cmd.getSessionId();
         if (uid == null || uid.isBlank() || sessionId == null || sessionId.isBlank()){ return null; }
         String memoryAgentId = promptCtx.memoryAgentIdOf(cmd);
-        FsContext ctx = new FsContext(cmd, unrestrictedWrites, sandboxEnabled, sessionId, uid, memoryAgentId);
+        FsContext ctx = new FsContext(cmd, liveUnrestricted(cmd, unrestrictedWrites), sandboxEnabled,
+                sessionId, uid, memoryAgentId);
         return ew != null ? byWorkspace(ctx, ew) : byState(ctx);
     }
 
+    /**
+     * 「越界写放不放开」按调用现取本轮策略，而不是把建实例那轮的布尔值烤进文件系统。
+     * <p>用户中途把档位切到完全权限/切回来，下一次文件写入就要跟着变；文件系统按方案常驻跨轮，
+     * 所以这里给的是供给方而非值。轮间空档（没有活轮）回落建实例时那份。
+     */
+    private Supplier<Boolean> liveUnrestricted(ChatCommand cmd, boolean fallback) {
+        return () -> {
+            AgentxTurnSlot.Turn turn = sessions.turnSlot(cmd).current();
+            if (turn == null || turn.policy() == null) {
+                return fallback;
+            }
+            return turn.policy().sandboxMode() == SandboxMode.DANGER_FULL_ACCESS;
+        };
+    }
+
     /** 文件系统解析上下文：命令/写入与会话归属（byWorkspace 与 byState 共用）。 */
-    private record FsContext(ChatCommand cmd, boolean unrestrictedWrites, boolean sandboxEnabled,
+    private record FsContext(ChatCommand cmd, Supplier<Boolean> unrestrictedWrites, boolean sandboxEnabled,
                              String sessionId, String uid, String memoryAgentId) {
     }
 
@@ -47,7 +65,7 @@ public class AgentxFilesystemResolver {
     private io.agentscope.harness.agent.filesystem.AbstractFilesystem byWorkspace(
             FsContext ctx, EffectiveWorkspace ew) {
         ChatCommand cmd = ctx.cmd();
-        boolean unrestrictedWrites = ctx.unrestrictedWrites();
+        Supplier<Boolean> unrestrictedWrites = ctx.unrestrictedWrites();
         boolean sandboxEnabled = ctx.sandboxEnabled();
         String sessionId = ctx.sessionId();
         String uid = ctx.uid();
@@ -68,7 +86,7 @@ public class AgentxFilesystemResolver {
      */
     private io.agentscope.harness.agent.filesystem.AbstractFilesystem byState(FsContext ctx) {
         ChatCommand cmd = ctx.cmd();
-        boolean unrestrictedWrites = ctx.unrestrictedWrites();
+        Supplier<Boolean> unrestrictedWrites = ctx.unrestrictedWrites();
         boolean sandboxEnabled = ctx.sandboxEnabled();
         String sessionId = ctx.sessionId();
         String uid = ctx.uid();

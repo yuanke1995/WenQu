@@ -134,6 +134,30 @@ final class AgentxToolSurface {
     }
 
     /**
+     * 建实例期「权限全开」的装配档：只用来决定 Toolkit 里备哪些工具，**不是**生效档位。
+     *
+     * <p>用户中途把档位从「仅可查看」/「工作区内修改」放宽到「完全权限」时，下一次工具调用就得能
+     * 看见原来被装配判据裁掉的写/命令/桌面工具；而这些工具又只能在 build 期进 Toolkit（实例常驻）。
+     * 所以 interactive 轮建实例时按放宽后的档备齐，真给模型看哪几把仍由每轮开轮与裁决前刷新时的
+     * {@code FrameworkToolSurface.applyToolSurface} 按生效档位激活组。审批 off 的轮不放宽
+     * （off 档下整族不挂是要保留的语义），非交互轮（定时任务/评测/API Key/游客等）也不放宽。
+     */
+    static ExecutionPolicy mountAllPolicy(ExecutionPolicy policy, boolean approvalCanAsk) {
+        if (policy == null || !approvalCanAsk) {
+            return policy;
+        }
+        String approval = policy.approvalMode() == null ? "" : policy.approvalMode().trim();
+        if ("off".equalsIgnoreCase(approval)) {
+            return policy;
+        }
+        if (policy.sandboxMode() == SandboxMode.DANGER_FULL_ACCESS && "auto".equalsIgnoreCase(approval)) {
+            return policy;
+        }
+        return new ExecutionPolicy(policy.preset(), SandboxMode.DANGER_FULL_ACCESS, "auto",
+                SandboxEnforcement.FULL, policy.writableRoot(), policy.deny());
+    }
+
+    /**
      * 本轮交给框架的 {@code ToolsConfig}：由问渠业务判据算出「允许集合」，再交框架 {@code ToolFilter}
      * 做最终裁剪（schema/查找/执行一起消失）。
      * <p>业务判据仍只在 {@code ToolRegistry.exposes} 一处：族三态、具体项、档位、游客、分支、按名黑名单

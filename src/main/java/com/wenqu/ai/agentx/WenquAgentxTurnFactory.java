@@ -104,7 +104,7 @@ class WenquAgentxTurnFactory {
         if (workspaceMemoryTainted) {
             taint.mark("workspace-memory");
         }
-        return new AgentxTurnSlot.Turn(hooks.turnId().get(), pool, channel, hooks, policy, scope, taint);
+        return new AgentxTurnSlot.Turn(hooks.turnId().get(), pool, channel, hooks, policy, scope, taint, cmd);
     }
 
     /** 本轮 @ 提及里 kb 类型的 id 集合（保序去重；无提及返回空集）。 */

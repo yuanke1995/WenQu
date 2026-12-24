@@ -23,14 +23,16 @@ import com.wenqu.ai.service.websearch.WebSearchTools;
 final class AgentxToolTurnContext implements com.wenqu.ai.agent.tool.ToolTurnContext {
 
         private final AgentxTurnSlot.Turn turn;
+        private final AgentxTurnSlot slot;
         private final ChatCommand cmd;
         private final AgentxTurnSlot.Surface surface;
         private final WenquAgentxTools tools;
 
-        AgentxToolTurnContext(WenquAgentxTools tools, AgentxTurnSlot.Turn turn, ChatCommand cmd,
+        AgentxToolTurnContext(WenquAgentxTools tools, AgentxTurnSlot turnSlot, ChatCommand cmd,
                           AgentxTurnSlot.Surface surface) {
             this.tools = tools;
-            this.turn = turn;
+            this.slot = turnSlot;
+            this.turn = turnSlot.current();
             this.cmd = cmd;
             this.surface = surface;
         }
@@ -97,6 +99,14 @@ final class AgentxToolTurnContext implements com.wenqu.ai.agent.tool.ToolTurnCon
 
         @Override
         public ExecutionPolicy permissionPolicy() {
+            // 脚本子调用不经过主对话轮的工具闸，裁决前同样按会话当前档位对一次源；
+            // 本轮身份不符（已换轮/已收口）时不刷新，沿用本上下文捕获的那一轮策略。
+            if (slot.current() == turn) {
+                ExecutionPolicy fresh = tools.refreshLivePolicy(cmd, slot);
+                if (fresh != null) {
+                    return fresh;
+                }
+            }
             return turn.policy();
         }
 
@@ -155,4 +165,3 @@ final class AgentxToolTurnContext implements com.wenqu.ai.agent.tool.ToolTurnCon
             return result;
         }
     }
-

@@ -330,6 +330,17 @@ public abstract class FrameworkSessionsApiA {
         return features.applyToolSurface(cmd, allowed, policy);
     }
 
+    /** 活轮内工具面：只改内存里的激活集（轮开着时写租约被占，落库会被拒）。 */
+    public List<String> applyToolSurfaceLive(ChatCommand cmd, Set<String> allowed, ExecutionPolicy policy) {
+        return features.applyToolSurfaceLive(cmd, allowed, policy);
+    }
+
+    /** 把工具面写到调用方手里的 AgentState 上（onActing 的 RuntimeContext 里那份活状态）。 */
+    public List<String> applyToolSurfaceToState(io.agentscope.core.state.AgentState state, ChatCommand cmd,
+                                                Set<String> allowed, ExecutionPolicy policy) {
+        return features.applyToolSurfaceToState(state, cmd, allowed, policy);
+    }
+
     /**
      * 手动 /compact：有活实例就地压并写回，没有则排到下一次提问前（实现见 {@link FrameworkCompaction}）。
      */

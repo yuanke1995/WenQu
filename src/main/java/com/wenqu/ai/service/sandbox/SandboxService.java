@@ -1,6 +1,7 @@
 package com.wenqu.ai.service.sandbox;
 
 import java.util.List;
+import java.util.function.Supplier;
 import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.executor.ExecutorRegistry;
@@ -55,8 +56,9 @@ public class SandboxService {
                 sessionWorkspace);
         this.workspaceResolver = resolver;
         this.backendFactory = new SandboxBackendFactory(provider, projectService, resolver);
+        SandboxWorkspaceFsDeps fsDeps = new SandboxWorkspaceFsDeps(configService);
         this.workspaceFsFactory = new SandboxWorkspaceFsFactory(provider, projectService, executorRegistry,
-                turnChanges, resolver, configService);
+                turnChanges, resolver, fsDeps.chatScratch, fsDeps.memoryRouting);
         SandboxContextFactory contextFactory = new SandboxContextFactory(provider, projectService,
                 configService, resolver);
         this.provisionPool = new SandboxProvisionPool(configService, provider, contextFactory);
@@ -150,12 +152,26 @@ public class SandboxService {
         return workspaceFsFactory.frameworkFilesystem(ew, unrestrictedWrites, sandboxReady, memoryAgentId);
     }
 
+    /** 同上，但「是否放开越界写」按调用现取（权限档位中途切换后下一次文件调用即生效）。 */
+    public AbstractFilesystem frameworkFilesystem(EffectiveWorkspace ew, Supplier<Boolean> unrestrictedWrites,
+                                                  boolean sandboxReady, String memoryAgentId) {
+        return workspaceFsFactory.frameworkFilesystem(ew, unrestrictedWrites, sandboxReady, memoryAgentId);
+    }
+
     /**
      * 带智能体记忆域的重载：{@code memoryAgentId} 非空 = 本轮记忆路由到
      * {@code {uid}/agents/{agentId}} 专属根（智能体 memory_mode=专属/叠加，引擎侧已过总闸与三态判定）；
      * 空 = 用户根。
      */
     public AbstractFilesystem frameworkFilesystem(String sessionId, String uid, boolean unrestrictedWrites,
+                                                 boolean sandboxReady, String memoryAgentId) {
+        return workspaceFsFactory.frameworkFilesystem(sessionId, uid, unrestrictedWrites, sandboxReady,
+                memoryAgentId);
+    }
+
+    /** 同上，但「是否放开越界写」按调用现取（权限档位中途切换后下一次文件调用即生效）。 */
+    public AbstractFilesystem frameworkFilesystem(String sessionId, String uid,
+                                                 Supplier<Boolean> unrestrictedWrites,
                                                  boolean sandboxReady, String memoryAgentId) {
         return workspaceFsFactory.frameworkFilesystem(sessionId, uid, unrestrictedWrites, sandboxReady,
                 memoryAgentId);

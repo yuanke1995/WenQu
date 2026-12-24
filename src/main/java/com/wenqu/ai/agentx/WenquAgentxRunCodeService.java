@@ -45,7 +45,7 @@ class WenquAgentxRunCodeService {
         var turn = RunCodeTurn.ofFramework(
                 new FrameworkInput(cmd.getSessionId(), t.turnId(),
                         cmd.getUserId(), new TurnRunBoard(), new HashMap<>(),
-                        t.channel()::emitter, new AgentxToolTurnContext(tools, t, cmd, surface)));
+                        t.channel()::emitter, new AgentxToolTurnContext(tools, slot, cmd, surface)));
         t.hooks().runCode().turn(turn);
         // 「会不会问人」认的是问渠那条审批档（auto/ask/off），不是框架的 PermissionMode：
         // 框架 DEFAULT 下模型直调照样弹卡（那是看得见的逐项确认），但脚本里没有那个卡位。

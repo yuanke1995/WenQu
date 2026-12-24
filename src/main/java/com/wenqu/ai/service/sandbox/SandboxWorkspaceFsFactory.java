@@ -2,6 +2,7 @@ package com.wenqu.ai.service.sandbox;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import com.wenqu.ai.executor.ExecutorRegistry;
 import com.wenqu.ai.model.Project;
 import com.wenqu.ai.model.ProjectRoot;
@@ -9,7 +10,6 @@ import com.wenqu.ai.sandbox.ExecutorFilesystem;
 import com.wenqu.ai.sandbox.ProvisionerSandboxBackend;
 import com.wenqu.ai.sandbox.ProvisionerSandboxFilesystem;
 import com.wenqu.ai.sandbox.ProvisionerSandboxProvider;
-import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.project.EffectiveWorkspace;
 import com.wenqu.ai.service.project.ProjectService;
 import com.wenqu.ai.service.project.ProjectTurnChangesService;
@@ -32,15 +32,15 @@ class SandboxWorkspaceFsFactory {
 
     SandboxWorkspaceFsFactory(ProvisionerSandboxProvider provider, ProjectService projectService,
                               ExecutorRegistry executorRegistry, ProjectTurnChangesService turnChanges,
-                              SandboxWorkspaceResolver resolver, ConfigService configService) {
+                              SandboxWorkspaceResolver resolver, SandboxChatScratch chatScratch,
+                              SandboxMemoryRouting memoryRouting) {
         this.provider = provider;
         this.projectService = projectService;
         this.executorRegistry = executorRegistry;
         this.turnChanges = turnChanges;
         this.resolver = resolver;
-        SandboxPaths paths = new SandboxPaths(configService);
-        this.chatScratch = new SandboxChatScratch(configService, paths);
-        this.memoryRouting = new SandboxMemoryRouting(configService, paths);
+        this.chatScratch = chatScratch;
+        this.memoryRouting = memoryRouting;
     }
 
     AbstractFilesystem chatScratchFilesystem(String sessionId, String uid) {
@@ -57,10 +57,15 @@ class SandboxWorkspaceFsFactory {
 
     /** 不知道本轮装配结果时的取法（技能清单等旁路）：按「沙盒可用」处理，与既有行为一致。 */
     AbstractFilesystem frameworkFilesystem(String sessionId, String uid, boolean unrestrictedWrites) {
-        return frameworkFilesystem(sessionId, uid, unrestrictedWrites, true);
+        return frameworkFilesystem(sessionId, uid, () -> unrestrictedWrites, true);
     }
 
     AbstractFilesystem frameworkFilesystem(String sessionId, String uid, boolean unrestrictedWrites,
+                                           boolean sandboxReady) {
+        return frameworkFilesystem(sessionId, uid, () -> unrestrictedWrites, sandboxReady);
+    }
+
+    AbstractFilesystem frameworkFilesystem(String sessionId, String uid, Supplier<Boolean> unrestrictedWrites,
                                            boolean sandboxReady) {
         return frameworkFilesystem(sessionId, uid, unrestrictedWrites, sandboxReady, null);
     }
@@ -69,6 +74,11 @@ class SandboxWorkspaceFsFactory {
      * 带本轮解析结果的取法（引擎 build 期专用）：ew 与实例键同源，FS 不会和 key/prompt 漂移。
      */
     AbstractFilesystem frameworkFilesystem(EffectiveWorkspace ew, boolean unrestrictedWrites,
+                                           boolean sandboxReady, String memoryAgentId) {
+        return frameworkFilesystem(ew, () -> unrestrictedWrites, sandboxReady, memoryAgentId);
+    }
+
+    AbstractFilesystem frameworkFilesystem(EffectiveWorkspace ew, Supplier<Boolean> unrestrictedWrites,
                                            boolean sandboxReady, String memoryAgentId) {
         if (ew == null) {
             return null;
@@ -102,7 +112,7 @@ class SandboxWorkspaceFsFactory {
     }
 
     private AbstractFilesystem explicitFilesystem(EffectiveWorkspace ew, String sid, String uidOfEw,
-                                                  boolean unrestrictedWrites, String memoryAgentId) {
+                                                  Supplier<Boolean> unrestrictedWrites, String memoryAgentId) {
         if (!projectService.isDirect(projectService.byId(ew.projectId()))) {
             log.warn("[SANDBOX] 工作区未绑定执行后端，文件工具不可用 project={}", ew.projectId());
             return null;
@@ -123,6 +133,11 @@ class SandboxWorkspaceFsFactory {
      * 空 = 用户根。
      */
     AbstractFilesystem frameworkFilesystem(String sessionId, String uid, boolean unrestrictedWrites,
+                                           boolean sandboxReady, String memoryAgentId) {
+        return frameworkFilesystem(sessionId, uid, () -> unrestrictedWrites, sandboxReady, memoryAgentId);
+    }
+
+    AbstractFilesystem frameworkFilesystem(String sessionId, String uid, Supplier<Boolean> unrestrictedWrites,
                                            boolean sandboxReady, String memoryAgentId) {
         if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()) {
             return null;
@@ -157,7 +172,7 @@ class SandboxWorkspaceFsFactory {
         }
     }
 
-    private record LocalFsInput(String sessionId, String uid, boolean unrestrictedWrites,
+    private record LocalFsInput(String sessionId, String uid, Supplier<Boolean> unrestrictedWrites,
                                 boolean sandboxReady, String scopeId, String workdirPath,
                                 String memoryAgentId) {
     }
@@ -165,7 +180,7 @@ class SandboxWorkspaceFsFactory {
     private AbstractFilesystem localOrSandboxFilesystem(LocalFsInput in) {
         String sessionId = in.sessionId();
         String uid = in.uid();
-        boolean unrestrictedWrites = in.unrestrictedWrites();
+        Supplier<Boolean> unrestrictedWrites = in.unrestrictedWrites();
         boolean sandboxReady = in.sandboxReady();
         String scopeId = in.scopeId();
         String workdirPath = in.workdirPath();
@@ -192,14 +207,14 @@ class SandboxWorkspaceFsFactory {
     }
 
     private record CloudFsInput(String scopeId, String workdirPath, String uid,
-                                boolean unrestrictedWrites, String sessionId, String memoryAgentId) {
+                                Supplier<Boolean> unrestrictedWrites, String sessionId, String memoryAgentId) {
     }
 
     private AbstractFilesystem cloudFilesystem(CloudFsInput in) {
         String scopeId = in.scopeId();
         String workdirPath = in.workdirPath();
         String uid = in.uid();
-        boolean unrestrictedWrites = in.unrestrictedWrites();
+        Supplier<Boolean> unrestrictedWrites = in.unrestrictedWrites();
         String sessionId = in.sessionId();
         String memoryAgentId = in.memoryAgentId();
         ProvisionerSandboxBackend backend = new ProvisionerSandboxBackend(
@@ -221,7 +236,7 @@ class SandboxWorkspaceFsFactory {
     }
 
     private ExecutorFilesystem executorFilesystem(String executorId, List<ExecutorFilesystem.Root> roots,
-                                                  boolean unrestrictedWrites, String sessionId, String uid) {
+                                                  Supplier<Boolean> unrestrictedWrites, String sessionId, String uid) {
         // 直连工作区：框架的写类调用带当前轮身份，执行器据此做「改动前捕获」（每轮文件改动）。
         // 供给方调用期读取——文件系统实例可能被框架缓存跨轮复用，不能把 turnId 烘焙进来。
         return new ExecutorFilesystem(

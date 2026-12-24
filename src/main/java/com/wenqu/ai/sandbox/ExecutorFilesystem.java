@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 import com.wenqu.ai.executor.ExecutorRegistry;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.harness.agent.filesystem.model.EditResult;
@@ -45,11 +46,14 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
     private final String executorId;
     private final List<Root> roots;
     private final String primaryPath;
-    /** danger-full-access：不再把路径收束在工作区目录内（执行器按 policy 放开） */
-    private final boolean unrestricted;
+    /**
+     * danger-full-access：不再把路径收束在工作区目录内（执行器按 policy 放开）。
+     * <p>按调用现取而不是建实例时烘焙：用户中途切档后下一次文件/命令调用就得按新档位放开或收紧。
+     */
+    private final Supplier<Boolean> unrestricted;
     private final LocalJournalStorage journalStorage;
     /** 本会话当前轮的 turnId 供给方（调用期读取；实例可能跨轮被缓存，不能烘焙进构造器）。可为 null。 */
-    private final java.util.function.Supplier<String> turnIdSupplier;
+    private final Supplier<String> turnIdSupplier;
     /** 会话 id：命令起进程时带下去，执行器据此把进程记在这条会话头上（后台进程卡）。可为 null。 */
     private final String sessionId;
     /** 归属用户：进程登记带上，执行器按 uid 汇总时避免把同机其他账号的会话带出来。可为 null。 */
@@ -59,23 +63,29 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
     }
 
     public ExecutorFilesystem(ExecutorRegistry registry, String executorId, List<Root> roots, boolean unrestricted,
-                              java.util.function.Supplier<String> turnIdSupplier) {
+                              Supplier<String> turnIdSupplier) {
         this(registry, executorId, roots, unrestricted, turnIdSupplier, null, null);
     }
 
     public ExecutorFilesystem(ExecutorRegistry registry, String executorId, List<Root> roots, boolean unrestricted,
-                              java.util.function.Supplier<String> turnIdSupplier, String sessionId) {
+                              Supplier<String> turnIdSupplier, String sessionId) {
         this(registry, executorId, roots, unrestricted, turnIdSupplier, sessionId, null);
     }
 
     public ExecutorFilesystem(ExecutorRegistry registry, String executorId, List<Root> roots, boolean unrestricted,
-                              java.util.function.Supplier<String> turnIdSupplier, String sessionId, String uid) {
+                              Supplier<String> turnIdSupplier, String sessionId, String uid) {
+        this(registry, executorId, roots, () -> Boolean.valueOf(unrestricted), turnIdSupplier, sessionId, uid);
+    }
+
+    public ExecutorFilesystem(ExecutorRegistry registry, String executorId, List<Root> roots,
+                              Supplier<Boolean> unrestricted,
+                              Supplier<String> turnIdSupplier, String sessionId, String uid) {
         this.registry = Objects.requireNonNull(registry, "registry is required");
         this.executorId = Objects.requireNonNull(executorId, "executorId is required");
         this.roots = roots == null ? List.of() : List.copyOf(roots);
         this.primaryPath = this.roots.stream().filter(Root::primary).map(Root::path).findFirst()
                 .orElse(this.roots.isEmpty() ? "/" : this.roots.get(0).path());
-        this.unrestricted = unrestricted;
+        this.unrestricted = Objects.requireNonNull(unrestricted, "unrestricted is required");
         this.turnIdSupplier = turnIdSupplier;
         this.sessionId = sessionId;
         this.uid = uid;
@@ -134,7 +144,7 @@ public class ExecutorFilesystem extends BaseSandboxFilesystem {
             rs.add(one);
         }
         out.put("roots", rs);
-        out.put("policy", unrestricted ? "danger-full-access" : "workspace-write");
+        out.put("policy", Boolean.TRUE.equals(unrestricted.get()) ? "danger-full-access" : "workspace-write");
         // 后台进程归属：命令起出来的进程要能落回这条会话（执行器按它登记进程组）。
         if (sessionId != null && !sessionId.isBlank()){ out.put("sessionId", sessionId); }
         if (uid != null && !uid.isBlank()){ out.put("uid", uid); }

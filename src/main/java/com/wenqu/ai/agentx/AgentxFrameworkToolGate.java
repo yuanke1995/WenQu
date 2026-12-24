@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.BiConsumer;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.SandboxMode;
 import io.agentscope.core.agent.Agent;
@@ -85,6 +86,8 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
 
     /** 本轮策略；按轮取，故用 Supplier 而不是构造期固定。 */
     private final Supplier<ExecutionPolicy> policySupplier;
+    /** 策略在这一轮 onActing 里刚变过时，把新上下文/工具面同步到 RuntimeContext 的活状态。 */
+    private volatile BiConsumer<AgentState, ExecutionPolicy> stateAligner;
 
     private volatile String turnLabel = "";
 
@@ -135,6 +138,11 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
         this.guestMcpAllow = guestMcpAllow == null ? Set.of() : guestMcpAllow;
     }
 
+    /** 绑定活状态对齐（每轮建实例时由引擎装配；只在策略刚变过的那个 onActing 调用）。 */
+    public void bindStateAligner(BiConsumer<AgentState, ExecutionPolicy> aligner) {
+        this.stateAligner = aligner;
+    }
+
     private final Set<String> guestMcpAllow;
 
     /** 挂上本轮的工具卡记录器（每轮开轮时由引擎调用）。 */
@@ -174,6 +182,7 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
             // 与 permitsWritePath 的 fail-closed 不是一回事——无策略时问渠本身也不收束任何族。
             return next.apply(input);
         }
+        alignActingState(agent, ctx, policy);
 
         List<ToolUseBlock> allowed = new ArrayList<>(calls.size());
         List<ToolUseBlock> denied = new ArrayList<>();
@@ -200,6 +209,16 @@ public final class AgentxFrameworkToolGate implements MiddlewareBase {
         Flux<AgentEvent> deniedFlux = buildDeniedFlux(agent, state, denied, policy);
         if (allowed.isEmpty()){ return deniedFlux; }
         return deniedFlux.concatWith(next.apply(new ActingInput(allowed)));
+    }
+
+    /** 把刚变过的策略对齐到 RuntimeContext 的活 AgentState（工具执行器实际读的那一份）。 */
+    private void alignActingState(Agent agent, RuntimeContext ctx, ExecutionPolicy policy) {
+        AgentState state = RuntimeContext.resolveAgentState(ctx, agent);
+        BiConsumer<AgentState, ExecutionPolicy> aligner = stateAligner;
+        if (state == null || aligner == null) {
+            return;
+        }
+        aligner.accept(state, policy);
     }
 
     /** 被拒的也要有卡：status=error 让界面显示成红色失败，而不是「调了个工具，什么都没发生」。 */

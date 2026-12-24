@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Set;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
+import io.agentscope.core.state.AgentState;
 
 /**
  * 会话相关能力面：工具组激活集、计划模式与计划裁决瞬时状态、手动压缩。
@@ -28,6 +29,15 @@ class FrameworkSessionFeatures {
 
     List<String> applyToolSurface(ChatCommand cmd, Set<String> allowed, ExecutionPolicy policy) {
         return toolSurface.applyToolSurface(cmd, allowed, policy);
+    }
+
+    List<String> applyToolSurfaceLive(ChatCommand cmd, Set<String> allowed, ExecutionPolicy policy) {
+        return toolSurface.applyToolSurfaceLive(cmd, allowed, policy);
+    }
+
+    List<String> applyToolSurfaceToState(AgentState state, ChatCommand cmd, Set<String> allowed,
+                                         ExecutionPolicy policy) {
+        return toolSurface.applyToolSurfaceToState(state, cmd, allowed, policy);
     }
 
     boolean setPlanMode(ChatCommand cmd, boolean on) {

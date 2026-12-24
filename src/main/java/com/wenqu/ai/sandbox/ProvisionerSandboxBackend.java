@@ -65,8 +65,8 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
     private final String workdirPath;
     private final boolean inheritEnv;
     private final boolean createIfMissing;
-    /** 权限档位 danger-full-access：true 时写类工具不再限定在沙盒根目录内（见 writableRoots） */
-    private final boolean unrestrictedWrites;
+    /** 权限档位 danger-full-access：true 时写类工具不再限定在沙盒根目录内（见 writableRoots）；按调用现取 */
+    private final java.util.function.Supplier<Boolean> unrestrictedWrites;
     private final int commandTimeoutSeconds;
     private final int maxOutputBytes;
     /**
@@ -115,8 +115,22 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
             boolean inheritEnv,
             boolean unrestrictedWrites,
             String procTag) {
+        this(provider, threadId, uid, workdirPath, createIfMissing, inheritEnv,
+                () -> unrestrictedWrites, procTag);
+    }
+
+    public ProvisionerSandboxBackend(
+            ProvisionerSandboxProvider provider,
+            String threadId,
+            String uid,
+            String workdirPath,
+            boolean createIfMissing,
+            boolean inheritEnv,
+            java.util.function.Supplier<Boolean> unrestrictedWrites,
+            String procTag) {
         this.provider = provider;
-        this.unrestrictedWrites = unrestrictedWrites;
+        this.unrestrictedWrites = java.util.Objects.requireNonNull(unrestrictedWrites,
+                "unrestrictedWrites is required");
         this.threadId = threadId == null ? "" : threadId.strip();
         if (this.threadId.isEmpty()) {
             throw new IllegalArgumentException("thread_id is required for ProvisionerSandboxBackend");
@@ -158,7 +172,7 @@ public class ProvisionerSandboxBackend implements SandboxFsBackend {
     private List<String> writableRoots() {
         // 全自主档放开到容器根：/home/gem 之下的其它目录（~/.cache、pip 的 site-packages 等）
         // 也在同一个会话级容器里，不是别人碰得到的目录
-        return unrestrictedWrites ? List.of("/") : List.of(userDataRoot);
+        return Boolean.TRUE.equals(unrestrictedWrites.get()) ? List.of("/") : List.of(userDataRoot);
     }
 
     boolean canReadPath(String path) {

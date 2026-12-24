@@ -3,6 +3,7 @@ package com.wenqu.ai.agentx;
 import java.util.List;
 import java.util.Set;
 import org.springframework.ai.tool.ToolCallback;
+import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
@@ -32,16 +33,79 @@ import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
 public final class AgentxTurnSlot {
 
     /**
-     * 本轮的完整落点。字段全是「一轮内不变」的引用，工具每次调用取一份即可；
-     * 不做逐字段 setter，避免出现半轮状态（换轮要么整份换，要么还是上一份）。
+     * 本轮的完整落点。除档位外都是一轮内不变的引用：换轮整份换，不允许逐字段改。
+     * <p>
+     * 档位是唯一的例外：用户中途切档要「下一次工具调用就生效」（与 DSH 同口径），
+     * 所以 {@link #policy} 是 volatile，允许本轮内换一份新的 {@link ExecutionPolicy}；
+     * 执行守卫、工具闸、脚本子调用每次调用现读，下一调用即按新档位判。
      */
-    public record Turn(String turnId,
-                       WenquSourcePool pool,
-                       RunChannel channel,
-                       WenquAgentxTools.TurnHooks hooks,
-                       ExecutionPolicy policy,
-                       KnowledgeRetrievalTool.KbScope scope,
-                       AgentxTaint taint) {
+    public static final class Turn {
+        private final String turnId;
+        private final WenquSourcePool pool;
+        private final RunChannel channel;
+        private final WenquAgentxTools.TurnHooks hooks;
+        private volatile ExecutionPolicy policy;
+        private final KnowledgeRetrievalTool.KbScope scope;
+        private final AgentxTaint taint;
+        private final ChatCommand cmd;
+
+        /** 测试与无命令来源的旧构造（不带 cmd 的轮不可做中途换档）。 */
+        public Turn(String turnId, WenquSourcePool pool, RunChannel channel,
+                    WenquAgentxTools.TurnHooks hooks, ExecutionPolicy policy,
+                    KnowledgeRetrievalTool.KbScope scope, AgentxTaint taint) {
+            this(turnId, pool, channel, hooks, policy, scope, taint, null);
+        }
+
+        public Turn(String turnId, WenquSourcePool pool, RunChannel channel,
+                    WenquAgentxTools.TurnHooks hooks, ExecutionPolicy policy,
+                    KnowledgeRetrievalTool.KbScope scope, AgentxTaint taint, ChatCommand cmd) {
+            this.turnId = turnId;
+            this.pool = pool;
+            this.channel = channel;
+            this.hooks = hooks;
+            this.policy = policy;
+            this.scope = scope;
+            this.taint = taint;
+            this.cmd = cmd;
+        }
+
+        public String turnId() {
+            return turnId;
+        }
+
+        public WenquSourcePool pool() {
+            return pool;
+        }
+
+        public RunChannel channel() {
+            return channel;
+        }
+
+        public WenquAgentxTools.TurnHooks hooks() {
+            return hooks;
+        }
+
+        public ExecutionPolicy policy() {
+            return policy;
+        }
+
+        public KnowledgeRetrievalTool.KbScope scope() {
+            return scope;
+        }
+
+        public AgentxTaint taint() {
+            return taint;
+        }
+
+        /** 建这一轮时的命令：中途换档要按同一份上下文重算策略（档位来源、继承审批档、成员封顶）。 */
+        public ChatCommand cmd() {
+            return cmd;
+        }
+
+        /** 只由 {@link AgentxTurnSlot#switchPolicy} 在本轮开关内调用；volatile 发布给所有工具线程。 */
+        private void updatePolicy(ExecutionPolicy next) {
+            this.policy = next;
+        }
     }
 
     /**
@@ -146,6 +210,23 @@ public final class AgentxTurnSlot {
         this.profile = null;
         this.goalActive = false;
         this.workspaceFallbackNotice = null;
+    }
+
+    /**
+     * 同一轮内换档：只在本轮仍是这一 {@code turnId} 时改（轮已收口或已换轮返回 false）。
+     * <p>
+     * 换的是同一份 {@link Turn} 上的 volatile 字段而不是替换对象——工具闭包与脚本子调用
+     * 捕获的都是这一个对象，替换对象只会让它们继续看旧档位。
+     *
+     * @return true=本轮仍在且档位已按新策略发布；false=这轮已不在（调用方不要再去写框架状态）
+     */
+    public synchronized boolean switchPolicy(String turnId, ExecutionPolicy next) {
+        Turn t = current;
+        if (t == null || next == null || turnId == null || !turnId.equals(t.turnId())) {
+            return false;
+        }
+        t.updatePolicy(next);
+        return true;
     }
 
     /**

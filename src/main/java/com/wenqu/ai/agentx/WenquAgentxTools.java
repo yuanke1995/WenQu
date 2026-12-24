@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
+import com.wenqu.ai.agent.chat.ChatCommand;
+import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.knowledge.KnowledgeRetrievalTool;
 import com.wenqu.ai.util.RequestUser;
@@ -20,21 +22,31 @@ import io.agentscope.core.tool.ToolParam;
 public class WenquAgentxTools extends WenquAgentxToolsApiC {
 
     private final WenquAgentxRunCodeService runCodeService;
+    private final AgentxLivePolicy livePolicy;
 
     public WenquAgentxTools(WenquAgentxBindings bindings, WenquAgentxPolicyService policyService,
                             WenquAgentxPoolFactory poolFactory, WenquAgentxTurnFactory turnFactory,
                             WenquAgentxRunCodeService runCodeService, WenquAgentxCallerSupport callerSupport,
                             WenquAgentxToolMounter mounter, WenquAgentxToolCatalog toolCatalog,
                             WenquAgentxToolSurfaceService surfaceService,
-                            WenquAgentxSubagentService subagentService) {
+                            WenquAgentxSubagentService subagentService, AgentxLivePolicy livePolicy) {
         super(bindings, policyService, poolFactory, turnFactory, runCodeService, callerSupport, mounter,
                 toolCatalog, surfaceService, subagentService);
         this.runCodeService = runCodeService;
+        this.livePolicy = livePolicy;
     }
 
     @PostConstruct
     void bindRunCodeTools() {
         runCodeService.bindTools(this);
+    }
+
+    /**
+     * 工具子调用（run_code 内）裁决前按会话当前档位对齐本轮策略（见 {@link AgentxLivePolicy}）。
+     * <p>主对话轮的工具调用由 {@code AgentxFrameworkToolGate} 刷新；这条是脚本内部子调用那条路。
+     */
+    public ExecutionPolicy refreshLivePolicy(ChatCommand cmd, AgentxTurnSlot slot) {
+        return livePolicy.refresh(cmd, slot);
     }
 
     /**

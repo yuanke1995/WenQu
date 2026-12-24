@@ -46,9 +46,11 @@ class WenquAgentxToolCatalog {
         boolean approvalCanAsk = spec.approvalCanAsk();
         boolean sandboxEnabled = spec.sandboxEnabled();
         boolean mcpEnabled = spec.mcpEnabled();
+        // 备工具按「权限全开」的装配档，真给模型看哪几把仍由每轮/切档时的组激活集按生效档位裁。
+        var mountPolicy = AgentxToolSurface.mountAllPolicy(policy, approvalCanAsk);
         var mc = toolAssembly.mountContext(new com.wenqu.ai.service.agents.ToolAssemblyService.MountRequest(
                 policyService.agentOf(cmd), cmd.getUserId(), cmd.isGuestMode(),
-                cmd.branchTurn(), cmd.getWfDepth(), onDegrade, policy, cmd.getGuestMcpServers(),
+                cmd.branchTurn(), cmd.getWfDepth(), onDegrade, mountPolicy, cmd.getGuestMcpServers(),
                 approvalCanAsk, com.wenqu.ai.agent.tool.TurnProvenance.isDirectHuman(cmd) && !cmd.isPlanMode()));
         // 根会话级放行：子轮/团队成员读到的是用户在父轮那张卡上点的「本次会话都允许」。
         // 在装配期取一次（根 id 在开轮前已落库），工具判定时现读 Redis——中途放行也能立刻生效。

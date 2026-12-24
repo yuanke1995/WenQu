@@ -1,6 +1,8 @@
 package com.wenqu.ai.agentx;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.service.model.ModelRegistryService;
@@ -23,6 +25,7 @@ public class AgentxBuildPrep {
     private final AgentxModelFactory modelFactory;
     private final AgentxPromptContext promptCtx;
     private final AgentxFrameworkInfra infra;
+    private final AgentxLivePolicy livePolicy;
 
     /** 准备结果：三道闸、两份模型、助手清单、两段记忆。 */
     public record Prepared(AgentxStepBudget stepBudget, AgentxRepeatGuard repeatGuard,
@@ -50,10 +53,25 @@ public class AgentxBuildPrep {
         sessions.noteStepBudget(key, stepBudget);
         AgentxRepeatGuard repeatGuard = new AgentxRepeatGuard();
         sessions.noteRepeatGuard(key, repeatGuard);
+        AtomicBoolean policyChanged = new AtomicBoolean(false);
         AgentxFrameworkToolGate toolGate = new AgentxFrameworkToolGate(() -> {
             AgentxTurnSlot.Turn t = slot.current();
-            return t == null ? policy : t.policy();
+            if (t == null) {
+                policyChanged.set(false);
+                return policy;
+            }
+            // 每次真正要做工具裁决之前按会话当前档位刷新（而不是等切换接口来推内存态）。
+            ExecutionPolicy before = t.policy();
+            ExecutionPolicy fresh = livePolicy.refresh(cmd, slot);
+            ExecutionPolicy applied = fresh == null ? t.policy() : fresh;
+            policyChanged.set(!Objects.equals(before, applied));
+            return applied;
         }, cmd.getGuestMcpServers());
+        toolGate.bindStateAligner((state, applied) -> {
+            if (policyChanged.getAndSet(false)) {
+                livePolicy.alignActingState(cmd, slot, state, applied);
+            }
+        });
         sessions.noteFrameworkToolGate(key, toolGate);
         // 子轮只读记忆：执行前拒 memory_save，保留注入与 memory_search/get
         toolGate.denyMemoryWrites(cmd.branchTurn());

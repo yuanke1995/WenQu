@@ -127,7 +127,11 @@ public class AgentxAgentBuilder {
                 .disableAtPathExpansion()
                 // 跨能力按名禁用交给框架 ToolFilter：deny 名单从 ExecutionPolicy 来，build 期直接从
                 // Toolkit 移除（schema/查找/执行一起消失）。三态与具体项仍由问渠业务适配层决定。
-                .toolsConfig(tools.toolsConfig(cmd, policy, toolkit.getToolNames()))
+                // 按「权限全开」的装配档备允许集合（interactive 轮）；真实可见性由组激活集按生效档位裁。
+                // 否则只读档建出来的实例里写工具压根不在 Toolkit，中途放宽档位也只能等下一轮重建实例。
+                .toolsConfig(tools.toolsConfig(cmd,
+                        AgentxToolSurface.mountAllPolicy(policy, AgentxTextUtil.canInteract(cmd)),
+                        toolkit.getToolNames()))
                 // 沙箱与文件系统：**框架接管**。
                 // 关键：框架的工具在 **build 期**绑定文件系统——
                 //   HarnessAgent:2895 `new FilesystemTool(filesystem, pathNormalizer)`

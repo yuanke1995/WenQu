@@ -18,14 +18,15 @@ public class AgentxBuildCore {
 
     public AgentxBuildCore(AgentxEngineDepsA depsA, AgentxEngineDepsB depsB, AgentxEngineDepsC depsC,
                            AgentxEngineCoreShared shared, AgentxEngineCoreModel modelCore,
-                           AgentxWorkspaceSupport workspace, AgentxTurnDefaults defaults) {
+                           AgentxWorkspaceSupport workspace, AgentxTurnDefaults defaults,
+                           AgentxLivePolicy livePolicy) {
         this.toolGuard = new AgentxToolGuard(depsA.tools(), depsA.modelRegistry());
         this.agentScaffold = new AgentxAgentScaffold(depsA.tools(), depsA.sessions(),
                 depsC.goalService(), depsA.sessionService());
         this.modelFactory = new AgentxModelFactory(modelCore.modelConfig(), depsA.modelRegistry(),
                 depsC.usageLedger(), depsA.sessions());
         this.buildPrep = new AgentxBuildPrep(depsA.sessions(), depsA.tools(), modelFactory,
-                workspace.promptCtx(), shared.infra());
+                workspace.promptCtx(), shared.infra(), livePolicy);
         this.agentBuilderFactory = new AgentxAgentBuilder(modelCore.modelConfig(), shared.infra(), depsA.tools(),
                 shared.agentBinding(), modelCore.turnSupport(), depsB.skillRepository(), depsA.artifactService(),
                 workspace.promptCtx(), defaults::turnSeconds, defaults::maxItersForTurn,
