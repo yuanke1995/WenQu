@@ -1,5 +1,5 @@
 <template>
-  <section class="app-card pj-card pj-mem-card">
+  <section class="app-card pj-card pj-agent-card">
     <div class="pj-card-head">
       <button class="pj-card-toggle" type="button"
               :title="agentCollapsed ? '展开工作区智能体' : '收起工作区智能体'"

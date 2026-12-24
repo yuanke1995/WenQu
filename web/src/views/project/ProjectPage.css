@@ -46,7 +46,7 @@
 .pj-card { padding: 0; }
 .pj-dir-card { flex: 1 1 0; min-height: 140px; display: flex; flex-direction: column; overflow: hidden; }
 .pj-files { flex: 1; min-height: 0; overflow: auto; }
-.pj-mem-card { flex: 0 1 auto; max-height: 30%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.pj-mem-card, .pj-agent-card { flex: 0 1 auto; max-height: 30%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .pj-mem-body { flex: 1; min-height: 0; overflow: auto; }
 .pj-card-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 16px; }
 .pj-card-title { margin: 0; font-size: 13.5px; font-weight: 600; }
