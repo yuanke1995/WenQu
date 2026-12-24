@@ -102,6 +102,8 @@ public class AgentxAgentBuilder {
                 // 问渠的会话内技能本来就是当轮要用，加 drafts 只是多一步人工提升。
                 .enableSkillManageTool(io.agentscope.harness.agent.tool.SkillManageConfig.builder()
                         .autoPromote(true)
+                        .mainDir(".wenqu/skills")
+                        .draftsDir(".wenqu/skills/_drafts")
                         .build())
                 .disableDefaultWorkspaceSkills()
                 // 记忆由框架接管：去掉 disableMemoryTools 后框架注册

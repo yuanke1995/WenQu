@@ -92,8 +92,7 @@ public class WenquSkillRepository implements RuntimeContextSkillRepository {
     public static final String SOURCE_WORKSPACE = "workspace";
 
     /** 沙盒工作区技能根（相对沙盒用户数据根）——与框架 {@code skill_manage} 的落点同取一个常量。 */
-    private static final String WORKSPACE_SKILLS_DIR =
-            io.agentscope.harness.agent.tool.SkillManageConfig.DEFAULT_MAIN_DIR;
+    private static final String WORKSPACE_SKILLS_DIR = ".wenqu/skills";
 
     @Override
     public List<AgentSkill> getAllSkills(RuntimeContext context) {
