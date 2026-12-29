@@ -100,9 +100,14 @@ const fileKey = f => (f && (f.id || f.url || f.filename)) || ''
 </script>
 
 <style scoped>
-.dp { display: flex; flex-direction: column; height: 100%; }
+.dp { display: flex; flex-direction: column; height: 100%; max-width: 760px; margin: 0 auto; }
 .dp-sec { padding: 12px 16px 0; }
 .dp-sec:first-child { padding-top: 14px; }
+/* 画布层较宽：入口卡与文件行不再被 420px 窄栏压成一行省略号，操作按钮常显 */
+.dp-entry-name { font-size: 13px; }
+.dp-entry-sub { font-size: 11px; }
+.dp-fname { font-size: 12px; }
+.dp-facts { opacity: 1; }
 .dp-label {
   font-size: 11px;
   color: var(--app-text3);
@@ -201,11 +206,9 @@ const fileKey = f => (f && (f.id || f.url || f.filename)) || ''
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .dp-size { flex: none; font-size: 10px; color: var(--app-text3); }
-.dp-facts { margin-left: auto; flex: none; display: inline-flex; gap: 10px; opacity: 0; transition: opacity .12s; }
-.dp-facts a { color: var(--app-text3); font-size: 10.5px; text-decoration: none; }
-.dp-facts a:hover { color: var(--app-accent); }
-.dp-row:hover .dp-facts { opacity: 1; }
-@media (hover: none) { .dp-facts { opacity: 1; } }
+.dp-facts { margin-left: auto; flex: none; display: inline-flex; gap: 10px; }
+.dp-facts a { color: var(--app-accent); font-size: 10.5px; text-decoration: none; }
+.dp-facts a:hover { text-decoration: underline; }
 
 .dp-foot {
   margin-top: auto;

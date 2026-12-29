@@ -77,10 +77,11 @@
                   @close="set('goalViewerOpen', false)"
                   @action="store.onGoalViewerAction" @jump="store.jumpToGoalTurn" />
 
-      <!-- 交付抽屉：与目标过程抽屉同款（右侧 420px）。卡片 / 目标条 / 终态卡三处都落到这里，
-           关掉仍回到对话原位；清单分组与批量动作只在面板里出现。 -->
-      <a-drawer :open="store.deliveryOpen" placement="right" :width="420"
-                :body-style="{ padding: '0' }" :title="store.deliveryTarget ? store.deliveryTarget.name : '交付包'"
+      <!-- 交付画布：产物不再挤在 368px 右坞，展开为 860px 画布层覆盖对话区；
+           内容仍由同一份 DeliveryPanel 渲染（清单分组、预览/下载判据不另起一套）。 -->
+      <a-drawer :open="store.deliveryOpen" placement="right" :width="'min(860px, calc(100vw - 80px))'"
+                :body-style="{ padding: '0', background: 'var(--app-canvas)' }"
+                :title="store.deliveryTarget ? store.deliveryTarget.name : '交付包'"
                 @close="set('deliveryOpen', false)">
         <DeliveryPanel :delivery="store.deliveryTarget" @zip="store.downloadDeliveryZip" />
       </a-drawer>

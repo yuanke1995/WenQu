@@ -65,13 +65,8 @@ description: 问渠三仓（wenqu / dynamic-form / dynamic-form-vue）开发规�
 
 ## 用户可见文案规范
 
-界面上的字只服务「不出错」，不承担教学。改文案按下述口径：
+文案详细程度、表单信息披露方式、触控热区与视觉风格**不预设全局禁令**，随各期改版方案与效果图拍板（可用 `ui-ux-pro-max` 的通用 UX/无障碍准则作候选与查漏）。以下仅保留与具体改版无关的稳定口径：
 
-- **不写解释型旁注**：解释这是什么、为什么这样设计、建议怎么用、在哪显示、默认值怎么继承——一律删。判定标准：删掉后用户仍能正确操作。只保留四类：
-  1. 硬约束：格式、数量上限、不可恢复、不可修改；
-  2. 失败与安全警告：会丢数据、解析失败、链接即凭据；
-  3. 状态与结果：加载中 / 已停止 / 失败原因；
-  4. 不写会选错的语义：`留空=跟随默认`、`0=不限`、`不选则检索不到内容`。
 - **用户可见文案禁用开发术语**，一律换日常说法：
 
   | 术语 | 用户侧说法 |
@@ -92,7 +87,7 @@ description: 问渠三仓（wenqu / dynamic-form / dynamic-form-vue）开发规�
   代码注释、README、对外对接文档（ApiDocsPage）不受此限；接口路径等字段值原样保留。
 - **落点要一起改**：前端 `hint/desc/sub/tip/note/foot` 与 `title/tooltip/placeholder`、toast/弹窗；`config-schema.json` 的 `title/note/tips/editable`（设置页问号说明）；后端 `BizException` 等会弹给用户的报错。
 - **平台侧服务不写「本地/自建/localhost」**：统一「平台内置XX服务」；「本地」仅限开发注释与部署方文档。
-- **提交前自检**：搜 `fail-loud|provisioner|embedding|topK|GraphRAG|DSL|cron|webhook|LLM`（前端 + `config-schema.json` + `BizException`），再搜单段 20 字以上可见长句；命中逐条判断是「约束」还是「旁注」。
+- **提交前自检**：搜 `fail-loud|provisioner|embedding|topK|GraphRAG|DSL|cron|webhook|LLM`（前端 + `config-schema.json` + `BizException`），确认用户可见文案不含开发术语。
 
 ## 工具说明（模型可见文案）
 

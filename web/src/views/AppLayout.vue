@@ -10,9 +10,68 @@
          那里的会话行与操作与抽屉同源 store、同一组接口，但形态是移动的——不让 PC 抽屉
          出现在 H5 里（横屏时它还会以常驻栏形态直接摊在左侧）。 -->
     <aside v-if="!mobileShell" class="side" :class="{ collapsed: collapsed && !isNarrow, open: sideOpen }">
+      <!-- 图标轨：品牌 + 对话入口 + 主导航（图标）+ 收起。常驻不收起；面板收起后它仍在 -->
+      <div class="rail">
+        <a-tooltip title="问渠" placement="right"><BrandMark :size="26" class="rail-logo" data-brand-anchor /></a-tooltip>
+        <a-tooltip title="问答" placement="right">
+          <button class="rail-btn" :class="{ active: route.path === '/chat' }" aria-label="问答" @click="router.push('/chat')">
+            <message-outlined />
+          </button>
+        </a-tooltip>
+        <!-- 折叠态补回面板里被隐藏的三个入口：新建对话、搜索会话、配置引导 -->
+        <a-tooltip v-if="collapsed" title="新建对话" placement="right">
+          <button class="rail-btn" aria-label="新建对话" @click="newChat()"><plus-outlined /></button>
+        </a-tooltip>
+        <a-tooltip v-if="collapsed" :title="'搜索会话（' + shortcutLabel() + '）'" placement="right">
+          <button class="rail-btn" :aria-label="'搜索会话（' + shortcutLabel() + '）'" @click="openPalette"><search-outlined /></button>
+        </a-tooltip>
+        <a-tooltip v-if="collapsed && guideVisible" :title="guideEntryTitle" placement="right">
+          <button class="rail-btn" :aria-label="guideEntryTitle" @click="guideOpen = true">
+            <compass-outlined />
+            <i v-if="pendingCount > 0" class="rail-dot"></i>
+          </button>
+        </a-tooltip>
+        <a-tooltip v-for="m in railMenus" :key="m.id" :title="menuTitle(m)" placement="right">
+          <button class="rail-btn" :class="{ active: isActive(m.path) }" :aria-label="menuTitle(m)"
+                  @click="router.push(m.path)">
+            <component :is="iconOf(m.icon)" />
+            <i v-if="menuPending(m) || menuMuted(m)" class="rail-dot"></i>
+            <span v-if="railBadge(m)" class="rail-badge">{{ railBadge(m) }}</span>
+          </button>
+        </a-tooltip>
+        <div class="rail-sp"></div>
+        <a-tooltip v-if="collapsed" :title="themeState === 'dark' ? '切换到亮色主题' : '切换到暗色主题'" placement="right">
+          <button class="rail-btn" :aria-label="themeState === 'dark' ? '切换到亮色主题' : '切换到暗色主题'" @click="toggleTheme">
+            <svg v-if="themeState === 'dark'" class="theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41-1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+            </svg>
+            <svg v-else class="theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+        </a-tooltip>
+        <!-- 折叠按钮与头像之间留一段空白 + 分隔线，避免点折叠时误点个人设置；
+             动画的 180ms 内禁用折叠按钮，防止宽度过渡期间热区漂移导致误触 -->
+        <div v-if="collapsed" class="rail-sep" aria-hidden="true"></div>
+        <a-tooltip :title="collapsed ? '展开导航' : '收起导航'" placement="right">
+          <button class="rail-btn rail-fold" :class="{ busy: foldBusy }" :disabled="foldBusy"
+                  :aria-label="collapsed ? '展开导航' : '收起导航'" @click="toggleFold">
+            <right-outlined v-if="collapsed" />
+            <left-outlined v-else />
+          </button>
+        </a-tooltip>
+        <a-tooltip v-if="collapsed" title="个人设置" placement="right">
+          <button class="rail-av" aria-label="个人设置" @click="goProfile">
+            <UserAvatar :avatar="userAvatar" :name="userName" :size="26" />
+          </button>
+        </a-tooltip>
+      </div>
+
+      <!-- 导航面板：工作区 / 新建对话 / 会话搜索 / 会话树 / 侧栏编辑。收起时整块隐藏（rail 仍在） -->
+      <div class="side-panel">
       <div class="side-logo">
-        <BrandMark v-if="!collapsed" :size="24" data-brand-anchor />
-        <span v-if="!collapsed" class="logo-name">问渠</span>
+        <span v-if="!collapsed" class="logo-name">导航</span>
         <!-- 侧栏的「形态操作」组：编辑 + 折叠，用容器整体靠右（.side-logo-ops margin-left:auto）。
              必须成组包起来，而不是各自 margin-left:auto —— 后者只推走了折叠按钮，
              编辑按钮留在「问渠」旁、像品牌名的后缀。成组后两者真正相邻且不与品牌名抢位。
@@ -40,11 +99,6 @@
             <check-outlined v-else-if="navEditing" />
             <unordered-list-outlined v-else />
           </button>
-          <button class="app-icon-btn fold" :class="{ 'slot-hidden': navEditing && !collapsed }"
-                  :title="collapsed ? '展开侧边栏' : '折叠侧边栏'" @click="toggleFold">
-            <BrandMark v-if="collapsed" :size="24" data-brand-anchor />
-            <menu-fold-outlined v-else />
-          </button>
         </div>
       </div>
 
@@ -58,18 +112,14 @@
           <plus-outlined />
           <span v-if="!collapsed">新建对话</span>
         </button>
-        <!-- 导航数据源：编辑态取 navEditRows（my-layout 的**全集**，含被自己隐藏的），
-             非编辑态取 navMenus（/auth/me，已剔除 hidden 的实际渲染集）。
-             两者不能混用 —— 用 navMenus 渲染编辑行会让「已隐藏项」从清单里消失，
-             开关再也打不回来。
-             renderAs：sidebar=可点入口；group=分组标题（不可点）；tab=页内 Tab（宿主页渲染，
-             不进侧栏）；hidden=纯权限容器（任何 UI 不渲染）。
-             待配置 tag：/chat=聊天模型或默认模型未就绪、/knowledge=向量模型未就绪（tooltip 列缺失项） -->
-        <template v-for="m in (showNavEditor ? navEditRows : navMenus)" :key="m.id">
+        <!-- 常规导航入口在左侧图标轨（.rail）里；面板内只剩编辑态行
+             （编辑态取 navEditRows——全集含被隐藏项，否则隐藏项再也打不回来）。
+             renderAs：sidebar=可点入口；group=分组标题；tab=页内 Tab；hidden=纯权限容器。 -->
+        <template v-if="showNavEditor">
+        <template v-for="m in navEditRows" :key="m.id">
           <!-- 编辑态：整行是编辑控件（拖拽把手 + 显隐开关），不再是导航按钮。
                data-id 是 FLIP 量位置与落点判定的唯一依据，必须挂在行根元素上。 -->
-          <div v-if="showNavEditor"
-               class="nav-edit-row"
+          <div class="nav-edit-row"
                :data-id="m.id"
                :class="{ off: m.hidden, dragging: editDragId === m.id }"
                @pointerdown="onEditPointerDown(m.id, $event)">
@@ -77,20 +127,9 @@
             <component :is="iconOf(m.icon)" class="nav-edit-ic" />
             <span class="nav-edit-name">{{ m.name }}</span>
             <a-switch size="small" :checked="!m.hidden"
-                       @pointerdown.stop @click.stop @change="toggleHidden(m.id, $event)" />
+                      @pointerdown.stop @click.stop @change="toggleHidden(m.id, $event)" />
           </div>
-          <div v-else-if="m.renderAs === 'group'" class="nav-group">{{ m.name }}</div>
-          <button v-else class="nav-item"
-                  :class="{ active: isActive(m.path) }" :title="menuTitle(m)" @click="router.push(m.path)">
-            <component :is="iconOf(m.icon)" />
-            <span v-if="!collapsed">{{ m.name }}</span>
-            <span v-if="!collapsed && m.path === '/tenants' && tenantPending > 0" class="nav-pending-badge">{{ tenantPending }}</span>
-            <!-- 市场：可更新计数红点（安装/更新后由市场页失效，不做轮询） -->
-            <span v-if="!collapsed && m.path === '/market' && marketUpdateCount > 0" class="nav-pending-badge">{{ marketUpdateCount }}</span>
-            <span v-if="!collapsed && menuPending(m)" class="app-pill nav-pending">待配置</span>
-            <span v-if="!collapsed && menuMuted(m)" class="app-pill nav-muted">未启用</span>
-            <i v-if="menuPending(m)" class="nav-dot"></i>
-          </button>
+        </template>
         </template>
 
         <!-- 配置引导入口（导航组末尾——辅助层功能不占 logo 下的黄金位，必配的醒目性
@@ -129,7 +168,12 @@
            搜索框在「任务 / 工作区」两个分区之上：它过滤的是整棵会话树，不是某一个工作区。 -->
       <div v-if="!collapsed" class="sess-search-wrap">
         <search-outlined class="sess-search-ic" />
-        <input ref="searchInputRef" v-model="searchKw" class="sess-search" placeholder="搜索会话…" @input="onSearchInput" />
+        <input ref="searchInputRef" v-model="searchKw" class="sess-search" :placeholder="'搜索会话… ' + shortcutLabel()"
+               @input="onSearchInput" />
+        <button class="sess-search-pal" type="button" :title="'打开命令面板（' + shortcutLabel() + '）'"
+                :aria-label="'打开命令面板（' + shortcutLabel() + '）'" @click="openPalette">
+          <search-outlined />
+        </button>
         <button v-if="searchKw" class="sess-search-clear" title="清除搜索" @click="clearSearch"><close-outlined /></button>
       </div>
 
@@ -236,6 +280,7 @@
 
       <!-- 侧栏底部（个人入口 / 通知铃铛 / 主题 / 退出）：见 ./layout/SidebarFoot.vue -->
       <SidebarFoot @profile="goProfile" @logout="doLogout" @notif-center="goNotifCenter" @notif-settings="goNotifSettings" />
+      </div><!-- /side-panel -->
     </aside>
 
     <!-- 配置引导抽屉：常驻入口点开，清单含向量模型项（scope=all）；跳转前由组件 emit close 关闭 -->
@@ -274,6 +319,36 @@
       <!-- 新租户首登引导：只在 /chat、只对非 default 租户的管理员、五项全按真实数据判定 -->
       <TenantOnboardingCard />
       <div class="main-body">
+        <!-- 统一命令面板（⌘K / Ctrl+K）：入口复用侧栏搜索与 navMenus 真源，不另建菜单表 -->
+        <teleport to="body">
+          <div v-if="paletteOpen" class="cmd-pal" @keydown="onPaletteKeydown">
+            <div class="cmd-backdrop" @click="paletteOpen = false"></div>
+            <div class="cmd-box" role="dialog" aria-modal="true" aria-label="快速查找与操作">
+              <div class="cmd-input-row">
+                <search-outlined class="cmd-ic" />
+                <input ref="paletteInputRef" v-model="paletteQuery" class="cmd-input"
+                       placeholder="搜索会话、页面，或执行操作…" aria-label="搜索会话、页面或操作" />
+                <kbd>Esc</kbd>
+              </div>
+              <div ref="paletteListRef" class="cmd-list">
+                <template v-for="g in paletteGroups" :key="g.key">
+                  <div v-if="g.rows.length" class="cmd-group">{{ g.label }}</div>
+                  <button v-for="r in g.rows" :key="r.key" type="button" class="cmd-row"
+                          :class="{ hi: paletteRowHi(r.key) }"
+                          @mousemove="paletteHi = paletteIndexOf(r.key)"
+                          @click="runPaletteRow(r)">
+                    <component :is="r.icon" class="cmd-row-ic" />
+                    <span class="cmd-row-t">{{ r.name }}</span>
+                    <span v-if="r.sub" class="cmd-row-s">{{ r.sub }}</span>
+                    <kbd v-if="r.kbd" class="cmd-kbd">{{ r.kbd }}</kbd>
+                  </button>
+                </template>
+                <div v-if="!paletteFlat.length" class="cmd-empty">没有匹配的会话或操作</div>
+              </div>
+              <div class="cmd-foot"><span>↑↓ 选择</span><span>Enter 打开</span><span>Esc 关闭</span></div>
+            </div>
+          </div>
+        </teleport>
         <DesktopOnlyGuard v-if="isNarrow || mobileShell" :path="route.path">
           <router-view />
         </DesktopOnlyGuard>
@@ -307,7 +382,7 @@ import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 
 import { useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import { PlusOutlined, MessageOutlined, RobotOutlined, FolderOutlined, BarChartOutlined, SettingOutlined, ExperimentOutlined,
-         MenuFoldOutlined, TeamOutlined, CompassOutlined,
+         TeamOutlined, CompassOutlined, LeftOutlined,
          LogoutOutlined, UserOutlined, DatabaseOutlined, SafetyOutlined, AppstoreOutlined, FileOutlined,
          FileTextOutlined, SearchOutlined, CloseOutlined, PushpinOutlined, MoreOutlined, EditOutlined, StarFilled, StarOutlined,
          CheckOutlined, CheckSquareOutlined, QuestionCircleOutlined, PieChartOutlined, ShareAltOutlined,
@@ -325,6 +400,7 @@ import { sessionStore, loadSessions, loadTasks, loadSpaceMore, collapseSpace, re
          chatStreams, procSessions, startProcBadgePoll, stopProcBadgePoll, startSessionTabSync, stopSessionTabSync, resetSessionStore } from './store'
 import { isNarrow, mobileShell } from '../h5/mobile'
 import BrandMark from '../components/BrandMark.vue'
+import UserAvatar from '../components/UserAvatar.vue'
 import HelpFab from '../components/HelpFab.vue'
 import MobileTopBar from '../h5/MobileTopBar.vue'
 import NetBanner from '../components/NetBanner.vue'
@@ -390,6 +466,14 @@ const ICONS = {
 const iconOf = name => ICONS[name] || FileOutlined
 // ensureAuth 填充的是模块级缓存（非响应式），故挂载后显式赋值
 const navMenus = ref([])
+// 图标轨：只渲染可点的 sidebar 菜单（group 是无入口的分组标题，不进轨）
+const railMenus = computed(() => (navMenus.value || []).filter(m => m && m.renderAs !== 'group' && m.path))
+// 轨道上的计数角标沿用原侧栏口径（租户待开通 / 市场可更新），避免状态在折叠后消失
+const railBadge = m => {
+  if (m.path === '/tenants') return tenantPending.value || 0
+  if (m.path === '/market') return marketUpdateCount.value || 0
+  return 0
+}
 
 /**
  * 菜单树 → 侧栏可见项。挂载首拉与保存后重拉共用这一份，避免两处 filter 各写一遍。
@@ -437,6 +521,7 @@ const clearSearch = () => {
 }
 onUnmounted(() => {
   clearTimeout(searchTimer)
+  clearTimeout(foldTimer)
   stopSessionTabSync()
   stopProcBadgePoll()
 })
@@ -448,7 +533,14 @@ const tree = useSidebarTree({ searchKw })
 // 侧栏折叠：收起时顺带结束侧栏编辑（折叠是用户明确表示「收起这列」，编辑态跟着一起结束）。
 // 不这么做的话，编辑行/操作条只判 navEditing 不判 collapsed，会挤进 56px 图标条——
 // 带文字和开关的行在图标条里必然溢出。未保存的草稿直接丢弃，语义同「点编辑按钮退出」。
+// 宽度过渡 180ms 内锁住折叠按钮：动画期间头像/折叠热区都在移动，连点或抬手偏移极易误点个人设置
+const foldBusy = ref(false)
+let foldTimer = null
 function toggleFold () {
+  if (foldBusy.value) return
+  foldBusy.value = true
+  clearTimeout(foldTimer)
+  foldTimer = setTimeout(() => { foldBusy.value = false }, 200)
   collapsed.value = !collapsed.value
   try { localStorage.setItem(STORAGE_KEYS.SIDEBAR_COLLAPSED, collapsed.value ? '1' : '0') } catch (e) { /* 忽略：本次会话内仍然可用 */ }
   if (collapsed.value) navEdit.exitNavEdit()
@@ -500,6 +592,91 @@ const openSideSearch = () => {
   sideOpen.value = true
   setTimeout(() => searchInputRef.value && searchInputRef.value.focus(), 260)
 }
+
+// ==================== 统一命令面板（⌘K / Ctrl+K） ====================
+// 候选取自现有真源：会话树 = sessionStore.list（与侧栏一致），页面 = navMenus，操作 = 已有动作。
+// 不另抄一份菜单表、不另造一套筛选语义；输入框的 /、# 候选面板仍归 useCommandPanels，两者不冲突。
+const paletteOpen = ref(false)
+const paletteQuery = ref('')
+const paletteHi = ref(0)
+const paletteInputRef = ref(/** @type {any} */ (null))
+const paletteListRef = ref(/** @type {any} */ (null))
+const isMacLike = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || '')
+const shortcutLabel = () => isMacLike() ? '⌘ K' : 'Ctrl K'
+
+const paletteActions = computed(() => [
+  { key: 'act-new', group: '操作', name: '新建对话', sub: '开一段空白会话', icon: PlusOutlined, kbd: '',
+    run: () => newChat() },
+  { key: 'act-search', group: '操作', name: '搜索会话', sub: '按标题或内容找', icon: SearchOutlined, kbd: '',
+    run: () => openSideSearch() },
+  { key: 'act-theme', group: '操作', name: themeState.value === 'dark' ? '切换到亮色主题' : '切换到暗色主题',
+    sub: '', icon: SettingOutlined, kbd: '', run: () => toggleTheme() },
+  { key: 'act-profile', group: '操作', name: '个人设置', sub: '', icon: UserOutlined, kbd: '',
+    run: () => goProfile() },
+  ...(railMenus.value || []).map(m => ({
+    key: 'nav-' + m.id, group: '页面', name: m.name, sub: '', icon: iconOf(m.icon), kbd: '',
+    run: () => router.push(m.path)
+  })),
+  ...(() => {
+    const seen = new Set()
+    return (tree.allVisibleSessions.value || []).filter(s => {
+      if (!s || !s.id || seen.has(s.id)) return false
+      seen.add(s.id)
+      return true
+    }).slice(0, 80).map(s => ({
+      key: 'sess-' + s.id, group: '会话', name: s.title || '新对话', sub: '',
+      icon: MessageOutlined, kbd: '', run: () => openSession(s.id)
+    }))
+  })()
+])
+const paletteFiltered = computed(() => {
+  const q = paletteQuery.value.trim().toLowerCase()
+  const rows = q ? paletteActions.value.filter(r =>
+    (r.name || '').toLowerCase().includes(q) || (r.sub || '').toLowerCase().includes(q)) : paletteActions.value
+  // 操作与页面排在会话前面：空查询时先看到能做什么，会话按最近顺序接在后面
+  return [...rows.filter(r => r.group === '操作'), ...rows.filter(r => r.group === '页面'),
+    ...rows.filter(r => r.group === '会话').slice(0, 12)]
+})
+const paletteFlat = computed(() => paletteFiltered.value)
+const paletteIndexOf = key => paletteFlat.value.findIndex(r => r.key === key)
+const paletteGroups = computed(() => ['操作', '页面', '会话'].map(label => ({
+  key: label, label, rows: paletteFlat.value.filter(r => r.group === label)
+})))
+const paletteRowHi = key => paletteFlat.value[paletteHi.value]?.key === key
+const openPalette = () => {
+  if (paletteOpen.value) return
+  paletteOpen.value = true
+  paletteQuery.value = ''
+  paletteHi.value = 0
+  nextTick(() => paletteInputRef.value?.focus?.())
+}
+const closePalette = () => { paletteOpen.value = false }
+const runPaletteRow = r => {
+  closePalette()
+  r?.run?.()
+}
+const onPaletteKeydown = e => {
+  const n = paletteFlat.value.length
+  if (e.key === 'Escape') { e.preventDefault(); closePalette(); return }
+  if (e.key === 'ArrowDown' && n) { e.preventDefault(); paletteHi.value = (paletteHi.value + 1) % n; return }
+  if (e.key === 'ArrowUp' && n) { e.preventDefault(); paletteHi.value = (paletteHi.value - 1 + n) % n; return }
+  if (e.key === 'Enter') {
+    const r = paletteFlat.value[paletteHi.value]
+    if (r) { e.preventDefault(); runPaletteRow(r) }
+  }
+}
+const onPaletteHotkey = e => {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || (e.key !== 'k' && e.key !== 'K')) return
+  e.preventDefault()
+  if (paletteOpen.value) closePalette()
+  else openPalette()
+}
+onMounted(() => window.addEventListener('keydown', onPaletteHotkey))
+onUnmounted(() => window.removeEventListener('keydown', onPaletteHotkey))
+watch(paletteQuery, () => {
+  paletteHi.value = 0
+  nextTick(() => { if (paletteListRef.value) paletteListRef.value.scrollTop = 0 })
+})
 
 // 导航跳转。**仅窄屏**在 /chat 内切换会话时用 replace：
 // 手机返回键是主导航，若每次切换会话都 push，A→B→C 连点三次后要按 3 次返回才能离开对话页。

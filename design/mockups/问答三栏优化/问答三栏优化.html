@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>问渠 2.0 · 问答主页面三栏优化对比稿</title>
+<style>
+:root{
+  --bg:#f4f6f9; --panel:#fff; --panel2:#fafbfc; --panel3:#f2f4f7;
+  --border:#e6e9ed; --border2:#d8dde3;
+  --ink:#1f2329; --muted:#5f6570; --faint:#98a0aa;
+  --accent:#2e6be6; --accent-weak:#eef4ff; --accent-border:#c9dbfb;
+  --ok:#3b8f4e; --ok-weak:#eaf5ec;
+  --warn:#a3691b; --warn-weak:#faf3e6; --warn-border:#f0dfb6;
+  --danger:#cf1322; --danger-weak:#fff2f0;
+  --radius:10px; --shadow:0 18px 50px rgba(16,24,40,.12); --shadow-sm:0 2px 8px rgba(16,24,40,.06);
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.7 var(--font);-webkit-font-smoothing:antialiased}
+button{font-family:var(--font)}
+.report{max-width:1400px;margin:28px auto 64px;background:var(--panel);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.cover{padding:44px 52px 34px;background:linear-gradient(180deg,#fbfcff 0%,#fff 100%);border-bottom:1px solid var(--border)}
+.eyebrow{font:10.5px/1 var(--mono);letter-spacing:.16em;color:var(--accent);text-transform:uppercase}
+.cover h1{margin:14px 0 0;font-size:32px;line-height:1.28;letter-spacing:-.02em;font-weight:700}
+.cover h1 em{font-style:normal;color:var(--accent)}
+.lede{max-width:1020px;margin:16px 0 0;color:var(--muted);font-size:13.5px;line-height:1.85}
+.lede b{color:var(--ink)}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.meta-chip{font-size:11.5px;color:var(--muted);border:1px solid var(--border);background:#fff;border-radius:999px;padding:4px 11px}
+.meta-chip b{color:var(--ink);font-weight:600}
+
+/* 控制条 */
+.controls{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:12px 52px;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+.ctrl-group{display:flex;align-items:center;gap:6px}
+.ctrl-label{font-size:11.5px;color:var(--faint);margin-right:4px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;background:var(--panel2);padding:2px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--muted);font-size:12px;padding:5px 12px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:#fff;color:var(--accent);font-weight:600;box-shadow:0 1px 3px rgba(16,24,40,.08)}
+.hint-hotkey{margin-left:auto;font-size:11.5px;color:var(--faint)}
+.hint-hotkey kbd{font:11px var(--mono);background:var(--panel3);border:1px solid var(--border);border-radius:4px;padding:1px 5px;color:var(--muted)}
+
+.section{padding:36px 52px;border-bottom:1px solid var(--border)}
+.section:last-child{border-bottom:0}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.sec-no{font:10.5px/1 var(--mono);letter-spacing:.12em;color:var(--accent);padding-bottom:4px}
+.sec-head h2{margin:0;font-size:21px;letter-spacing:-.015em;font-weight:650}
+.sec-head p{margin:0 0 2px auto;font-size:11.5px;color:var(--faint)}
+.sec-lede{max-width:1100px;margin:-6px 0 22px;font-size:13px;line-height:1.8;color:var(--muted)}
+.sec-lede b{color:var(--ink)}
+
+/* 对比舞台 */
+.stage{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.stage.single{grid-template-columns:1fr}
+.frame-card{border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--panel2);box-shadow:var(--shadow-sm)}
+.frame-head{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--border)}
+.frame-head .tag{font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:5px}
+.tag.before{background:var(--panel3);color:var(--muted);border:1px solid var(--border)}
+.tag.after{background:var(--accent-weak);color:var(--accent);border:1px solid var(--accent-border)}
+.frame-head .fname{font-size:12.5px;font-weight:600}
+.frame-head .fmeta{margin-left:auto;font:11px var(--mono);color:var(--faint)}
+.frame-viewport{overflow:auto;background:var(--bg);padding:10px;display:flex;justify-content:center}
+.stage.single .frame-viewport{justify-content:flex-start}
+
+/* ===== 模拟问渠三栏（1440 基准，缩放显示） ===== */
+.app{width:1440px;height:720px;display:flex;flex:none;background:#fff;border:1px solid var(--border2);border-radius:10px;overflow:hidden;position:relative;transform-origin:top center;--rp-w:420px}
+.app.old{--rp-w:420px}
+.app.new{--rp-w:360px}
+/* 侧栏 */
+.side{width:232px;flex:none;background:#fafbfc;border-right:1px solid var(--border);display:flex;flex-direction:column;font-size:12.5px}
+.side-logo{height:52px;display:flex;align-items:center;gap:8px;padding:0 15px;border-bottom:1px solid var(--border);font-weight:650;font-size:14px}
+.logo-mark{width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,#2e6be6,#5b8cf0);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+.side-sec{padding:14px 12px 6px;font-size:10.5px;color:var(--faint);letter-spacing:.04em}
+.nav-item{display:flex;align-items:center;gap:9px;height:32px;padding:0 10px;border-radius:7px;color:var(--muted);cursor:pointer}
+.nav-item.on{background:var(--accent-weak);color:var(--accent);font-weight:600}
+.nav-ic{width:16px;text-align:center;font-size:13px;opacity:.8}
+.sess-list{margin-top:8px;display:flex;flex-direction:column;gap:2px;padding:0 8px;overflow:hidden}
+.sess-item{height:30px;display:flex;align-items:center;gap:7px;padding:0 9px;border-radius:6px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sess-item.on{background:#eef1f6;color:var(--ink);font-weight:500}
+.sess-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.side-foot{margin-top:auto;padding:12px;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;color:var(--muted)}
+.avatar{width:24px;height:24px;border-radius:50%;background:#dbe6fb;color:var(--accent);display:grid;place-items:center;font-size:11px;font-weight:600}
+
+/* 中间列 */
+.chat2{flex:1;min-width:0;display:flex;position:relative;background:#fff}
+.chat-col{flex:1;min-width:0;display:flex;flex-direction:column}
+.chat-head{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--border)}
+.chat-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.head-ws{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border:1px solid var(--border);border-radius:999px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.head-actions{margin-left:auto;display:flex;align-items:center;gap:4px}
+.icon-btn{width:28px;height:28px;border:0;background:transparent;border-radius:7px;color:var(--muted);display:grid;place-items:center;cursor:pointer;font-size:13px}
+.icon-btn:hover{background:var(--panel3);color:var(--ink)}
+.ghost-pill{height:28px;padding:0 10px;border:0;background:transparent;border-radius:999px;color:var(--muted);font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+.ghost-pill:hover{background:#f2f3f5;color:var(--ink)}
+.ghost-pill.lit{color:var(--ink);font-weight:500}
+.head-status{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:0;background:transparent;border-radius:999px;color:var(--ink);font-size:12px;cursor:pointer}
+.head-status .dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+
+.messages{flex:1;min-height:0;overflow:hidden;padding:24px 40px 10px;position:relative}
+.msg-inner{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.q-row{display:flex;justify-content:flex-end}
+.q-bubble{max-width:72%;background:#f0f5ff;border:1px solid #dce8ff;border-radius:12px 12px 3px 12px;padding:9px 14px;font-size:13px;color:var(--ink)}
+.a-block{font-size:13px;color:var(--ink);line-height:1.75}
+.a-meta{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--faint);margin-bottom:8px}
+.a-meta .chip{background:var(--panel3);border-radius:4px;padding:1px 7px;color:var(--muted)}
+.a-text p{margin:0 0 8px}
+.a-code{background:#f7f8fa;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font:11.5px/1.65 var(--mono);color:#334155;margin:8px 0}
+.a-src{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.src-chip{font-size:11px;color:var(--muted);background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:3px 8px}
+.a-foot{display:flex;gap:12px;margin-top:10px;color:var(--faint);font-size:11px}
+.a-foot span{cursor:pointer}
+.a-foot span:hover{color:var(--accent)}
+
+.composer-wrap{flex:none;padding:0 40px 18px}
+.composer{max-width:860px;margin:0 auto;border:1px solid var(--border2);border-radius:12px;background:#fff;box-shadow:0 2px 12px rgba(16,24,40,.05);padding:12px 14px 10px}
+.composer-ph{font-size:13px;color:var(--faint);padding-bottom:12px}
+.composer-tools{display:flex;align-items:center;gap:6px;border-top:1px solid var(--border);padding-top:9px}
+.tool-ic{width:28px;height:28px;border:0;background:transparent;color:var(--muted);border-radius:7px;display:grid;place-items:center;cursor:pointer;font-size:13px}
+.send{width:28px;height:28px;border-radius:8px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:12px;margin-left:auto}
+.composer-tip{display:flex;gap:14px;margin-top:8px;font-size:11px;color:var(--faint)}
+/* 最终版：可见标签 + 就近校验提示 + 渐进披露 */
+.app.new .composer{border-color:var(--accent-border);box-shadow:0 0 0 3px var(--accent-weak)}
+.app.new .composer-label{font-size:11px;font-weight:600;color:var(--ink);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.app.new .composer-label .req{color:var(--danger)}
+.app.new .composer-label .inline-err{margin-left:auto;font-size:11px;color:var(--danger);font-weight:500}
+.app.new .composer-ph{padding-bottom:10px}
+.app.new .composer-tools .tool-ic,.app.new .composer-tools .ghost-pill,.app.new .composer-tools .send{height:34px;min-width:34px}
+.app.new .composer-tools .send{width:34px}
+.app.new .composer-tip .primary{color:var(--accent)}
+.disc-block{margin-top:9px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);overflow:hidden}
+.disc-head{width:100%;height:30px;padding:0 10px;border:0;background:transparent;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);cursor:pointer}
+.disc-head:hover{background:var(--panel3)}
+.disc-head:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.disc-head .caret{font-size:10px;color:var(--accent)}
+.disc-head .cnt{margin-left:auto;font:10px var(--mono);color:var(--faint)}
+.disc-body{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 9px;align-items:center}
+.disc-body .disc-kv{font-size:11px;color:var(--muted);background:#fff;border:1px solid var(--border);border-radius:5px;padding:3px 7px}
+.disc-body .disc-kv b{color:var(--ink);font-weight:500}
+.disc-body .disc-act{font-size:11px;color:var(--accent);background:transparent;border:0;cursor:pointer;padding:3px 4px}
+
+/* 左锚点轨 */
+.qa-rail{position:absolute;left:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px;z-index:6;opacity:0;pointer-events:none;transition:opacity .18s}
+.app.old .qa-rail.vis{opacity:1;pointer-events:auto}
+.app.new .qa-rail{opacity:1;pointer-events:auto}
+.app.new .qa-rail:focus-within{opacity:1}
+.qa-item-old{display:flex;align-items:center;width:10px;height:14px;cursor:pointer}
+.qa-tick{width:6px;height:3px;border-radius:2px;background:var(--border2);transition:width .15s,background .15s}
+.qa-item-old:hover .qa-tick{width:10px;background:var(--muted)}
+.qa-item-old.on .qa-tick{background:var(--muted)}
+/* 优化后：button 语义 + 可见焦点 + hover 预览 */
+.qa-btn{display:flex;align-items:center;width:22px;height:22px;padding:0 6px;border:0;background:transparent;border-radius:5px;cursor:pointer}
+.qa-btn:hover{background:var(--panel3)}
+.qa-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px;background:var(--accent-weak)}
+.qa-btn .qa-tick{width:6px;height:3px}
+.qa-btn:hover .qa-tick,.qa-btn.on .qa-tick{width:14px;background:var(--accent)}
+.qa-btn.on .qa-tick{background:var(--muted)}
+.qa-pop{position:absolute;left:30px;top:34%;width:260px;padding:9px 11px;background:#fff;border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 26px rgba(16,24,40,.12);pointer-events:none;z-index:10;display:none}
+.app.old .qa-item-old:hover ~ .qa-pop{display:block}
+.app.new .qa-btn:hover ~ .qa-pop,.app.new .qa-btn:focus-visible ~ .qa-pop{display:block}
+.qa-pop .q{font-size:12px;font-weight:600;color:var(--ink);line-height:1.5}
+.qa-pop .a{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.55}
+.qa-pop .kbd{font:10px var(--mono);color:var(--accent);margin-top:6px}
+
+/* 右栏分隔条 */
+.rp-divider{flex:none;width:5px;margin-left:-3px;cursor:col-resize;background:transparent;border-left:3px solid transparent;z-index:2}
+.app.old .rp-divider:hover{border-left-color:var(--accent)}
+.app.new .rp-divider{width:8px;margin-left:-4px;border-left:3px solid transparent;outline:0;position:relative}
+.app.new .rp-divider:hover,.app.new .rp-divider:focus-visible{border-left-color:var(--accent)}
+.app.new .rp-divider:focus-visible{box-shadow:0 0 0 2px var(--accent-weak)}
+.app.new .rp-divider::after{content:attr(data-w);position:absolute;left:10px;top:50%;transform:translateY(-50%);background:var(--ink);color:#fff;font:10px var(--mono);padding:2px 6px;border-radius:4px;opacity:0;pointer-events:none;white-space:nowrap}
+.app.new .rp-divider:focus-visible::after,.app.new .rp-divider.dragging::after{opacity:1}
+
+/* 右栏 */
+.right-panel{width:var(--rp-w);flex:none;border-left:1px solid var(--border);background:var(--panel2);padding:12px 10px 32px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.rp-tabs{display:flex;align-items:center;gap:2px;flex:none;padding-bottom:6px;border-bottom:1px solid var(--border);overflow:hidden}
+.rp-tab{height:28px;padding:0 8px;border:0;background:transparent;border-radius:7px;color:var(--muted);font-size:12px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer;flex:none}
+.rp-tab.on{background:#eef0f3;color:var(--ink);font-weight:600}
+.rp-tab .n{font:10px var(--mono);color:var(--faint);background:#fff;border-radius:4px;padding:0 4px}
+.rp-tab .badge{width:6px;height:6px;border-radius:50%;background:var(--danger)}
+.rp-add{width:26px;height:28px;border:0;background:transparent;color:var(--faint);border-radius:6px;cursor:pointer;flex:none}
+.rp-overflow{height:28px;padding:0 7px;border:1px solid var(--border);background:#fff;border-radius:6px;color:var(--muted);font-size:11px;cursor:pointer;flex:none;display:none}
+.app.new .rp-overflow{display:none}
+.app.new .rp-tab,.app.new .rp-overflow,.app.new .rp-add{height:34px}
+.app.new .rp-tab{padding:0 10px}
+.app.new .rp-add{width:34px}
+.app.new.overflow .rp-overflow{display:inline-flex;align-items:center}
+.app.new.overflow .rp-tab.extra{display:none}
+.rp-card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.rp-card h4{margin:0 0 8px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px}
+.rp-card h4 .cnt{margin-left:auto;font:10px var(--mono);color:var(--faint)}
+.rp-row{display:flex;align-items:flex-start;gap:7px;padding:6px 0;border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);line-height:1.5}
+.rp-row:first-of-type{border-top:0}
+.rp-row .ic{color:var(--accent);flex:none}
+.rp-row b{color:var(--ink);font-weight:500}
+.rp-empty{font-size:11.5px;color:var(--faint);padding:14px 12px;text-align:center;border:1px dashed var(--border2);border-radius:9px}
+.rp-empty button{margin-top:8px;border:1px solid var(--border2);background:#fff;border-radius:6px;padding:3px 9px;font-size:11px;color:var(--muted);cursor:pointer;display:block;margin-left:auto;margin-right:auto}
+.rp-empty button:hover{color:var(--accent);border-color:var(--accent-border)}
+.step-line{display:flex;align-items:center;gap:7px;padding:5px 0;font-size:11.5px;color:var(--muted)}
+.step-line .ok{color:var(--ok)}
+.step-line .run{color:var(--accent)}
+.step-bar{height:4px;background:var(--panel3);border-radius:2px;margin-top:8px;overflow:hidden}
+.step-bar i{display:block;height:100%;width:68%;background:var(--accent);border-radius:2px}
+
+/* 标注气泡 */
+.pin{position:absolute;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font:11px/20px var(--mono);text-align:center;cursor:pointer;z-index:30;box-shadow:0 0 0 3px #fff,0 2px 8px rgba(46,107,230,.35)}
+.pin:hover{transform:scale(1.12)}
+.pin.old-pin{background:var(--danger);box-shadow:0 0 0 3px #fff,0 2px 8px rgba(207,19,34,.3)}
+.pin-tip{position:absolute;z-index:40;width:230px;background:var(--ink);color:#fff;border-radius:8px;padding:8px 10px;font-size:11px;line-height:1.6;box-shadow:0 8px 24px rgba(16,24,40,.25);display:none;pointer-events:none}
+.pin-tip.on{display:block}
+.pin-tip b{color:#9cc1ff}
+
+/* 改动清单表 */
+.diag{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff}
+.diag-row{display:grid;grid-template-columns:44px 120px 1.1fr 1.25fr 1fr;gap:0;border-bottom:1px solid var(--border)}
+.diag-row:last-child{border-bottom:0}
+.diag-row.head{background:var(--panel2);font-size:11.5px;font-weight:600;color:var(--muted)}
+.diag-row>div{padding:12px 14px;font-size:12px;line-height:1.7;color:var(--muted);border-right:1px solid var(--border)}
+.diag-row>div:last-child{border-right:0}
+.diag-row .no{font:12px var(--mono);color:var(--accent);font-weight:700;text-align:center}
+.diag-row b{color:var(--ink)}
+.diag-row code{font:11px var(--mono);background:var(--panel3);padding:1px 5px;border-radius:4px;color:var(--ink)}
+.lvl{display:inline-block;font-size:10px;font-weight:600;padding:1px 7px;border-radius:4px;white-space:nowrap}
+.lvl.hi{background:var(--danger-weak);color:var(--danger)}
+.lvl.md{background:var(--warn-weak);color:var(--warn)}
+.lvl.lo{background:var(--panel3);color:var(--muted)}
+
+/* 最终口径区 */
+.cand-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.cand{border:1px solid var(--border);border-radius:12px;padding:16px;background:linear-gradient(180deg,#fff,var(--panel2))}
+.cand .cn{font:10px var(--mono);letter-spacing:.1em;color:var(--accent)}
+.cand h3{margin:7px 0 6px;font-size:13.5px;font-weight:600}
+.cand p{margin:0;font-size:11.5px;line-height:1.75;color:var(--muted)}
+.swatches{display:flex;gap:6px;margin-top:12px}
+.sw{width:32px;height:32px;border-radius:8px;border:1px solid rgba(0,0,0,.08)}
+.sw-l{display:flex;flex-direction:column;gap:5px;margin-top:12px;font-size:11px;color:var(--muted)}
+.sw-l label{display:flex;align-items:center;gap:7px;cursor:pointer}
+.note{margin-top:18px;padding:12px 16px;background:var(--accent-weak);border:1px solid var(--accent-border);border-radius:10px;font-size:12px;color:var(--muted);line-height:1.75}
+.note b{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="report">
+  <div class="cover">
+    <div class="eyebrow">WENQU 2.0 · UI/UX FINAL MOCKUP · THREE-COLUMN CHAT</div>
+    <h1>问答主页面<em>三栏优化</em>：现状 vs 最终版</h1>
+    <p class="lede">
+      面向左（全局侧栏 + 问题锚点轨）、中（标题栏 + 消息流 + 输入区）、右（多页签状态栏）三块，
+      按 <b>ui-ux-pro-max 通用 UX / 无障碍准则</b> 完成可达性、空间效率与信息披露改造。
+      原先的三条全局禁令（不写解释型旁注、不折叠平铺、幽灵胶囊/44px/配色锁死）已解除，
+      本稿为<b>已定稿方案</b>：沿用问渠蓝 + App Shell 密度 8，采用可见标签与渐进披露，双轨热区。
+    </p>
+    <div class="meta-row">
+      <span class="meta-chip">基准视口 <b>1440 × 720</b></span>
+      <span class="meta-chip">现状侧栏 <b>232px</b> · 右栏 <b>420px</b> · 消息列 <b>860px</b></span>
+      <span class="meta-chip">最终右栏 <b>360px 自适应</b>（280–2/3 视口可拖）</span>
+      <span class="meta-chip">口径 <b>问渠蓝 · 可见标签 · 渐进披露 · 双轨热区</b></span>
+      <span class="meta-chip">状态 <b>最终版</b></span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="ctrl-group">
+      <span class="ctrl-label">视图</span>
+      <div class="seg" id="viewSeg">
+        <button data-v="compare" class="on">并排对比</button>
+        <button data-v="old">只看现状</button>
+        <button data-v="new">只看优化</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">场景</span>
+      <div class="seg" id="sceneSeg">
+        <button data-s="normal" class="on">正常问答</button>
+        <button data-s="empty">右栏空态</button>
+        <button data-s="overflow">页签溢出</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">标注</span>
+      <div class="seg" id="pinSeg">
+        <button data-p="1" class="on">显示</button>
+        <button data-p="0">隐藏</button>
+      </div>
+    </div>
+    <span class="hint-hotkey">键盘实测：在「只看优化」里 <kbd>Tab</kbd> 聚焦锚点刻度 / 分隔条，分隔条按 <kbd>←</kbd> <kbd>→</kbd> 调宽</span>
+  </div>
+
+  <div class="section">
+    <div class="sec-head">
+      <span class="sec-no">01</span>
+      <h2>三栏并排对比</h2>
+      <p>小圆点为改动编号，悬停看说明</p>
+    </div>
+    <p class="sec-lede">
+      左侧为现状（<code>ChatPage.vue</code> + <code>ChatPage.css</code> 当前实现）；右侧为最终版。
+      沿用问渠蓝（<code>#2e6be6</code>）与 860px 消息列居中基准，不换组件库；
+      将<b>可见标签 + 就近校验与渐进披露</b>、<b>双轨热区（PC 34px / 触屏 44px）</b>、<b>键盘可达</b>与<b>360px 自适应右栏</b>全部落进画面。
+    </p>
+
+    <div class="stage" id="stage">
+      <!-- ============ 现状 ============ -->
+      <div class="frame-card" id="frameOld">
+        <div class="frame-head">
+          <span class="tag before">现状</span>
+          <span class="fname">左锚点轨仅 hover · 右栏固定 420px · 分隔条仅鼠标</span>
+          <span class="fmeta" id="oldMeta">1440px</span>
+        </div>
+        <div class="frame-viewport"><div class="zoom-wrap" id="zoomOld">
+          <div class="app old" id="appOld">
+            <div class="side">
+              <div class="side-logo"><span class="logo-mark">渠</span> 问渠</div>
+              <div class="side-sec">工作区</div>
+              <div class="nav-item on"><span class="nav-ic">◆</span> 快速对话</div>
+              <div class="nav-item"><span class="nav-ic">▤</span> 知识库</div>
+              <div class="nav-item"><span class="nav-ic">◈</span> 智能体</div>
+              <div class="nav-item"><span class="nav-ic">⚙</span> 设置</div>
+              <div class="side-sec">最近会话</div>
+              <div class="sess-list">
+                <div class="sess-item on"><span class="sess-dot"></span>问渠 2.0 三栏方案讨论</div>
+                <div class="sess-item"><span class="sess-dot" style="background:#c8cfd8"></span>知识库检索调优</div>
+                <div class="sess-item"><span class="sess-dot" style="background:#c8cfd8"></span>报表后台联调</div>
+                <div class="sess-item"><span class="sess-dot" style="background:#c8cfd8"></span>工作流画布验收</div>
+              </div>
+              <div class="side-foot"><span class="avatar">王</span><span>wangxi</span></div>
+            </div>
+
+            <div class="chat2">
+              <div class="chat-col">
+                <div class="chat-head">
+                  <span class="chat-title">问渠 2.0 三栏方案讨论</span>
+                  <span class="head-ws">▤ 工作区 2.0</span>
+                  <div class="head-actions">
+                    <button class="icon-btn" title="查找">⌕</button>
+                    <button class="icon-btn" title="分享">↗</button>
+                    <button class="head-status"><span class="dot"></span> 状态</button>
+                  </div>
+                </div>
+                <div class="messages">
+                  <div class="msg-inner">
+                    <div class="q-row"><div class="q-bubble">问答主页面左中右三块有哪些 UX 优化空间？</div></div>
+                    <div class="a-block">
+                      <div class="a-meta"><span class="chip">问渠</span><span>2.1s · 3 条来源</span></div>
+                      <div class="a-text">
+                        <p>当前三栏的主要缺口集中在<b>交互可达性</b>与<b>空间效率</b>：左侧锚点轨与右栏分隔条只响应鼠标，键盘与触屏无法操作；右栏在空态时仍固定占用 420px。</p>
+                        <div class="a-code">ChatPage.vue:17  .qa-rail  →  &lt;div&gt; + @mouseenter<br>usePanelResize.js:27  →  仅 mousemove / mouseup</div>
+                        <p>建议按 WCAG 键盘导航准则补原生 button 语义与焦点环，并让右栏宽度随视口自适应。</p>
+                      </div>
+                      <div class="a-src"><span class="src-chip">01 问答区体验升级.html</span><span class="src-chip">02 ChatPage.css</span><span class="src-chip">03 usePanelResize.js</span></div>
+                      <div class="a-foot"><span>复制</span><span>重新生成</span><span>查看过程</span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="composer-wrap">
+                  <div class="composer">
+                    <div class="composer-ph">继续问，或拖入文件 / 引用资料…</div>
+                    <div class="composer-tools">
+                      <button class="tool-ic">＋</button>
+                      <button class="ghost-pill">▤ 工作区 2.0</button>
+                      <button class="ghost-pill lit">⚡ 深度思考</button>
+                      <button class="ghost-pill lit">✦ Claude Sonnet</button>
+                      <button class="send">↑</button>
+                    </div>
+                  </div>
+                  <div class="composer-tip"><span>Enter 发送 · Shift+Enter 换行</span><span>已引用 3 条资料</span></div>
+                </div>
+              </div>
+
+              <nav class="qa-rail vis" aria-label="问答锚点" id="oldRail">
+                <div class="qa-item-old on"><span class="qa-tick"></span></div>
+                <div class="qa-item-old"><span class="qa-tick"></span></div>
+                <div class="qa-item-old"><span class="qa-tick"></span></div>
+                <div class="qa-item-old"><span class="qa-tick"></span></div>
+                <div class="qa-item-old"><span class="qa-tick"></span></div>
+              </nav>
+              <div class="qa-pop"><div class="q">问答主页面三块有哪些优化空间？</div><div class="a">集中在交互可达性与空间效率…</div></div>
+
+              <div class="rp-divider" title="拖动调整右栏宽度"></div>
+              <aside class="right-panel" id="oldPanel">
+                <div class="rp-tabs">
+                  <button class="rp-tab on">来源 <span class="n">3</span></button>
+                  <button class="rp-tab">过程 <span class="badge"></span></button>
+                  <button class="rp-tab">文件</button>
+                  <button class="rp-add">＋</button>
+                </div>
+                <div class="rp-card">
+                  <h4>引用来源 <span class="cnt">3</span></h4>
+                  <div class="rp-row"><span class="ic">01</span><div><b>问答区体验升级</b><br>design/mockups/chat-ux-upgrade</div></div>
+                  <div class="rp-row"><span class="ic">02</span><div><b>ChatPage.css</b><br>三栏尺寸与锚点轨定位</div></div>
+                  <div class="rp-row"><span class="ic">03</span><div><b>usePanelResize.js</b><br>右栏宽度拖拽逻辑</div></div>
+                </div>
+                <div class="rp-card">
+                  <h4>执行过程 <span class="cnt">5 步</span></h4>
+                  <div class="step-line"><span class="ok">✓</span> 读取三栏布局代码</div>
+                  <div class="step-line"><span class="ok">✓</span> 检索 WCAG 键盘导航准则</div>
+                  <div class="step-line"><span class="ok">✓</span> 比对历史效果图</div>
+                  <div class="step-line"><span class="run">◉</span> 汇总优化清单</div>
+                  <div class="step-bar"><i></i></div>
+                </div>
+              </aside>
+            </div>
+
+            <div class="pin old-pin" data-tip="t1" style="left:224px;top:300px">1</div>
+            <div class="pin old-pin" data-tip="t2" style="left:1008px;top:360px">2</div>
+            <div class="pin old-pin" data-tip="t3" style="left:1100px;top:96px">3</div>
+            <div class="pin old-pin" data-tip="t4" style="left:1190px;top:620px">4</div>
+          </div>
+        </div></div>
+      </div>
+
+      <!-- ============ 优化后 ============ -->
+      <div class="frame-card" id="frameNew">
+        <div class="frame-head">
+          <span class="tag after">最终版</span>
+          <span class="fname">可见标签 · 渐进披露 · 双轨热区 · 键盘可达 · 360 自适应</span>
+          <span class="fmeta" id="newMeta">1440px · 右栏 360px</span>
+        </div>
+        <div class="frame-viewport"><div class="zoom-wrap" id="zoomNew">
+          <div class="app new" id="appNew">
+            <div class="side">
+              <div class="side-logo"><span class="logo-mark">渠</span> 问渠</div>
+              <div class="side-sec">工作区</div>
+              <div class="nav-item on"><span class="nav-ic">◆</span> 快速对话</div>
+              <div class="nav-item"><span class="nav-ic">▤</span> 知识库</div>
+              <div class="nav-item"><span class="nav-ic">◈</span> 智能体</div>
+              <div class="nav-item"><span class="nav-ic">⚙</span> 设置</div>
+              <div class="side-sec">最近会话</div>
+              <div class="sess-list">
+                <div class="sess-item on"><span class="sess-dot"></span>问渠 2.0 三栏方案讨论</div>
+                <div class="sess-item"><span class="sess-dot" style="background:#c8cfd8"></span>知识库检索调优</div>
+                <div class="sess-item"><span class="sess-dot" style="background:#c8cfd8"></span>报表后台联调</div>
+                <div class="sess-item"><span class="sess-dot" style="background:#c8cfd8"></span>工作流画布验收</div>
+              </div>
+              <div class="side-foot"><span class="avatar">王</span><span>wangxi</span></div>
+            </div>
+
+            <div class="chat2">
+              <div class="chat-col">
+                <div class="chat-head">
+                  <span class="chat-title">问渠 2.0 三栏方案讨论</span>
+                  <span class="head-ws">▤ 工作区 2.0</span>
+                  <div class="head-actions">
+                    <button class="icon-btn" title="查找">⌕</button>
+                    <button class="icon-btn" title="分享">↗</button>
+                    <button class="head-status"><span class="dot"></span> 状态</button>
+                  </div>
+                </div>
+                <div class="messages">
+                  <div class="msg-inner">
+                    <div class="q-row"><div class="q-bubble">问答主页面左中右三块有哪些 UX 优化空间？</div></div>
+                    <div class="a-block">
+                      <div class="a-meta"><span class="chip">问渠</span><span>2.1s · 3 条来源</span></div>
+                      <div class="a-text">
+                        <p>当前三栏的主要缺口集中在<b>交互可达性</b>与<b>空间效率</b>：左侧锚点轨与右栏分隔条只响应鼠标，键盘与触屏无法操作；右栏在空态时仍固定占用 420px。</p>
+                        <div class="a-code">ChatPage.vue:17  .qa-rail  →  &lt;div&gt; + @mouseenter<br>usePanelResize.js:27  →  仅 mousemove / mouseup</div>
+                        <p>建议按 WCAG 键盘导航准则补原生 button 语义与焦点环，并让右栏宽度随视口自适应。</p>
+                      </div>
+                      <div class="a-src"><span class="src-chip">01 问答区体验升级.html</span><span class="src-chip">02 ChatPage.css</span><span class="src-chip">03 usePanelResize.js</span></div>
+                      <div class="a-foot"><span>复制</span><span>重新生成</span><span>查看过程</span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="composer-wrap">
+                  <div class="composer">
+                    <div class="composer-label">提问 <span class="req">*</span><span class="inline-err">请填写提问内容</span></div>
+                    <div class="composer-ph">继续问，或拖入文件 / 引用资料…</div>
+                    <div class="composer-tools">
+                      <button class="tool-ic">＋</button>
+                      <button class="ghost-pill">▤ 工作区 2.0</button>
+                      <button class="ghost-pill lit">⚡ 深度思考</button>
+                      <button class="ghost-pill lit">✦ Claude Sonnet</button>
+                      <button class="send">↑</button>
+                    </div>
+                  </div>
+                  <div class="disc-block">
+                    <button class="disc-head" type="button" aria-expanded="false"><span class="caret">▸</span> 高级选项 <span class="cnt">2 项已生效</span></button>
+                    <div class="disc-body">
+                      <span class="disc-kv">召回条数 <b>8</b></span>
+                      <span class="disc-kv">权限档 <b>完全权限</b></span>
+                      <button class="disc-act" type="button">修改</button>
+                    </div>
+                  </div>
+                  <div class="composer-tip"><span class="primary">Enter 发送 · Shift+Enter 换行</span><span>已引用 3 条资料</span></div>
+                </div>
+              </div>
+
+              <nav class="qa-rail" aria-label="问答锚点" id="newRail">
+                <button class="qa-btn on" type="button" aria-label="第 1 轮：三栏有哪些 UX 优化空间"><span class="qa-tick"></span></button>
+                <button class="qa-btn" type="button" aria-label="第 2 轮：锚点轨怎么改"><span class="qa-tick"></span></button>
+                <button class="qa-btn" type="button" aria-label="第 3 轮：右栏宽度策略"><span class="qa-tick"></span></button>
+                <button class="qa-btn" type="button" aria-label="第 4 轮：热区与信息密度"><span class="qa-tick"></span></button>
+                <button class="qa-btn" type="button" aria-label="第 5 轮：落地顺序"><span class="qa-tick"></span></button>
+              </nav>
+              <div class="qa-pop"><div class="q">问答主页面三块有哪些优化空间？</div><div class="a">集中在交互可达性与空间效率…</div><div class="kbd">Enter 跳到该轮</div></div>
+
+              <div class="rp-divider" id="newDivider" role="separator" aria-orientation="vertical" tabindex="0"
+                   aria-label="调整右栏宽度" aria-valuemin="280" aria-valuemax="960" aria-valuenow="360"
+                   data-w="360px · ← → 调整" title="拖动或按左右方向键调整右栏宽度"></div>
+              <aside class="right-panel" id="newPanel">
+                <div class="rp-tabs" role="tablist" aria-label="右栏内容">
+                  <button class="rp-tab on" role="tab" aria-selected="true">来源 <span class="n">3</span></button>
+                  <button class="rp-tab" role="tab">过程 <span class="badge"></span></button>
+                  <button class="rp-tab" role="tab">文件</button>
+                  <button class="rp-tab extra" role="tab">团队</button>
+                  <button class="rp-tab extra" role="tab">沙盒</button>
+                  <button class="rp-overflow" type="button" title="更多页签">⋯ 2</button>
+                  <button class="rp-add" title="打开页签">＋</button>
+                </div>
+                <div id="newPanelBody">
+                  <div class="rp-card">
+                    <h4>引用来源 <span class="cnt">3</span></h4>
+                    <div class="rp-row"><span class="ic">01</span><div><b>问答区体验升级</b><br>design/mockups/chat-ux-upgrade</div></div>
+                    <div class="rp-row"><span class="ic">02</span><div><b>ChatPage.css</b><br>三栏尺寸与锚点轨定位</div></div>
+                    <div class="rp-row"><span class="ic">03</span><div><b>usePanelResize.js</b><br>右栏宽度拖拽逻辑</div></div>
+                  </div>
+                  <div class="rp-card">
+                    <h4>执行过程 <span class="cnt">5 步</span></h4>
+                    <div class="step-line"><span class="ok">✓</span> 读取三栏布局代码</div>
+                    <div class="step-line"><span class="ok">✓</span> 检索 WCAG 键盘导航准则</div>
+                    <div class="step-line"><span class="ok">✓</span> 比对历史效果图</div>
+                    <div class="step-line"><span class="run">◉</span> 汇总优化清单</div>
+                    <div class="step-bar"><i></i></div>
+                  </div>
+                </div>
+              </aside>
+            </div>
+
+            <div class="pin" data-tip="t1" style="left:224px;top:300px">1</div>
+            <div class="pin" data-tip="t2" style="left:1048px;top:360px">2</div>
+            <div class="pin" data-tip="t3" style="left:1150px;top:96px">3</div>
+            <div class="pin" data-tip="t4" style="left:1260px;top:620px">4</div>
+            <div class="pin" data-tip="t5" style="left:1085px;top:428px">5</div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="pin-tip" id="pinTip"></div>
+
+    <div class="note" id="tipRepo" style="display:none">
+      <b id="tipTitle"></b><div id="tipBody" style="margin-top:4px"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="sec-head">
+      <span class="sec-no">02</span>
+      <h2>逐项改动与对应准则</h2>
+      <p>按收益排序 · 标出影响文件</p>
+    </div>
+    <div class="diag">
+      <div class="diag-row head"><div>编号</div><div>优先级</div><div>现状问题</div><div>优化方案</div><div>UX 准则 / 影响面</div></div>
+      <div class="diag-row">
+        <div class="no">1</div><div><span class="lvl hi">高</span></div>
+        <div>左侧问题锚点轨是 <code>&lt;div&gt;</code> + <code>@mouseenter</code>，默认 <code>opacity:0</code>，仅鼠标进聊天区才淡入；键盘与触屏完全不可达</div>
+        <div>刻度改原生 <code>&lt;button&gt;</code>，补 <code>aria-label="第N轮：问题摘要"</code>；显形扩到 <code>:focus-within</code>；预览卡在键盘聚焦时也显示，Enter 跳到该轮</div>
+        <div><b>Compact Control Semantics</b>（Critical）、<b>Hover vs Tap</b>、<b>Keyboard Navigation</b><br><code>ChatPage.vue</code> / <code>ChatPage.css</code></div>
+      </div>
+      <div class="diag-row">
+        <div class="no">2</div><div><span class="lvl hi">高</span></div>
+        <div>右栏拖拽条只挂 <code>@mousedown</code>，<code>usePanelResize.js</code> 只监听 mouse 事件；无 tabindex、无 aria 值、无键盘替代</div>
+        <div>加 <code>tabindex="0"</code> + <code>aria-valuemin/max/now</code>，左右方向键 20px 步进调宽，<code>:focus-visible</code> 显示强调色与宽度读数</div>
+        <div><b>Keyboard Navigation</b>、<b>Focus States</b><br><code>ChatPage.vue</code> / <code>usePanelResize.js</code> / <code>ChatPage.css</code></div>
+      </div>
+      <div class="diag-row">
+        <div class="no">3</div><div><span class="lvl md">中</span></div>
+        <div>右栏多页签可拖拽排序，但 <code>.rp-tab</code> 直接 <code>overflow:hidden</code> 截断，页签多时无溢出入口</div>
+        <div>超出可用宽度时收进「⋯ N」溢出菜单；页签本身支持横向滚动；空态页签提供「收起右栏」动作</div>
+        <div><b>Overflow Hidden</b>、<b>Keyboard Navigation</b><br><code>ChatRightPanel.vue</code> / <code>ChatRightPanel.css</code></div>
+      </div>
+      <div class="diag-row">
+        <div class="no">4</div><div><span class="lvl md">中</span></div>
+        <div>所有视口右栏初始硬写 420px；1440 屏下 232 + 420 = 652px 被两侧占掉，860px 消息列实际只剩 788px</div>
+        <div>初始宽度随视口分档：&lt;1500px 用 360px，≥1500px 用 420px；仍可拖 280px ~ 2/3 视口，localStorage 保留用户选择</div>
+        <div><b>App Shell + Detail Panel</b>（ui-ux-pro-max 密度 8）<br><code>usePanelResize.js</code> / <code>ChatPage.css</code></div>
+      </div>
+      <div class="diag-row">
+        <div class="no">5</div><div><span class="lvl lo">低</span></div>
+        <div>标题栏状态按钮与右栏信息重复，且无当前轮次的进度摘要；锚点轨 hover 预览卡缺少键盘操作提示</div>
+        <div>状态 pill 保留但补 <code>aria-label</code> 与焦点态；预览卡补 <code>Enter 跳到该轮</code>（状态与结果，非解释旁注）</div>
+        <div><b>Focus States</b>、<b>Compact Control Semantics</b><br><code>ChatHeaderBar.vue</code> / <code>ChatPage.vue</code></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="sec-head">
+      <span class="sec-no">03</span>
+      <h2>最终版设计口径</h2>
+      <p>三项拍板已落进上方最终版画面</p>
+    </div>
+    <p class="sec-lede">
+      原先的「不写旁注 / 不折叠 / 44px 硬门槛 / 幽灵胶囊与配色锁死」已解除。
+      以下为<b>已定稿口径</b>，不再是候选项；上方最终版画面已按此实现。
+    </p>
+    <div class="cand-grid">
+      <div class="cand">
+        <div class="cn">DECISION A · 信息披露</div>
+        <h3>可见标签 + 就近校验 + 渐进披露</h3>
+        <p>输入卡补可见「提问 *」标签与就近错误提示；召回条数、权限档等低频参数收进「高级选项」折叠块，默认展示「2 项已生效」与「修改」入口。对应 141 条 UX 准则中 Forms / Progressive Disclosure 的 High 项。</p>
+        <div class="sw-l">
+          <label><input type="checkbox" checked disabled> 提问可见标签与就近校验</label>
+          <label><input type="checkbox" checked disabled> 高级选项折叠 + 生效摘要</label>
+        </div>
+      </div>
+      <div class="cand">
+        <div class="cn">DECISION B · 触控热区</div>
+        <h3>双轨热区：PC 34px / 触屏 44px</h3>
+        <p>桌面高密度区工具按钮、页签与胶囊统一 34px（原 28px）；触屏 H5 主操作维持 44px。<code>check-h5-pages.mjs</code> 的 <code>MIN_HIT=44</code> 保持不变，无需改 H5 回归口径。</p>
+        <div class="sw-l">
+          <label><input type="checkbox" checked disabled> PC 桌面工具/页签 34px</label>
+          <label><input type="checkbox" checked disabled> H5 主操作 44px</label>
+        </div>
+      </div>
+      <div class="cand">
+        <div class="cn">DECISION C · 视觉方向</div>
+        <h3>沿用问渠蓝 + App Shell 密度 8</h3>
+        <p>保留 <code>#2e6be6</code> 主色、系统字体与 ant-design-vue 图标；采纳 <code>ui-ux-pro-max --density 8</code> 的 Dense Dashboard 布局骨架与 8–32px 间距尺度。不引入 AI 紫/青新配色、Inter 字体或 GSAP 动效。</p>
+        <div class="swatches">
+          <span class="sw" style="background:#2e6be6" title="主色 #2e6be6"></span>
+          <span class="sw" style="background:#eef4ff" title="主色弱底 #eef4ff"></span>
+          <span class="sw" style="background:#1f2329" title="主文本 #1f2329"></span>
+          <span class="sw" style="background:#f7f8fa" title="页面底 #f7f8fa"></span>
+          <span class="sw" style="background:#e6e9ed" title="常规描边 #e6e9ed"></span>
+        </div>
+      </div>
+    </div>
+    <div class="note">
+      <b>实施边界：</b>本稿覆盖问答主页面三栏的布局、信息披露与交互可达性，不涉及后端逻辑与既有功能口径。
+      按问渠三道闸，实施后需逐条回归：侧栏会话切换、消息滚动与锚点定位、右栏页签拖拽/关闭、拖拽宽度持久化、输入卡校验与高级选项展开态、窄屏 sheet 与 H5 热区矩阵，
+      并过 <code>npm run lint / typecheck / test / build / e2e</code>。
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s)
+const $$ = s => [...document.querySelectorAll(s)]
+
+// 视图切换
+let view = 'compare'
+function setView(v) {
+  view = v
+  const stage = $('#stage')
+  stage.classList.toggle('single', v !== 'compare')
+  $('#frameOld').style.display = v === 'new' ? 'none' : ''
+  $('#frameNew').style.display = v === 'old' ? 'none' : ''
+  $$('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v))
+  syncZoom()
+}
+$('#viewSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (b) setView(b.dataset.v)
+})
+
+// 场景切换
+let scene = 'normal'
+function setScene(s) {
+  scene = s
+  $$('#sceneSeg button').forEach(b => b.classList.toggle('on', b.dataset.s === s))
+  const body = $('#newPanelBody')
+  const oldBody = $('#oldPanel').innerHTML
+  const tabs = $('#appNew')
+  tabs.classList.toggle('overflow', s === 'overflow')
+  if (s === 'empty') {
+    body.innerHTML = '<div class="rp-empty">本轮还没有可看的过程<div style="margin-top:6px;font-size:11px">来源、文件与执行步骤会在这里出现</div><button type="button" id="collapseRp">收起右栏</button></div><div class="rp-card"><h4>引用来源 <span class="cnt">0</span></h4><div style="font-size:11.5px;color:var(--faint)">本轮没有引用来源</div></div>'
+    $('#collapseRp').addEventListener('click', () => {
+      $('#newPanel').style.display = 'none'
+      $('#newDivider').style.display = 'none'
+    })
+  } else {
+    body.innerHTML = '<div class="rp-card"><h4>引用来源 <span class="cnt">3</span></h4><div class="rp-row"><span class="ic">01</span><div><b>问答区体验升级</b><br>design/mockups/chat-ux-upgrade</div></div><div class="rp-row"><span class="ic">02</span><div><b>ChatPage.css</b><br>三栏尺寸与锚点轨定位</div></div><div class="rp-row"><span class="ic">03</span><div><b>usePanelResize.js</b><br>右栏宽度拖拽逻辑</div></div></div><div class="rp-card"><h4>执行过程 <span class="cnt">5 步</span></h4><div class="step-line"><span class="ok">✓</span> 读取三栏布局代码</div><div class="step-line"><span class="ok">✓</span> 检索 WCAG 键盘导航准则</div><div class="step-line"><span class="ok">✓</span> 比对历史效果图</div><div class="step-line"><span class="run">◉</span> 汇总优化清单</div><div class="step-bar"><i></i></div></div>'
+  }
+  $('#newPanel').style.display = ''
+  $('#newDivider').style.display = ''
+}
+$('#sceneSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (b) setScene(b.dataset.s)
+})
+
+// 标注显示 + 说明
+let pinsOn = true
+const TIPS = {
+  t1: ['① 左侧问题锚点轨', '现状：&lt;div&gt; + mouseenter，默认不可见，键盘/Tab 无法到达。优化：原生 button + aria-label，:focus-within 显形，预览卡在聚焦时展示并提示 Enter 跳轮。准则：Compact Control Semantics（Critical）/ Hover vs Tap。'],
+  t2: ['② 右栏宽度分隔条', '现状：仅 @mousedown，无 tabindex 与 aria 值。优化：role="separator" + tabindex=0 + aria-valuenow，方向键 20px 步进，焦点环 + 宽度读数。准则：Keyboard Navigation / Focus States。'],
+  t3: ['③ 右栏页签溢出', '现状：直接 overflow:hidden 截断。优化：超出时收进「⋯ N」菜单；空态时给「收起右栏」动作，不让 360px 白占。准则：Overflow Hidden。'],
+  t4: ['④ 右栏初始宽度', '现状：任何屏幕硬写 420px，1440 屏下消息列只剩 788px。优化：&lt;1500px 用 360px、≥1500px 用 420px，拖拽与 localStorage 保留不变。'],
+  t5: ['⑤ 标题栏状态入口', '保留状态 pill 的定位，补 aria-label 与可见焦点环；不新增解释型旁注，信息仍以状态与结果为主。准则：Compact Control Semantics。']
+}
+$('#pinSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return
+  pinsOn = b.dataset.p === '1'
+  $$('#pinSeg button').forEach(x => x.classList.toggle('on', x === b))
+  $$('.pin').forEach(p => p.style.display = pinsOn ? '' : 'none')
+  if (!pinsOn) $('#pinTip').classList.remove('on')
+})
+$$('.pin').forEach(p => {
+  p.addEventListener('mouseenter', () => {
+    const t = TIPS[p.dataset.tip]
+    const tip = $('#pinTip')
+    tip.innerHTML = '<b>' + t[0] + '</b><br>' + t[1]
+    const r = p.getBoundingClientRect()
+    tip.style.left = Math.min(window.innerWidth - 260, Math.max(12, r.left - 40)) + 'px'
+    tip.style.top = (r.bottom + 10 + window.scrollY) + 'px'
+    tip.classList.add('on')
+  })
+  p.addEventListener('mouseleave', () => $('#pinTip').classList.remove('on'))
+})
+
+// 最终版：分隔条键盘 + 鼠标拖拽
+let rpW = 360
+const MIN = 280, CHAT_MIN = 360
+const rpMax = () => Math.max(MIN, Math.min(window.innerWidth * 2 / 3, window.innerWidth - CHAT_MIN))
+function applyRp() {
+  const max = rpMax()
+  rpW = Math.max(MIN, Math.min(max, rpW))
+  $('#appNew').style.setProperty('--rp-w', rpW + 'px')
+  const d = $('#newDivider')
+  d.setAttribute('aria-valuenow', String(rpW))
+  d.setAttribute('aria-valuemax', String(max))
+  d.dataset.w = rpW + 'px · ← → 调整'
+  $('#newMeta').textContent = '1440px · 右栏 ' + rpW + 'px'
+}
+$('#newDivider').addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') { rpW += 20; applyRp(); e.preventDefault() }
+  if (e.key === 'ArrowRight') { rpW -= 20; applyRp(); e.preventDefault() }
+})
+$('#newDivider').addEventListener('mousedown', e => {
+  const startX = e.clientX, startW = rpW
+  const d = $('#newDivider')
+  d.classList.add('dragging')
+  const move = ev => { rpW = startW - (ev.clientX - startX); applyRp() }
+  const up = () => {
+    d.classList.remove('dragging')
+    window.removeEventListener('mousemove', move)
+    window.removeEventListener('mouseup', up)
+  }
+  window.addEventListener('mousemove', move)
+  window.addEventListener('mouseup', up)
+})
+
+// 缩放：并排时把 1440 基准缩到容器宽，单视图按 1440 原宽（可横向滚动）
+function syncZoom() {
+  const single = view !== 'compare'
+  const stageW = $('#stage').clientWidth
+  const target = single ? 1440 : (stageW - 18) / 2 - 20
+  const scale = Math.min(1, target / 1440)
+  $('#zoomOld').style.cssText = 'width:' + (1440 * scale) + 'px;height:' + (720 * scale) + 'px;position:relative'
+  $('#zoomNew').style.cssText = 'width:' + (1440 * scale) + 'px;height:' + (720 * scale) + 'px;position:relative'
+  $('#appOld').style.transform = 'scale(' + scale + ')'
+  $('#appNew').style.transform = 'scale(' + scale + ')'
+  $('#appOld').style.transformOrigin = 'top left'
+  $('#appNew').style.transformOrigin = 'top left'
+  $('#oldMeta').textContent = Math.round(1440 * scale) + 'px 显示 · 基准 1440'
+  $('#newMeta').textContent = Math.round(1440 * scale) + 'px 显示 · 右栏 ' + rpW + 'px'
+}
+window.addEventListener('resize', syncZoom)
+applyRp()
+setView('compare')
+</script>
+</body>
+</html>

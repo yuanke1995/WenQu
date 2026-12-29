@@ -8,6 +8,7 @@
   --app-bg: #f7f8fa;              /* 页面底 */
   --app-panel: #ffffff;           /* 卡片/面板底 */
   --app-panel-2: #fafbfc;         /* 次级底：表头、hover、内嵌块 */
+  --app-canvas: #f5f7fa;          /* 画布底：消息舞台所在层（比面板低一层，浅一档不压画面） */
   --app-border: #e6e9ed;          /* 常规描边 */
   --app-border-strong: #d8dde3;   /* 强调描边：分栏线、引用条 */
   --app-text: #1f2329;            /* 主文本 */
@@ -119,6 +120,7 @@ html[data-theme='dark'] {
   --app-bg: #14161a;
   --app-panel: #1c1f24;
   --app-panel-2: #22262c;
+  --app-canvas: #0e1116;
   --app-border: #2d323a;
   --app-border-strong: #3a414b;
   --app-text: #e6e8eb;

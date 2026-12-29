@@ -65,6 +65,7 @@ const hint = computed(() => {
 .wc { text-align: center; }
 .wc-title { margin: 14px 0 6px; font-size: 16px; font-weight: 500; }
 /* 定高：轮播换长短句时不推动下面的示例卡，避免空态轻微跳动 */
+/* 画布底比白底深，副标题用次文本色才够读（--app-text3 占位色在画布上对比度不足） */
 .wc-sub { color: var(--app-text3); margin: 0 0 18px; min-height: 20px; line-height: 20px; }
 .wc--mobile .wc-title { margin: 12px 0 0; font-size: 19px; font-weight: 600; }
 .wc--mobile .wc-sub { margin: 6px 0 16px; font-size: 13px; }

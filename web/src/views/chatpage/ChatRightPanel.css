@@ -16,17 +16,18 @@
 .right-panel.browser-wide { width: var(--rp-w); }
 .rp-card { background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 10px; padding: 10px 12px; }
 .rp-tabs {
-  display: flex; align-items: center; gap: 1px; flex: none;
-  padding-bottom: 6px; border-bottom: 1px solid var(--app-border);
+  /* 页签条改分段控件（浅底槽 + 选中态白片） */
+  display: flex; align-items: center; gap: 2px; flex: none;
+  padding: 3px; border-radius: 10px; background: var(--app-panel-3, #f2f4f7);
 }
 .rp-tab-wrap {
-  flex: 0 1 auto; min-width: 0; height: 28px; display: flex; align-items: center;
+  flex: 0 1 auto; min-width: 0; height: 26px; display: flex; align-items: center;
   border-radius: 7px; background: transparent;
   /* 触屏长按拖动：竖向仍可滚动面板，横向手势留给排序；同时压掉长按选字/系统菜单 */
   touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.rp-tab-wrap:hover { background: var(--app-panel-3, #f2f4f7); }
-.rp-tab-wrap.on { background: var(--app-panel-3, #eef0f3); }
+.rp-tab-wrap:hover { background: var(--app-panel-2, #f2f4f7); }
+.rp-tab-wrap.on { background: var(--app-panel); box-shadow: var(--app-shadow-sm, 0 1px 2px rgba(16, 24, 40, .06)); }
 /* 页签拖动排序：被拖的变淡，落点画一条竖线（前/后） */
 .rp-tab-wrap.dragging { opacity: .45; }
 .rp-tab-wrap { position: relative; }
@@ -38,7 +39,7 @@
 .rp-tab-wrap.drop-before::before { left: -1.5px; }
 .rp-tab-wrap.drop-after::after { right: -1.5px; }
 .rp-tab {
-  flex: 0 1 auto; min-width: 0; height: 28px; padding: 0 2px 0 8px; border: 0; border-radius: 7px;
+  flex: 0 1 auto; min-width: 0; height: 26px; padding: 0 2px 0 8px; border: 0; border-radius: 7px;
   background: transparent; color: var(--app-text2); font: inherit; font-size: 12px;
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   white-space: nowrap; cursor: pointer; overflow: hidden; text-overflow: ellipsis;

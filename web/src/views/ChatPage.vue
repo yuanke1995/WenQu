@@ -34,8 +34,11 @@
          （浮层/底部 sheet，默认收起）。两态只靠 .as-sheet 类 + CSS 媒体查询区分。 -->
     <!-- 右栏左缘拖拽条：宽屏两栏此消彼长（消息区 flex:1，右栏定宽）；拖动只改 --rp-w，消息区不会被挤没（有下限）。
          窄屏右栏是浮层/贴底 sheet，盖在消息之上而非占位，拖动语义不成立，故不显示。 -->
-    <div v-if="panelOpen && !isNarrow" class="rp-divider" role="separator" aria-orientation="vertical"
-         title="拖动调整右栏宽度" @mousedown.prevent="startPanelResize"></div>
+    <div v-if="panelOpen && !isNarrow" class="rp-divider" role="separator" tabindex="0"
+         aria-orientation="vertical" aria-label="调整右栏宽度" :aria-valuenow="rpWidth"
+         :aria-valuemin="280" :aria-valuemax="rpMaxWidth()"
+         title="拖动或按左右方向键调整右栏宽度" @mousedown.prevent="startPanelResize"
+         @keydown="onDividerKeydown"></div>
     <!-- 右侧状态栏（引用来源 / 产物 / 计划 / 沙盒目录 / 后台进程）：DOM 与 scoped 样式见
          chatpage/ChatRightPanel.vue -->
     <ChatRightPanel />
@@ -83,7 +86,7 @@ import ChatPageModals from './chatpage/ChatPageModals.vue'
 import ChatOverlays from './chatpage/ChatOverlays.vue'
 import ChatHeaderBar from './chatpage/ChatHeaderBar.vue'
 import { pickChatCtx } from './chatpage/chatCtx'
-import { usePanelResize } from './usePanelResize'
+import { usePanelResize, rpMaxWidth } from './usePanelResize'
 import { useBrowserSnapshots } from './useBrowserSnapshots'
 import { useGoalBarText } from './useGoalBarText'
 import { useChatPageView } from './useChatPageView'
@@ -248,7 +251,7 @@ const slashApi = { listSlashCommands, executeSlashCommand }
 const { browserSnapshots, clearBrowserSnapshots, onBrowserSnapshot } = useBrowserSnapshots()
 
 // 右栏宽度拖拽已抽到 usePanelResize.js（chat2Ref 绑到 .chat2，startPanelResize 绑拖拽热区）。
-const { chat2Ref, rpWidth, startPanelResize } = usePanelResize()
+const { chat2Ref, rpWidth, startPanelResize, onDividerKeydown } = usePanelResize()
 
 // 引擎先装配：所有视图域的 getter 都能安全读取；视图回调经 page 惰性取值。
 const engine = useChatEngine({

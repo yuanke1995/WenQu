@@ -1,7 +1,7 @@
 /* 从 ChatPage.css 按 class 提取（父页仍保留同一份，重叠不丢样式） */
 .chat-head {
   display: flex; align-items: center; gap: 12px; padding: 10px 20px;
-  border-bottom: 1px solid var(--app-border); flex: none; background: var(--app-panel);
+  border-bottom: 1px solid var(--app-border); flex: none; background: var(--app-canvas);
 }
 .chat-title { font-size: 13px; font-weight: 500; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .head-ws {
@@ -83,6 +83,7 @@
   border: 1px solid var(--app-info-border); border-radius: 999px; padding: 1px 8px; line-height: 17px; }
 .member-live-tag.is-warn { color: var(--app-warn-text); background: var(--app-warn-weak); border-color: var(--app-warn-border); }
 .mlt-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: mlt-blink 1.2s ease-in-out infinite; }
+@keyframes mlt-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 .approval-approve-split > .app-btn:first-child { border-radius: 8px 0 0 8px; }
 .approval-approve-split .app-btn.approval-caret { border-radius: 0 8px 8px 0; padding: 6px 6px; border-left: 1px solid rgba(255, 255, 255, .32); }
 .approval-approve-split .app-btn.approval-caret:disabled { border-left-color: rgba(255, 255, 255, .18); }

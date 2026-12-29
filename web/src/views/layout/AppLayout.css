@@ -7,13 +7,55 @@
 .pj-modal-hint { margin-top: var(--app-sp-2); font-size: var(--app-fs-sm); color: var(--app-label-tertiary); }
 .sess-clock-flag { font-size: 11px; color: var(--app-label-tertiary); flex-shrink: 0; }
 .side {
-  /* 232px：工作区分组需要「图标 + 名字 + 余量 + 两个操作位」排在一行，
-     200px 下名字会被挤成省略号、查看更多也要换行。 */
-  width: 232px; flex: none; display: flex; flex-direction: column;
+  /* 60px 图标轨 + 264px 导航面板并排；收起时只剩轨（宽度回到 60px） */
+  width: 324px; flex: none; display: flex; flex-direction: row;
   background: var(--app-panel); border-right: 1px solid var(--app-border);
-  padding: 10px 8px 0; transition: width .18s ease; overflow: hidden;
+  transition: width .18s ease; overflow: hidden;
 }
-.side.collapsed { width: 56px; }
+.side.collapsed { width: 60px; }
+/* ---- 图标轨：品牌 + 对话/主导航图标 + 收起（折叠态补主题/头像），常驻 ---- */
+.rail {
+  width: 60px; flex: none; display: flex; flex-direction: column; align-items: center;
+  gap: 2px; padding: 12px 0 10px; border-right: 1px solid var(--app-border);
+  background: var(--app-panel);
+}
+.side.collapsed .rail { border-right-color: transparent; }
+.rail-logo { margin-bottom: 12px; }
+.rail-btn {
+  width: 40px; height: 40px; border: none; background: transparent; border-radius: 11px;
+  color: var(--app-text3); display: grid; place-items: center; cursor: pointer;
+  position: relative; font-size: 16px; transition: background .15s, color .15s;
+}
+.rail-btn:hover { background: var(--app-panel-3, #f2f4f7); color: var(--app-text); }
+.rail-btn:disabled { cursor: default; opacity: .6; }
+.rail-btn.active { background: var(--app-accent-weak); color: var(--app-accent); }
+/* 图标轨里的主题图标与其他导航图标统一 16px（原先 28px 明显偏大） */
+.rail .theme-ico { width: 16px; height: 16px; display: block; }
+/* 激活指示条紧贴按钮左缘（原来 -10px 会贴到视口边、与按钮脱离） */
+.rail-btn.active::before {
+  content: ''; position: absolute; left: -3px; top: 9px; bottom: 9px;
+  width: 3px; border-radius: 0 3px 3px 0; background: var(--app-accent);
+}
+.rail-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--app-warn); }
+.rail-badge {
+  position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px;
+  border-radius: 7px; background: var(--app-danger); color: #fff;
+  font-size: 9px; line-height: 14px; font-weight: 700; text-align: center;
+}
+.rail-sp { flex: 1; }
+.rail-sep { width: 24px; height: 1px; margin: 8px 0 12px; background: var(--app-border); flex: none; }
+.rail-fold { font-size: 13px; }
+.rail-av {
+  width: 28px; height: 28px; border-radius: 50%; padding: 0; border: 1px solid var(--app-border-strong);
+  background: var(--app-panel-3, #f2f4f7); cursor: pointer; display: grid; place-items: center;
+  margin-top: 16px; overflow: hidden;
+}
+/* ---- 导航面板（原侧栏主体）：收起时整块移除宽度，内容不参与布局 ---- */
+.side-panel {
+  width: 264px; flex: none; display: flex; flex-direction: column;
+  padding: 10px 8px 0; overflow: hidden; min-width: 0;
+}
+.side.collapsed .side-panel { display: none; }
 .side-logo { position: relative; display: flex; align-items: center; gap: 8px; padding: 2px 6px 12px; }
 /* 折叠态：logo 与收起按钮总宽超出 56px 会被 overflow:hidden 裁掉按钮 → 折叠态只渲染一个
    按钮，图标即问渠品牌标（点击展开侧边栏），比裸的展开箭头更能表明"这是谁家的栏" */
@@ -439,6 +481,43 @@
 .sess-search::placeholder { color: var(--app-text3); }
 .sess-search-clear { border: none; background: transparent; color: var(--app-text3); cursor: pointer; padding: 2px 6px; font-size: 10px; }
 .sess-search-clear:hover { color: var(--app-text); }
+.sess-search-pal {
+  flex: none; width: 24px; height: 24px; margin-right: 2px; padding: 0; border: 1px solid var(--app-border);
+  border-radius: 6px; background: var(--app-panel); color: var(--app-text3);
+  display: grid; place-items: center; cursor: pointer; font-size: 11px;
+}
+.sess-search-pal:hover { color: var(--app-accent); border-color: var(--app-accent); }
+
+/* 统一命令面板（⌘K / Ctrl+K）：与效果图同一套浮层比例，挂 body 不受侧栏裁切 */
+.cmd-pal { position: fixed; inset: 0; z-index: 1600; display: flex; align-items: flex-start; justify-content: center; }
+.cmd-backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, .32); backdrop-filter: blur(2px); }
+.cmd-box {
+  position: relative; width: 600px; max-width: calc(100vw - 40px); margin-top: min(14vh, 120px);
+  background: var(--app-panel); border: 1px solid var(--app-border-strong); border-radius: 14px;
+  box-shadow: var(--app-shadow-lg, 0 12px 36px rgba(16, 24, 40, .18));
+  overflow: hidden; display: flex; flex-direction: column;
+}
+.cmd-input-row { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--app-border); }
+.cmd-ic { color: var(--app-text3); font-size: 15px; flex: none; }
+.cmd-input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 14px; color: var(--app-text); }
+.cmd-input::placeholder { color: var(--app-text3); }
+.cmd-input-row kbd, .cmd-kbd {
+  font: 10px var(--app-mono, ui-monospace, Menlo, monospace); color: var(--app-text3);
+  border: 1px solid var(--app-border); border-radius: 4px; padding: 1px 5px; flex: none;
+}
+.cmd-list { max-height: min(400px, 52vh); overflow-y: auto; padding: 6px 8px 8px; }
+.cmd-group { padding: 8px 10px 3px; font-size: 10px; letter-spacing: .08em; color: var(--app-text3); }
+.cmd-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--app-text2); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+}
+.cmd-row.hi, .cmd-row:hover { background: var(--app-accent-weak); color: var(--app-text); }
+.cmd-row.hi .cmd-row-ic, .cmd-row:hover .cmd-row-ic { color: var(--app-accent); }
+.cmd-row-ic { flex: none; font-size: 14px; color: var(--app-text3); }
+.cmd-row-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-row-s { flex: none; font-size: 11px; color: var(--app-text3); }
+.cmd-empty { padding: 28px 12px; text-align: center; font-size: 12px; color: var(--app-text3); }
+.cmd-foot { display: flex; gap: 14px; padding: 8px 16px; border-top: 1px solid var(--app-border); font-size: 10.5px; color: var(--app-text3); }
 
 /* 会话项操作区（hover 出现）：置顶快捷按钮 + 更多菜单（重命名/收藏/导出/删除） */
 .sess-op {
@@ -501,7 +580,7 @@
      min(84vw, 320px)：窄屏留出右侧一条可点区域关抽屉，宽屏不超常规抽屉宽度。 */
   .side {
     position: fixed; inset: 0 auto 0 0; z-index: 40;
-    width: min(84vw, 320px); height: 100dvh;
+    width: min(92vw, 344px); height: 100dvh;
     padding-top: var(--sat, 0px);
     padding-bottom: var(--sab, 0px);
     border-right: none; box-shadow: var(--app-shadow-lg);
@@ -509,6 +588,8 @@
     transform: translateX(-100%);
     transition: transform .24s cubic-bezier(.16, 1, .3, 1);
   }
+  /* 抽屉模式：rail + 面板都进抽屉（rail 是主导航入口，不能丢） */
+  .side .side-panel { flex: 1 1 auto; width: auto; min-width: 0; padding: 10px 8px var(--sab, 0px); }
   .side.open { transform: none; }
   .side-mask {
     position: fixed; inset: 0; z-index: 39;

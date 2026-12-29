@@ -7,11 +7,12 @@ import { ref, watch, onMounted } from 'vue'
 const RP_W_KEY = 'wenqu.rpWidth'
 const RP_MIN = 280
 const CHAT_MIN = 360
+export const rpMaxWidth = () => Math.max(RP_MIN, Math.min(window.innerWidth * 2 / 3, window.innerWidth - CHAT_MIN))
 
 export const usePanelResize = () => {
   const chat2Ref = ref(null)
-  const rpMax = () => Math.max(RP_MIN, Math.min(window.innerWidth * 2 / 3, window.innerWidth - CHAT_MIN))
-  const rpWidth = ref(Math.max(RP_MIN, Math.min(rpMax(), Number(localStorage.getItem(RP_W_KEY)) || 420)))
+  const rpMax = rpMaxWidth
+  const rpWidth = ref(Math.max(RP_MIN, Math.min(rpMax(), Number(localStorage.getItem(RP_W_KEY)) || 368)))
 
   const applyRpWidth = () => chat2Ref.value?.style.setProperty('--rp-w', rpWidth.value + 'px')
 
@@ -36,5 +37,13 @@ export const usePanelResize = () => {
     window.addEventListener('mouseup', onUp)
   }
 
-  return { chat2Ref, rpWidth, startPanelResize }
+  const onDividerKeydown = e => {
+    const step = e.shiftKey ? 48 : 16
+    const delta = e.key === 'ArrowLeft' ? step : e.key === 'ArrowRight' ? -step : 0
+    if (!delta) return
+    e.preventDefault()
+    rpWidth.value = Math.max(RP_MIN, Math.min(rpMax(), rpWidth.value + delta))
+  }
+
+  return { chat2Ref, rpWidth, startPanelResize, onDividerKeydown }
 }

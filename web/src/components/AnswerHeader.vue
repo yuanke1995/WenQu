@@ -107,21 +107,21 @@ onBeforeUnmount(() => { if (releaseTick) releaseTick() })
 .ans-head {
   position: sticky; top: 0; z-index: 6;
   display: flex; align-items: center; gap: 10px;
-  padding: 7px 0 9px; margin: 0 0 12px;
-  background: var(--app-panel);
-  border-bottom: .5px solid var(--app-border);
+  /* 与画布底同色：吸顶时挡住下方正文不叠字，又不产生一块凭空贴上去的白条 */
+  padding: 4px 0 6px; margin: 0 0 8px;
+  background: var(--app-canvas);
 }
 .ah-ava { flex: none; line-height: 0; }
 .ah-id { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .ah-name { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .ah-agent { font-size: 14px; font-weight: 600; color: var(--app-text); white-space: nowrap; }
 .ah-model {
-  min-width: 0; max-width: 260px; height: 18px; padding: 0 6px; border-radius: 5px;
-  border: 1px solid var(--app-border); background: var(--app-panel-2);
-  font-size: 10.5px; line-height: 16px; color: var(--app-text3);
+  min-width: 0; max-width: 260px; height: 19px; padding: 0 7px; border-radius: 999px;
+  border: 1px solid var(--app-border); background: var(--app-panel);
+  font-size: 10.5px; line-height: 17px; color: var(--app-text2);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.ah-meta { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; color: var(--app-text3); }
+.ah-meta { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; color: var(--app-text2); }
 .ah-state {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-variant-numeric: tabular-nums;
