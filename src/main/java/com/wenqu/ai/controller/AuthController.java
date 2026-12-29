@@ -1,5 +1,6 @@
 package com.wenqu.ai.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -50,15 +51,15 @@ public class AuthController {
     @Operation(summary = "初始化管理员", description = "仅在首次运行时可用：{\"uid\":\"admin\","
             + "\"username\":\"管理员\",\"password\":\"...\"}；成功后直接返回登录令牌")
     @PostMapping("/initialize")
-    public ResultJson<LoginVo> initialize(@RequestBody AuthInitializeRequest body) {
-        return webService.initialize(body);
+    public ResultJson<LoginVo> initialize(@RequestBody AuthInitializeRequest body, HttpServletRequest request) {
+        return webService.initialize(body, request);
     }
 
     @Operation(summary = "登录", description = "{\"identifier\":\"登录账号（uid）\","
             + "\"password\":\"...\"}；返回 {token, user}；昵称仅作展示、不参与登录")
     @PostMapping("/login")
-    public ResultJson<LoginVo> login(@RequestBody AuthLoginRequest body) {
-        return webService.login(body);
+    public ResultJson<LoginVo> login(@RequestBody AuthLoginRequest body, HttpServletRequest request) {
+        return webService.login(body, request);
     }
 
     @Operation(summary = "退出登录", description = "令牌为无状态，前端清除本地令牌即可；服务端顺手回收当前设备的在线会话")

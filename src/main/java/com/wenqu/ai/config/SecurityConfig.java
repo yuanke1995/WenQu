@@ -317,9 +317,18 @@ public class SecurityConfig implements WebMvcConfigurer {
         // 资源破坏性动作与共享管理：会话可以建、可以读、可以问，但不能删别人的历史
         if (matchesPathOrSubtree(path, "/api/ai/session-shares")){ return true; }
         if (isKeySessionDeleteDenied(method, path)){ return true; }
-        // 智能体的发布/分享配置（Key 不该能改代表账号发出去的分享口子）
-        if (path.startsWith("/api/ai/agent/") && (path.endsWith("/publish") || path.contains("/share"))){ return true; }
+        // 智能体写与发布/分享配置（Key 不该能改代表账号的智能体或共享口子）
+        if (isKeyAgentMutationDenied(method, path)){ return true; }
         return false;
+    }
+
+    /**
+     * 智能体写端点（创建/编辑/删除/回滚/导入）与发布/分享：API Key 只做问答与只读，
+     * 不能改提示词、加 httpTools 或删改智能体——否则一把泄露的 Key 就能把后门写进配置里长期生效。
+     */
+    private static boolean isKeyAgentMutationDenied(String method, String path) {
+        if (!"GET".equalsIgnoreCase(method) && matchesPathOrSubtree(path, "/api/ai/agent")){ return true; }
+        return path.startsWith("/api/ai/agent/") && (path.endsWith("/publish") || path.contains("/share"));
     }
 
     private static boolean isKeyCapabilityDeniedEndpoint(String path) {

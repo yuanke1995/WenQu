@@ -66,11 +66,24 @@ public class RateLimitService {
      */
     public void checkRateLimit(String bucket, String identity) {
         boolean enabled = configService.getBoolean("ratelimit.enabled");
-        int limit = configService.getInt("ratelimit." + bucket + "PerMinute", defaultLimit(bucket));
-        log.debug("[RateLimit] check bucket={} identity={} enabled={} limit={}", bucket, identity, enabled, limit);
+        log.debug("[RateLimit] check bucket={} identity={} enabled={}", bucket, identity, enabled);
         if (!enabled) {
             return;
         }
+        enforce(bucket, identity);
+    }
+
+    /**
+     * 不受 {@code ratelimit.enabled} 总闸控制的强制限流：登录/首次初始化这类即使总开关关闭也必须
+     * 防爆破的入口走这里（默认按 IP 20 次/分钟；桶配额可用 {@code ratelimit.loginPerMinute} 覆盖）。
+     */
+    public void checkRateLimitAlways(String bucket, String identity) {
+        enforce(bucket, identity);
+    }
+
+    private void enforce(String bucket, String identity) {
+        int limit = configService.getInt("ratelimit." + bucket + "PerMinute", defaultLimit(bucket));
+        log.debug("[RateLimit] check bucket={} identity={} limit={}", bucket, identity, limit);
         if (limit <= 0) {
             return; // 0 或负数 = 该桶不限流
         }
@@ -185,6 +198,8 @@ public class RateLimitService {
             // 游客分享的读端点（info/history/sessions/产物下载等）：与 chat 分桶——分享页一次打开
             // 要连打 4~5 个读接口，挤 chat 桶（10/分钟）会把正常对话锁死；独立 30/分钟约够 6~7 次整页加载
             case "share-read" -> 30;
+            // 登录/首次初始化：无论限流总闸是否开启都生效，按 IP 防口令爆破与初始化接口刷量
+            case "login" -> 20;
             default -> 30;
         };
     }

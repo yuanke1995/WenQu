@@ -1,12 +1,16 @@
 package com.wenqu.ai.service.authapi;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.dto.AuthChangePasswordRequest;
 import com.wenqu.ai.dto.AuthInitializeRequest;
 import com.wenqu.ai.dto.AuthLoginRequest;
 import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.service.auth.AdminInitLock;
 import com.wenqu.ai.service.auth.AuthService;
+import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.service.tenant.TenantService;
+import com.wenqu.ai.util.ClientIp;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.auth.BrandVo;
 import com.wenqu.ai.vo.auth.FirstRunVo;
@@ -21,6 +25,8 @@ public class AuthWebService {
 
     private final AuthService authService;
     private final TenantService tenantService;
+    private final RateLimitService rateLimitService;
+    private final AdminInitLock adminInitLock;
 
     public ResultJson<BrandVo> brand(String tenant) {
         return ResultJson.ok(tenantService.brandOf(tenant));
@@ -30,14 +36,21 @@ public class AuthWebService {
         return ResultJson.ok(new FirstRunVo(authService.needsInitialize()));
     }
 
-    public ResultJson<LoginVo> initialize(AuthInitializeRequest body) {
-        return ResultJson.ok(authService.initializeAdmin(
-                body == null ? null : body.getUid(),
-                body == null ? null : body.getUsername(),
-                body == null ? null : body.getPassword()), "初始化成功");
+    public ResultJson<LoginVo> initialize(AuthInitializeRequest body, HttpServletRequest request) {
+        rateLimitService.checkRateLimitAlways("login", "ip:" + ClientIp.of(request));
+        String token = adminInitLock.acquire();
+        try {
+            return ResultJson.ok(authService.initializeAdmin(
+                    body == null ? null : body.getUid(),
+                    body == null ? null : body.getUsername(),
+                    body == null ? null : body.getPassword()), "初始化成功");
+        } finally {
+            adminInitLock.release(token);
+        }
     }
 
-    public ResultJson<LoginVo> login(AuthLoginRequest body) {
+    public ResultJson<LoginVo> login(AuthLoginRequest body, HttpServletRequest request) {
+        rateLimitService.checkRateLimitAlways("login", "ip:" + ClientIp.of(request));
         String id = body == null ? null : body.getIdentifier();
         if (id == null || id.isBlank()){ id = body == null ? null : body.getUid(); }
         return ResultJson.ok(authService.login(id, body == null ? null : body.getPassword()), "登录成功");

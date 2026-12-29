@@ -35,7 +35,7 @@ public final class OutboundWebhook {
 
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
-            .followRedirects(HttpClient.Redirect.NORMAL)
+            .followRedirects(HttpClient.Redirect.NEVER)
             .build();
 
     private OutboundWebhook() {
@@ -55,6 +55,7 @@ public final class OutboundWebhook {
     public static Receipt post(String url, String event, Map<String, String> extraHeaders,
                                String secret, String body) {
         try {
+            SsrfGuard.requirePublicHost(URI.create(url.trim()));
             HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofMillis(TIMEOUT_MS))
                     .header("Content-Type", "application/json; charset=utf-8")
@@ -84,7 +85,8 @@ public final class OutboundWebhook {
 
     /**
      * 回调地址校验：http/https + 过 SSRF（内网地址拒绝，与工作流 HTTP 节点同口径）。
-     * 保存期调用（fail-loud），投递期不再重复校验——存进来时已是合法地址。
+     * 保存期调用（fail-loud）；投递期 {@link #post} 还会再校验一次并禁止自动跟随重定向，
+     * 防止存量脏数据或 302 跳转绕过。
      */
     public static void assertUrl(String url) {
         URI uri;

@@ -27,7 +27,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public final class AuthCrypto {
 
     private static final String PBKDF2_ALGO = "PBKDF2WithHmacSHA256";
-    private static final int ITERATIONS = 120_000;
+    /** 新口令的 PBKDF2 迭代次数（由 120k 提高）；校验按存储串里的迭代数走，旧哈希不受影响 */
+    private static final int ITERATIONS = 310_000;
     private static final int SALT_BYTES = 16;
     private static final int KEY_BITS = 256;
     private static final String PREFIX = "pbkdf2";

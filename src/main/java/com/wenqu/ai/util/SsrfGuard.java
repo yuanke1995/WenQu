@@ -51,10 +51,63 @@ public final class SsrfGuard {
             throw new BizException("无法解析主机: " + host);
         }
         for (InetAddress addr : addrs) {
-            if (addr.isLoopbackAddress() || addr.isSiteLocalAddress() || addr.isAnyLocalAddress()
-                    || addr.isLinkLocalAddress() || addr.isMulticastAddress()) {
+            if (isBlocked(addr)) {
                 throw new BizException("禁止访问内网/本机地址（" + host + "）");
             }
         }
+    }
+
+    /**
+     * 地址判据：JDK 自带的回环/站点内网/任意/链路本地/多播之外，补上 JDK 漏掉的特殊段——
+     * IPv4 的 0.0.0.0/8、100.64.0.0/10（CGNAT，含云厂商 metadata 100.100.100.200）、240.0.0.0/4；
+     * IPv6 的 fc00::/7（ULA）、64:ff9b::/96（NAT64）、2002::/16（6to4），以及 IPv4-mapped/compatible 内嵌地址。
+     */
+    private static boolean isBlocked(InetAddress addr) {
+        if (addr.isLoopbackAddress() || addr.isSiteLocalAddress() || addr.isAnyLocalAddress()
+                || addr.isLinkLocalAddress() || addr.isMulticastAddress()) {
+            return true;
+        }
+        byte[] b = addr.getAddress();
+        if (b.length == 4) {
+            return isBlockedV4(b);
+        }
+        return b.length != 16 || isBlockedV6(b);
+    }
+
+    private static boolean isBlockedV4(byte[] b) {
+        int first = b[0] & 0xFF;
+        int second = b[1] & 0xFF;
+        if (first == 0 || first >= 240) {
+            return true;
+        }
+        return first == 100 && second >= 64 && second <= 127;
+    }
+
+    private static boolean isBlockedV6(byte[] b) {
+        int first = b[0] & 0xFF;
+        int second = b[1] & 0xFF;
+        if ((first & 0xFE) == 0xFC) {
+            return true; // fc00::/7 ULA
+        }
+        if (first == 0x00 && second == 0x64 && b[2] == (byte) 0xFF && b[3] == (byte) 0x9B) {
+            return true; // 64:ff9b::/96 NAT64
+        }
+        if (first == 0x20 && second == 0x02) {
+            return true; // 2002::/16 6to4
+        }
+        boolean mappedOrCompatible = true;
+        for (int i = 0; i < 10; i++) {
+            if (b[i] != 0) {
+                mappedOrCompatible = false;
+                break;
+            }
+        }
+        boolean v4Tail = (b[10] == 0 && b[11] == 0)
+                || (b[10] == (byte) 0xFF && b[11] == (byte) 0xFF);
+        if (mappedOrCompatible && v4Tail) {
+            byte[] v4 = {b[12], b[13], b[14], b[15]};
+            return isBlockedV4(v4);
+        }
+        return false;
     }
 }
