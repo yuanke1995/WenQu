@@ -81,7 +81,7 @@
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcpkix-jdk18on</artifactId>
-            <version>1.72</version>
+            <version>1.83</version>
         </dependency>
         <!-- 限流降级用的令牌桶原语（Phase 0 P8：Redis 不可用时 fail-closed）：Bandwidth/GCRA 与
              LocalBucket 交给 Bucket4j，只引无依赖的 core；跨副本主路径仍走 Redis 原子计数。
@@ -93,11 +93,11 @@
             <version>8.10.1</version>
         </dependency>
         <!-- 降级令牌桶的身份缓存：Bucket4j 本身不管「按身份建桶」，用 Guava Cache 的过期策略兜住
-             无上限的身份基数（传递依赖里已有 31.1-jre，这里显式声明为直接使用并钉住同一版本）。 -->
+             无上限的身份基数（这里显式声明为直接使用）。 -->
         <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
-            <version>31.1-jre</version>
+            <version>32.1.2-jre</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -181,7 +181,7 @@
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
-            <version>3.0.2</version>
+            <version>3.0.7</version>
         </dependency>
 
         <!-- Lombok -->
@@ -213,7 +213,7 @@
         <dependency>
             <groupId>org.jsoup</groupId>
             <artifactId>jsoup</artifactId>
-            <version>1.15.4</version>
+            <version>1.22.1</version>
         </dependency>
         <!-- Web Push（RFC 8291 消息加密 + RFC 8006 VAPID）：站内通知推到浏览器系统级通知。
              选它而不是 nl.martijndwars:web-push 的理由是依赖面：后者要拖 async-http-client /
