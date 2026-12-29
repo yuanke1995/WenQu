@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>问渠 2.0 · B04 边缘流程效果图</title>
+<link rel="stylesheet" href="./问渠2.0-base.css">
+<style>
+.pub{flex:1;display:flex;background:var(--a-surface)}
+.pub-l{width:52%;position:relative;background:linear-gradient(160deg,#16325e 0%,#1d4ed8 55%,#2e6be6 100%);color:#fff;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:44px 48px}
+.pub-l::after{content:'';position:absolute;right:-140px;top:-120px;width:460px;height:460px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.28),transparent 68%)}
+.pub-l .brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;z-index:1}
+.pub-l .brand i{width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-style:normal;font-weight:700}
+.pub-l .poem{font-size:26px;line-height:1.55;font-weight:650;letter-spacing:.02em;z-index:1}
+.pub-l .poem small{display:block;margin-top:12px;font-size:12px;font-weight:400;opacity:.78;line-height:1.8;max-width:340px}
+.pub-l .foot2{font-size:11px;opacity:.6;z-index:1}
+.pub-r{flex:1;display:grid;place-items:center;padding:24px}
+.authbox{width:340px}
+.authbox h2{margin:0 0 5px;font-size:20px;font-weight:680}
+.authbox .sub{font-size:12px;color:var(--a-ink3);margin-bottom:20px}
+.fld{margin-bottom:13px}
+.fld label{display:block;font-size:12px;font-weight:600;margin-bottom:5px}
+.inp{height:36px;border:1px solid var(--a-line2);border-radius:8px;background:var(--a-surface);display:flex;align-items:center;padding:0 11px;font-size:12.5px;color:var(--a-ink3)}
+.inp.filled{color:var(--a-ink)}
+.btn-full{width:100%;height:36px;border-radius:9px;background:var(--a-brand);color:#fff;border:0;font-size:13px;font-weight:600;cursor:pointer}
+.btn-full:hover{background:var(--a-brand2)}
+.or{display:flex;align-items:center;gap:10px;margin:15px 0;font-size:10.5px;color:var(--a-ink3)}
+.or::before,.or::after{content:'';flex:1;height:1px;background:var(--a-line)}
+.oauth{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:34px;border:1px solid var(--a-line2);border-radius:9px;background:var(--a-surface);color:var(--a-ink2);font-size:12.5px;cursor:pointer;margin-bottom:8px}
+.oauth:hover{border-color:var(--a-brandb);color:var(--a-brand)}
+.flowbox{flex:1;display:flex;flex-direction:column;align-items:center;padding:34px 24px;overflow:auto;background:var(--a-canvas)}
+.flowhead{width:560px;max-width:100%;display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.flowhead .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px}
+.flowhead .brand i{width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px}
+.steps{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--a-ink3);margin-bottom:14px}
+.steps .s{display:inline-flex;align-items:center;gap:5px}
+.steps .n{width:17px;height:17px;border-radius:50%;background:var(--a-s4);color:var(--a-ink2);display:grid;place-items:center;font-size:10px;font-weight:600}
+.steps .s.on .n{background:var(--a-brand);color:#fff}
+.steps .s.done .n{background:#dff3ea;color:#0b7d5c}
+.flowcard{width:560px;max-width:100%;background:var(--a-surface);border:1px solid var(--a-line);border-radius:14px;padding:20px 22px;box-shadow:var(--a-sh1)}
+.flowcard h3{margin:0 0 4px;font-size:16px;font-weight:680}
+.flowcard .sub{font-size:12px;color:var(--a-ink3);line-height:1.7;margin-bottom:16px}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two{display:flex;gap:10px;margin-top:6px}
+.btn{height:34px;padding:0 15px;border-radius:9px;border:1px solid var(--a-line2);background:var(--a-surface);color:var(--a-ink2);font-size:12.5px;cursor:pointer}
+.btn.pri{background:var(--a-brand);border-color:var(--a-brand);color:#fff;font-weight:600}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--a-line);border-radius:10px;padding:11px 12px;cursor:pointer}
+.opt.on{border-color:var(--a-brand);background:var(--a-brandw)}
+.opt .rd{width:15px;height:15px;border-radius:50%;border:1.5px solid var(--a-line2);flex:none;margin-top:2px;display:grid;place-items:center}
+.opt.on .rd{border-color:var(--a-brand)}
+.opt.on .rd::after{content:'';width:7px;height:7px;border-radius:50%;background:var(--a-brand)}
+.opt .nm{font-size:12.5px;font-weight:600}
+.opt .ds{font-size:11px;color:var(--a-ink3);margin-top:2px;line-height:1.6}
+.sharewrap{flex:1;display:flex;flex-direction:column;background:var(--a-canvas)}
+.sharebar{height:48px;flex:none;display:flex;align-items:center;gap:9px;padding:0 20px;background:var(--a-surface);border-bottom:1px solid var(--a-line)}
+.sharebar .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}
+.sharebar .brand i{width:24px;height:24px;border-radius:7px;background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:11px}
+.sharebox{width:760px;max-width:100%;margin:24px auto;background:var(--a-surface);border:1px solid var(--a-line);border-radius:14px;overflow:hidden;box-shadow:var(--a-sh1)}
+.sharebox .hd{padding:16px 20px;border-bottom:1px solid var(--a-line);display:flex;align-items:center;gap:9px}
+.sharebox .hd .nm{font-size:13.5px;font-weight:650}
+.sharebox .ms{padding:16px 20px;font-size:12.8px;line-height:1.85;color:var(--a-ink2)}
+.sharebox .ms b{color:var(--a-ink)}
+.sharebox .ft{padding:10px 20px;border-top:1px solid var(--a-line);font-size:11px;color:var(--a-ink3);display:flex;align-items:center;gap:8px}
+.mobilewrap{flex:1;display:grid;place-items:center;background:var(--a-canvas)}
+.phone{width:360px;height:748px;border-radius:36px;background:var(--a-surface);border:8px solid #1a212a;box-shadow:0 40px 80px -40px rgba(16,24,40,.55);display:flex;flex-direction:column;overflow:hidden}
+.phone .nb{height:40px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:11px;color:var(--a-ink2)}
+.phone .mh{height:48px;flex:none;display:flex;align-items:center;gap:9px;padding:0 14px;border-bottom:1px solid var(--a-line)}
+.phone .mh .nm{font-size:13.5px;font-weight:650;flex:1}
+.phone .mb{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px}
+.phone .mu{margin-left:auto;max-width:82%;background:var(--a-brandw);border:1px solid var(--a-brandb);border-radius:12px 12px 3px 12px;padding:8px 11px;font-size:12.3px;line-height:1.65}
+.phone .ma{max-width:92%;font-size:12.3px;line-height:1.75;color:var(--a-ink)}
+.phone .ma .nm{font-size:10.5px;color:var(--a-ink3);margin-bottom:4px}
+.phone .mc{flex:none;padding:8px 12px 14px;border-top:1px solid var(--a-line);display:flex;align-items:center;gap:8px}
+.phone .mc .in{flex:1;height:34px;border:1px solid var(--a-line2);border-radius:999px;display:flex;align-items:center;padding:0 12px;font-size:12px;color:var(--a-ink3)}
+.phone .mc .go{width:34px;height:34px;border-radius:50%;background:var(--a-brand);color:#fff;display:grid;place-items:center;border:0}
+.errwrap{flex:1;display:grid;place-items:center;background:var(--a-canvas)}
+.errbox{width:440px;text-align:center}
+.errbox .code{font:600 56px/1 var(--mono);color:var(--a-brand);letter-spacing:-.03em}
+.errbox h3{margin:14px 0 6px;font-size:18px;font-weight:680}
+.errbox p{margin:0 0 18px;font-size:12.5px;color:var(--a-ink2);line-height:1.8}
+.errbox .acts{display:flex;gap:8px;justify-content:center}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" style="display:none">
+<defs>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01M9.5 16.5h5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h7M8 11h7"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/><path d="M9 20v-6h6v6"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10.5 20a2 2 0 0 0 3 0"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.5a3 3 0 0 1 0 5.8M17.5 20a6 6 0 0 0-2-4.5"/></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M17 17l2-2M14 14l2-2"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/></symbol>
+<symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-fold" viewBox="0 0 24 24"><path d="M3 5h18M3 19h18M10 9l-3 3 3 3"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M4 20l17-8L4 4l3 8z"/><path d="M7 12h14"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M4 20h16"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="i-logo" viewBox="0 0 24 24"><path d="M4 18c4-10 9-14 16-14-1 8-5 13-11 15"/><path d="M8 20c2-5 5-8 10-10"/></symbol>
+</defs>
+</svg>
+
+<div class="report">
+<div class="sheet">
+
+<div class="cover">
+  <div class="eyebrow">WenQu Design System · v2.0 · BATCH 04</div>
+  <h1>第 4 批：边缘流程<em>五个页面</em></h1>
+  <p class="lede">边缘流程是用户第一次见到问渠、以及离开主应用后的所有页面：<b>登录、申请开通、分享与授权、移动端、错误页</b>。它们从主应用壳层脱离，因此 2.0 给它们一套<b>公开页壳层</b>（品牌条 + 单列内容 + 底部说明），而不是继续各写各的。</p>
+  <div class="meta-row">
+    <span class="meta-chip">基准 <b>1440 × 880</b></span>
+    <span class="meta-chip">模块 <b>5 屏</b></span>
+    <span class="meta-chip">共用骨架 <b>问渠2.0-base.css</b></span>
+    <span class="meta-chip">对应 B01 清点 <b>#08 入口 / #19–#22</b></span>
+  </div>
+</div>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-no">B04</span><h2>边缘流程效果图</h2><p>登录与过场 · 申请开通 · 分享与授权 · 移动端 · 错误页</p></div>
+  <p class="sec-lede">这些页面不需要应用壳层，但必须让人一眼认出是「问渠」：<b>品牌蓝 + 源流曲线 + 同一套按钮与输入</b>。公开页与主应用共用一套控件规格，登录后的界面切换不产生跳变。</p>
+
+  <div class="stagebar">
+    <button class="pg-tab on" data-pg="login">登录与过场</button>
+    <button class="pg-tab" data-pg="apply">申请开通</button>
+    <button class="pg-tab" data-pg="share">分享与授权</button>
+    <button class="pg-tab" data-pg="mobile">移动端对话</button>
+    <button class="pg-tab" data-pg="error">错误页</button>
+    <span class="sp"></span>
+    <button class="tglbtn" id="themeBtn"><svg class="ic"><use href="#i-moon"/></svg>切到深色</button>
+  </div>
+
+  <div class="stagewrap" id="stagewrap">
+  <div class="stage" id="stage">
+
+    <!-- 登录 -->
+    <div class="pg on" data-pg="login">
+      <div class="pub">
+        <div class="pub-l">
+          <div class="brand"><i>渠</i>问渠</div>
+          <div class="poem">问渠那得清如许？<br />为有源头活水来。<small>把散落在文档、对话与系统里的知识，收拢成一条可追溯的活水。</small></div>
+          <div class="foot2">© 2026 问渠 · 企业内部知识问答平台</div>
+        </div>
+        <div class="pub-r">
+          <div class="authbox">
+            <h2>登录</h2>
+            <div class="sub">使用组织账号登录问渠</div>
+            <div class="fld"><label>登录账号</label><div class="inp">hejiashu@wenqu.cn</div></div>
+            <div class="fld"><label>密码</label><div class="inp">••••••••••</div></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin:2px 0 16px;font-size:11.5px">
+              <span style="color:var(--a-ink3)">记住此设备</span>
+              <a href="#" style="color:var(--a-brand)">忘记密码？</a>
+            </div>
+            <button class="btn-full">登 录</button>
+            <div class="or">或</div>
+            <button class="oauth"><svg class="ic" style="width:15px;height:15px"><use href="#i-shield"/></svg>企业单点登录（SSO）</button>
+            <div style="margin-top:18px;font-size:11.5px;color:var(--a-ink3);text-align:center">还没有账号？<a href="#" style="color:var(--a-brand)">申请开通</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 申请开通 -->
+    <div class="pg" data-pg="apply">
+      <div class="flowbox">
+        <div class="flowhead">
+          <div class="brand"><i>渠</i>问渠</div>
+          <span style="flex:1"></span>
+          <span style="font-size:11.5px;color:var(--a-ink3)">已有账号？<a href="#" style="color:var(--a-brand)">登录</a></span>
+        </div>
+        <div class="flowcard">
+          <div class="steps">
+            <span class="s on"><span class="n">1</span>填写组织信息</span>
+            <span style="color:var(--a-line2)">—</span>
+            <span class="s"><span class="n">2</span>等待审核</span>
+            <span style="color:var(--a-line2)">—</span>
+            <span class="s"><span class="n">3</span>开通工作区</span>
+          </div>
+          <h3>申请开通问渠</h3>
+          <div class="sub">提交后由平台管理员审核，通常 1 个工作日内完成。审核结果会发送到管理员邮箱。</div>
+          <div class="frow">
+            <div class="fld"><label>组织名称</label><div class="inp filled">华东医疗器械有限公司</div></div>
+            <div class="fld"><label>使用人数</label><div class="inp filled">50 – 200 人</div></div>
+          </div>
+          <div class="frow">
+            <div class="fld"><label>管理员姓名</label><div class="inp filled">陆行舟</div></div>
+            <div class="fld"><label>管理员邮箱</label><div class="inp filled">luzhou@hd-med.cn</div></div>
+          </div>
+          <div class="fld"><label>主要用途</label><div class="inp">如：内部制度问答、合同审阅、客服知识库…</div></div>
+          <div class="two">
+            <button class="btn pri">提交申请</button>
+            <button class="btn">查看申请进度</button>
+          </div>
+        </div>
+        <div style="margin-top:14px;font-size:11px;color:var(--a-ink3)">已有邀请链接？<a href="#" style="color:var(--a-brand)">直接通过邀请注册</a></div>
+      </div>
+    </div>
+
+    <!-- 分享与授权 -->
+    <div class="pg" data-pg="share">
+      <div class="sharewrap">
+        <div class="sharebar">
+          <div class="brand"><i>渠</i>问渠</div>
+          <span class="bd in"><span class="d"></span>公开分享</span>
+          <span style="flex:1"></span>
+          <span style="font-size:11.5px;color:var(--a-ink3)">由 何嘉树 分享 · 有效期 7 天</span>
+          <button class="hbtn">复制链接</button>
+        </div>
+        <div class="sharebox">
+          <div class="hd">
+            <span class="av" style="background:linear-gradient(145deg,#3b82f6,#1d4ed8)">制</span>
+            <span class="nm">制度问答官</span>
+            <span class="bd ok"><span class="d"></span>只读</span>
+            <span style="flex:1"></span>
+            <span style="font-size:11px;color:var(--a-ink3)">2026-12-29 09:20</span>
+          </div>
+          <div class="ms">
+            <div style="font-size:12.5px;font-weight:600;margin-bottom:6px">问：Q4 差旅住宿和市内交通怎么报销？</div>
+            <p style="margin:0 0 10px">有调整。<b>Q4 起住宿费上限整体上调 8%</b>，市内交通改为「据实报销 + 单日封顶 ￥120」，超标部分需部门负责人 + 财务两级审批。</p>
+            <div style="border:1px solid var(--a-line);border-radius:9px;overflow:hidden;font-size:11.8px">
+              <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;background:var(--a-s2);padding:7px 10px;font-weight:600;color:var(--a-ink2)"><span>城市级别</span><span>Q3 上限</span><span>Q4 上限</span></div>
+              <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;padding:7px 10px;border-top:1px solid var(--a-line)"><span>一线（北上广深）</span><span>￥650</span><span><b>￥700</b></span></div>
+              <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;padding:7px 10px;border-top:1px solid var(--a-line)"><span>新一线</span><span>￥480</span><span><b>￥520</b></span></div>
+              <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;padding:7px 10px;border-top:1px solid var(--a-line)"><span>其他城市</span><span>￥380</span><span><b>￥410</b></span></div>
+            </div>
+            <div style="margin-top:10px;font-size:11px;color:var(--a-ink3)">引用来源：差旅管理办法（2026 修订）第 3.2 节 · 费用报销操作指引 第 4.1 节</div>
+          </div>
+          <div class="ft"><svg class="ic" style="width:13px;height:13px"><use href="#i-shield"/></svg>本页为只读快照，不会展示知识库原文与发送者信息。<span style="flex:1"></span>由问渠生成</div>
+        </div>
+        <div style="width:760px;max-width:100%;margin:0 auto 24px;font-size:11px;color:var(--a-ink3)">设备授权页（/pair）复用同一公开页壳：品牌条 → 单列确认卡 → 底部安全说明。</div>
+      </div>
+    </div>
+
+    <!-- 移动端 -->
+    <div class="pg" data-pg="mobile">
+      <div class="mobilewrap">
+        <div class="phone">
+          <div class="nb"><span>9:41</span><span>问渠</span><span>●●●</span></div>
+          <div class="mh"><span class="av" style="background:linear-gradient(145deg,#3b82f6,#1d4ed8)">制</span><span class="nm">制度问答官</span><button class="ibtn"><svg class="ic"><use href="#i-more"/></svg></button></div>
+          <div class="mb">
+            <div class="mu">Q4 差旅住宿上限是多少？</div>
+            <div class="ma"><div class="nm">制度问答官 · DeepSeek-V4</div>Q4 起住宿费上限整体上调 8%：一线 ￥700、新一线 ￥520、其他 ￥410。市内交通单日封顶 ￥120，超标需部门负责人 + 财务审批。</div>
+            <div class="mu">超标审批要找谁？</div>
+            <div class="ma"><div class="nm">制度问答官</div>先找部门负责人，再由财务复核。完整流程见《差旅管理办法》第 4.1 节。</div>
+          </div>
+          <div class="mc">
+            <button class="ibtn"><svg class="ic"><use href="#i-plus"/></svg></button>
+            <div class="in">继续追问…</div>
+            <button class="go"><svg class="ic" style="width:15px;height:15px"><use href="#i-send"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 错误页 -->
+    <div class="pg" data-pg="error">
+      <div class="errwrap">
+        <div class="errbox">
+          <div class="code">404</div>
+          <h3>这个页面走丢了</h3>
+          <p>你访问的地址不存在，或者会话已经被删除。<br />可以回到工作台，或从这里找找看。</p>
+          <div class="acts">
+            <button class="btn pri">回到工作台</button>
+            <button class="btn">查看我的产物</button>
+            <button class="btn">联系管理员</button>
+          </div>
+          <div style="margin-top:22px;font-size:11px;color:var(--a-ink3)">错误编号：WQ-404-20261229-0912 · 已自动记录，无需重复提交</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /stage -->
+  </div><!-- /stagewrap -->
+</section>
+
+<div class="foot">问渠 2.0 · BATCH 04 边缘流程效果稿 ｜ 2026-12-29 ｜ 依赖 问渠2.0-base.css（与 B01 同一套 token）</div>
+
+</div>
+</div>
+
+<script>
+(function(){
+  var stage = document.getElementById('stage');
+  var wrap = document.getElementById('stagewrap');
+  var W = 1440, H = 880;
+  function fit(){
+    var s = wrap.clientWidth / W;
+    stage.style.transform = 'scale(' + s + ')';
+    wrap.style.height = Math.round(H * s) + 'px';
+  }
+  window.addEventListener('resize', fit); fit();
+
+  function show(pg){
+    document.querySelectorAll('.pg').forEach(function(p){ p.classList.toggle('on', p.dataset.pg === pg); });
+    document.querySelectorAll('.stagebar .pg-tab').forEach(function(b){ b.classList.toggle('on', b.dataset.pg === pg); });
+  }
+  document.querySelectorAll('.stagebar .pg-tab').forEach(function(b){
+    b.addEventListener('click', function(){ show(b.dataset.pg); });
+  });
+  var themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', function(){
+    var dark = stage.classList.toggle('dark');
+    themeBtn.innerHTML = dark ? '<svg class="ic"><use href="#i-sun"/></svg>切到浅色' : '<svg class="ic"><use href="#i-moon"/></svg>切到深色';
+  });
+})();
+</script>
+</body>
+</html>

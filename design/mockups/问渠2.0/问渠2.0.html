@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>问渠 2.0 · UI/UX 改版设计稿（第 1 批）</title>
+<style>
+:root{
+  --bg:#eef1f7; --sheet:#fff; --line:#e5e9f1; --line2:#d7dee9;
+  --ink:#131922; --ink2:#4b5566; --ink3:#8a94a6;
+  --brand:#2e6be6; --brandw:#eaf1ff; --brandb:#cfdcfb;
+  --teal:#0f9d8f; --amber:#b7791f; --red:#d92d20; --violet:#7c3aed;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  --sh:0 30px 80px -46px rgba(16,24,40,.4);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);font:14px/1.7 var(--font);-webkit-font-smoothing:antialiased;
+  background:radial-gradient(1100px 460px at 8% -8%,#e4ecff 0%,transparent 60%),radial-gradient(900px 440px at 98% -4%,#e6f5f1 0%,transparent 56%),var(--bg)}
+button{font-family:var(--font)}
+
+.report{max-width:1580px;margin:26px auto 64px;padding:0 20px}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--sh)}
+
+/* ============ 封面 ============ */
+.cover{padding:46px 52px 34px;background:linear-gradient(180deg,#fbfcff 0%,#fff 100%);border-bottom:1px solid var(--line)}
+.eyebrow{font:10.5px/1 var(--mono);letter-spacing:.16em;color:var(--brand);text-transform:uppercase}
+.cover h1{margin:14px 0 0;font-size:33px;line-height:1.3;letter-spacing:-.02em;font-weight:700}
+.cover h1 em{font-style:normal;color:var(--brand)}
+.lede{max-width:1060px;margin:15px 0 0;color:var(--ink2);font-size:13.5px;line-height:1.85}
+.lede b{color:var(--ink)}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.meta-chip{font-size:11.5px;color:var(--ink2);border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px}
+.meta-chip b{color:var(--ink);font-weight:600}
+
+/* ============ 章节 ============ */
+.sec{padding:36px 52px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
+.sec-no{font:10.5px/1 var(--mono);letter-spacing:.12em;color:var(--brand);padding-bottom:4px}
+.sec-head h2{margin:0;font-size:21px;letter-spacing:-.015em;font-weight:650}
+.sec-head p{margin:0 0 2px auto;font-size:11.5px;color:var(--ink3)}
+.sec-lede{max-width:1080px;margin:10px 0 22px;font-size:13px;line-height:1.8;color:var(--ink2)}
+.sec-lede b{color:var(--ink)}
+.pill{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:5px;font-size:10.5px;font-weight:600;background:var(--brandw);color:var(--brand);border:1px solid var(--brandb)}
+.pill.g{background:#eaf7f4;color:#0b7d72;border-color:#bfe8e1}
+.pill.a{background:#fdf5e6;color:#96620f;border-color:#f0dfb6}
+.pill.v{background:#f5f3ff;color:#6d3fd4;border-color:#ddd6fe}
+
+/* ============ 设计语言 ============ */
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.cols2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.box{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:linear-gradient(180deg,#fff,#fafbfd)}
+.box h3{margin:0 0 10px;font-size:13.5px;font-weight:650}
+.box p{margin:0;font-size:12px;line-height:1.8;color:var(--ink2)}
+.kv{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.kv:last-child{border-bottom:0}
+.kv b{font-weight:600}
+.kv code{font:11px var(--mono);color:var(--ink2);background:#f4f7fc;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.sw{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.sw i{width:44px;height:44px;border-radius:10px;border:1px solid rgba(16,24,40,.08);display:block}
+.sw span{display:block;font:10px var(--mono);color:var(--ink3);margin-top:4px;text-align:center}
+.sw .one{display:flex;flex-direction:column;align-items:center}
+
+/* ============ 清点表 ============ */
+.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tbl th{background:#f7f9fd;text-align:left;font-weight:600;color:var(--ink2);font-size:11.5px;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:9px 12px;border-bottom:1px solid #eef1f6;color:var(--ink2);vertical-align:top;line-height:1.65}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td b{color:var(--ink);font-weight:600}
+.tbl .no{font:11px var(--mono);color:var(--ink3)}
+.tbl tbody tr:hover td{background:#fbfcfe}
+.batch{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:5px;font:10.5px var(--mono);font-weight:600}
+.b1{background:#eaf1ff;color:#1f57cf}
+.b2{background:#eaf7f4;color:#0b7d72}
+.b3{background:#fdf5e6;color:#96620f}
+.b4{background:#f5f3ff;color:#6d3fd4}
+
+/* ============ 原型台 ============ */
+.stagebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+.pg-tab{height:30px;padding:0 13px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink2);font-size:12px;cursor:pointer;transition:.16s}
+.pg-tab:hover{color:var(--ink);border-color:var(--line2)}
+.pg-tab.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.stagebar .sp{flex:1}
+.tglbtn{height:30px;padding:0 11px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink2);font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.tglbtn:hover{border-color:var(--line2);color:var(--ink)}
+.tglbtn svg{width:14px;height:14px}
+.stagewrap{overflow:hidden;border:1px solid var(--line2);border-radius:16px;background:#e9edf4;box-shadow:0 30px 70px -42px rgba(16,24,40,.35)}
+.stage{width:1440px;height:880px;transform-origin:top left;display:flex;position:relative;overflow:hidden;
+  --a-canvas:#f4f6fb;--a-shell:#ffffff;--a-surface:#ffffff;--a-s2:#f7f9fd;--a-s3:#edf1f8;--a-s4:#e5ebf4;
+  --a-line:#e5e9f1;--a-line2:#d6dde8;--a-ink:#131922;--a-ink2:#4b5566;--a-ink3:#8a94a6;
+  --a-brand:#2e6be6;--a-brand2:#1f57cf;--a-brandw:#eaf1ff;--a-brandb:#cfdcfb;
+  --a-teal:#0f9d8f;--a-amber:#b7791f;--a-red:#d92d20;--a-violet:#7c3aed;
+  --a-sh1:0 1px 2px rgba(16,24,40,.06);--a-sh2:0 12px 30px -16px rgba(16,24,40,.24);
+  background:var(--a-canvas);color:var(--a-ink);font-size:13px}
+.stage.dark{--a-canvas:#0e1116;--a-shell:#151a21;--a-surface:#1a212a;--a-s2:#1f2731;--a-s3:#252e39;--a-s4:#2c3743;
+  --a-line:#2a3340;--a-line2:#3a4655;--a-ink:#e9edf3;--a-ink2:#a6b1c0;--a-ink3:#6e7a8b;
+  --a-brand:#6b96f5;--a-brand2:#8aabf8;--a-brandw:#1b2740;--a-brandb:#2b3d5e;
+  --a-teal:#37b7a8;--a-amber:#d9a441;--a-red:#f2756c;--a-violet:#a78bfa;
+  --a-sh1:0 1px 2px rgba(0,0,0,.4);--a-sh2:0 14px 34px -18px rgba(0,0,0,.6)}
+.stage *{box-sizing:border-box}
+.stage button{font-family:var(--font)}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+a{color:inherit;text-decoration:none}
+/* ---- 图标轨 ---- */
+.rail{width:60px;flex:none;background:var(--a-shell);border-right:1px solid var(--a-line);display:flex;flex-direction:column;align-items:center;padding:12px 0 10px;gap:2px;z-index:3}
+.logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;margin-bottom:12px;box-shadow:0 8px 16px -9px rgba(37,99,235,.8);cursor:pointer}
+.rbtn{width:40px;height:40px;border:0;background:transparent;border-radius:11px;color:var(--a-ink3);display:grid;place-items:center;cursor:pointer;position:relative;transition:.15s}
+.rbtn:hover{background:var(--a-s3);color:var(--a-ink)}
+.rbtn.on{background:var(--a-brandw);color:var(--a-brand)}
+.rbtn.on::before{content:'';position:absolute;left:-10px;top:11px;bottom:11px;width:3px;border-radius:0 3px 3px 0;background:var(--a-brand)}
+.rsp{flex:1}
+.rsep{width:22px;height:1px;background:var(--a-line);margin:6px 0}
+.ravatar{width:30px;height:30px;border-radius:50%;border:1px solid var(--a-line2);background:linear-gradient(145deg,#eef3ff,#dfe9ff);color:#1f57cf;font-size:11px;font-weight:700;display:grid;place-items:center;margin-top:8px;cursor:pointer}
+
+/* ---- 导航面板 ---- */
+.navi{width:264px;flex:none;background:var(--a-shell);border-right:1px solid var(--a-line);display:flex;flex-direction:column;overflow:hidden;z-index:2}
+.nv-top{padding:12px 12px 8px;display:flex;flex-direction:column;gap:6px}
+.nv-new{height:34px;border-radius:9px;border:1px solid var(--a-brandb);background:var(--a-brandw);color:var(--a-brand);font-size:12.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.nv-search{height:32px;border-radius:9px;border:1px solid var(--a-line);background:var(--a-s2);color:var(--a-ink3);font-size:12px;display:flex;align-items:center;gap:7px;padding:0 9px;cursor:pointer}
+.nv-search kbd{margin-left:auto;font:10.5px var(--mono);border:1px solid var(--a-line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--a-ink3);background:var(--a-surface)}
+.nv-scroll{flex:1;overflow-y:auto;padding:4px 10px 12px}
+.nv-grp{margin-top:12px}
+.nv-grp:first-child{margin-top:2px}
+.nv-lab{font-size:10.5px;font-weight:600;letter-spacing:.06em;color:var(--a-ink3);padding:0 8px 5px}
+.nv{display:flex;align-items:center;gap:9px;height:33px;padding:0 9px;border-radius:8px;color:var(--a-ink2);font-size:12.8px;cursor:pointer;transition:.14s;position:relative}
+.nv:hover{background:var(--a-s3);color:var(--a-ink)}
+.nv.on{background:var(--a-brandw);color:var(--a-brand);font-weight:600}
+.nv .ic{width:15px;height:15px;color:currentColor;opacity:.9}
+.nv .cnt{margin-left:auto;font:10.5px var(--mono);background:var(--a-s4);color:var(--a-ink2);border-radius:999px;padding:0 6px;height:17px;display:flex;align-items:center}
+.nv.on .cnt{background:var(--a-brandb);color:var(--a-brand)}
+.nv .dot{margin-left:auto;min-width:17px;height:17px;border-radius:999px;background:var(--a-red);color:#fff;font:10px var(--mono);display:flex;align-items:center;justify-content:center;padding:0 5px}
+.nv-sess{display:flex;align-items:center;gap:8px;height:30px;padding:0 9px;border-radius:7px;color:var(--a-ink2);font-size:12.2px;cursor:pointer;overflow:hidden}
+.nv-sess:hover{background:var(--a-s3)}
+.nv-sess .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nv-sess .run{width:6px;height:6px;border-radius:50%;background:var(--a-teal);box-shadow:0 0 0 3px rgba(15,157,143,.14);flex:none}
+.nv-foot{border-top:1px solid var(--a-line);padding:8px 10px;display:flex;align-items:center;gap:8px}
+.nv-foot .me{flex:1;display:flex;align-items:center;gap:8px;font-size:12.2px;color:var(--a-ink2);cursor:pointer;min-width:0}
+.nv-foot .me b{font-weight:600;color:var(--a-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nv-foot .av{width:24px;height:24px;border-radius:50%;background:linear-gradient(145deg,#eef3ff,#dfe9ff);color:#1f57cf;font-size:10px;font-weight:700;display:grid;place-items:center;flex:none}
+.ibtn{width:26px;height:26px;border:0;background:transparent;border-radius:7px;color:var(--a-ink3);display:grid;place-items:center;cursor:pointer}
+.ibtn:hover{background:var(--a-s3);color:var(--a-ink)}
+
+/* ---- 主区 ---- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.ph{height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid var(--a-line);background:var(--a-shell);z-index:1}
+.ph h1{margin:0;font-size:15.5px;font-weight:650;letter-spacing:-.01em;white-space:nowrap}
+.ph .sub{font-size:11.5px;color:var(--a-ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph .sp{flex:1}
+.hbtn{height:30px;padding:0 11px;border:1px solid var(--a-line);border-radius:8px;background:var(--a-surface);color:var(--a-ink2);font-size:12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.hbtn:hover{border-color:var(--a-line2);color:var(--a-ink);background:var(--a-s2)}
+.hbtn.pri{background:var(--a-brand);border-color:var(--a-brand);color:#fff;font-weight:600}
+.hbtn.pri:hover{background:var(--a-brand2);border-color:var(--a-brand2);color:#fff}
+.hbtn.ghost{border-color:transparent;background:transparent}
+.hbtn .ic{width:14px;height:14px}
+.body{flex:1;min-height:0;display:flex;overflow:hidden}
+.pg{display:none;flex:1;min-height:0}
+.pg.on{display:flex}
+
+/* ---- 页面通用 ---- */
+.pad{padding:18px 20px}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chipr{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--a-line);border-radius:9px;background:var(--a-s2)}
+.chipr button{height:26px;padding:0 11px;border:0;border-radius:7px;background:transparent;color:var(--a-ink2);font-size:11.8px;cursor:pointer}
+.chipr button.on{background:var(--a-surface);color:var(--a-brand);font-weight:600;box-shadow:var(--a-sh1)}
+.search{height:30px;width:230px;border:1px solid var(--a-line);border-radius:8px;background:var(--a-surface);display:flex;align-items:center;gap:7px;padding:0 9px;color:var(--a-ink3);font-size:12px}
+.vtog{display:inline-flex;border:1px solid var(--a-line);border-radius:8px;overflow:hidden;background:var(--a-surface)}
+.vtog button{width:30px;height:29px;border:0;background:transparent;color:var(--a-ink3);display:grid;place-items:center;cursor:pointer}
+.vtog button.on{background:var(--a-brandw);color:var(--a-brand)}
+.card{background:var(--a-surface);border:1px solid var(--a-line);border-radius:12px}
+.stat{display:flex;align-items:center;gap:10px;padding:13px 14px;background:var(--a-surface);border:1px solid var(--a-line);border-radius:11px}
+.stat .ico{width:32px;height:32px;border-radius:9px;background:var(--a-brandw);color:var(--a-brand);display:grid;place-items:center;flex:none}
+.stat .nm{font-size:11.5px;color:var(--a-ink3)}
+.stat .vl{font-size:20px;font-weight:680;letter-spacing:-.02em;line-height:1.25}
+.stat .dl{font-size:10.5px;color:var(--a-teal);font-weight:600}
+.bd{display:inline-flex;align-items:center;gap:5px;height:19px;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.bd .d{width:5px;height:5px;border-radius:50%;background:currentColor}
+.bd.ok{background:#eaf7f0;color:#0b7d5c;border-color:#c6ecdb}
+.bd.wa{background:#fdf5e6;color:#96620f;border-color:#f0dfb6}
+.bd.er{background:#fdeceb;color:#b3261e;border-color:#f5c9c6}
+.bd.in{background:var(--a-brandw);color:var(--a-brand);border-color:var(--a-brandb)}
+.bd.mu{background:var(--a-s3);color:var(--a-ink2);border-color:var(--a-line)}
+.bd.vi{background:#f5f3ff;color:#6d3fd4;border-color:#ddd6fe}
+.dt{width:100%;border-collapse:separate;border-spacing:0}
+.dt th{font-size:11px;font-weight:600;color:var(--a-ink3);text-align:left;padding:0 12px;height:34px;background:var(--a-s2);border-bottom:1px solid var(--a-line);white-space:nowrap}
+.dt th:first-child{border-radius:10px 0 0 0}
+.dt th:last-child{border-radius:0 10px 0 0}
+.dt td{height:46px;padding:0 12px;border-bottom:1px solid var(--a-s3);font-size:12.3px;color:var(--a-ink2);white-space:nowrap}
+.dt tbody tr:hover td{background:var(--a-s2)}
+.dt td b{color:var(--a-ink);font-weight:600}
+.dt .acts{display:flex;gap:4px;justify-content:flex-end}
+.tblwrap{border:1px solid var(--a-line);border-radius:11px;overflow:hidden;background:var(--a-surface)}
+
+/* ---- 问答工作台 ---- */
+.chatcol{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--a-canvas)}
+.thread{flex:1;overflow:hidden;padding:18px 0 0}
+.msgs{width:900px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.ubub{display:flex;justify-content:flex-end}
+.ubub .tx{max-width:600px;background:var(--a-brandw);border:1px solid var(--a-brandb);color:var(--a-ink);border-radius:12px 12px 3px 12px;padding:9px 13px;font-size:13px;line-height:1.7}
+.ans{background:transparent}
+.ans-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ans-h .ava{width:22px;height:22px;border-radius:7px;background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
+.ans-h .nm{font-size:12px;font-weight:600}
+.mchip{font-size:10.5px;color:var(--a-ink2);background:var(--a-surface);border:1px solid var(--a-line);border-radius:999px;padding:1px 8px}
+.ans-b{font-size:13.2px;line-height:1.85;color:var(--a-ink)}
+.ans-b p{margin:0 0 10px}
+.ans-b h4{margin:14px 0 7px;font-size:13.5px;font-weight:650}
+.ans-b ul{margin:0 0 10px;padding-left:19px}
+.ans-b li{margin-bottom:4px}
+.mdt{border:1px solid var(--a-line);border-radius:10px;overflow:hidden;background:var(--a-surface);margin:10px 0}
+.mdt table{width:100%;border-collapse:separate;border-spacing:0;font-size:11.8px}
+.mdt th{background:var(--a-s2);color:var(--a-ink2);font-weight:600;text-align:left;padding:7px 10px;border-bottom:1px solid var(--a-line)}
+.mdt td{padding:7px 10px;border-bottom:1px solid var(--a-s3);color:var(--a-ink2)}
+.mdt tr:last-child td{border-bottom:0}
+.clu{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--a-line);background:var(--a-surface);font-size:11.5px;color:var(--a-ink2);margin:2px 6px 2px 0}
+.clu .ok{color:var(--a-teal)}
+.composer{flex:none;padding:10px 24px 14px}
+.comp{width:900px;margin:0 auto;border:1px solid var(--a-line2);border-radius:14px;background:var(--a-surface);box-shadow:var(--a-sh2);padding:10px 12px}
+.comp .ph1{font-size:12.5px;color:var(--a-ink3);min-height:22px}
+.comp .row{display:flex;align-items:center;gap:6px;margin-top:8px}
+.comp .row .sp{flex:1}
+.snd{width:30px;height:30px;border-radius:9px;background:var(--a-brand);color:#fff;display:grid;place-items:center;border:0;cursor:pointer}
+.dock{width:368px;flex:none;border-left:1px solid var(--a-line);background:var(--a-shell);display:flex;flex-direction:column}
+.dock-tabs{height:46px;flex:none;display:flex;align-items:center;gap:4px;padding:0 10px;border-bottom:1px solid var(--a-line)}
+.dseg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--a-line);border-radius:9px;background:var(--a-s2)}
+.dseg button{height:25px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--a-ink2);font-size:11.5px;cursor:pointer}
+.dseg button.on{background:var(--a-surface);color:var(--a-brand);font-weight:600;box-shadow:var(--a-sh1)}
+.dock-b{flex:1;padding:12px;overflow:hidden;display:flex;flex-direction:column;gap:9px}
+.src{border:1px solid var(--a-line);border-radius:10px;padding:10px 11px;background:var(--a-surface)}
+.src .t{font-size:11.8px;font-weight:600;margin-bottom:3px;line-height:1.5}
+.src .m{font-size:10.5px;color:var(--a-ink3)}
+.src .s{margin-top:6px;font-size:10.5px;color:var(--a-brand);font-weight:600}
+.todo{display:flex;align-items:flex-start;gap:7px;font-size:12px;color:var(--a-ink2);padding:5px 0}
+.todo .bx{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--a-line2);flex:none;margin-top:3px;display:grid;place-items:center}
+.todo.done .bx{background:var(--a-teal);border-color:var(--a-teal);color:#fff}
+.todo.done .tx{color:var(--a-ink3);text-decoration:line-through}
+
+/* ---- 智能体 / 产物 卡片 ---- */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.acard{border:1px solid var(--a-line);border-radius:12px;background:var(--a-surface);padding:14px;display:flex;flex-direction:column;gap:9px;cursor:pointer;transition:.15s}
+.acard:hover{border-color:var(--a-brandb);box-shadow:var(--a-sh2)}
+.acard .top{display:flex;align-items:center;gap:9px}
+.acard .av{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;flex:none}
+.acard .nm{font-size:13px;font-weight:650;line-height:1.3}
+.acard .ds{font-size:11.3px;color:var(--a-ink2);line-height:1.6;min-height:34px}
+.acard .ft{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--a-ink3);border-top:1px solid var(--a-s3);padding-top:8px;margin-top:auto}
+.acard .ft .sp{flex:1}
+.pcard{border:1px solid var(--a-line);border-radius:12px;background:var(--a-surface);overflow:hidden;cursor:pointer;transition:.15s}
+.pcard:hover{border-color:var(--a-brandb);box-shadow:var(--a-sh2)}
+.pcard .thumb{height:92px;background:linear-gradient(140deg,#eef3ff,#f6f9ff);border-bottom:1px solid var(--a-line);display:grid;place-items:center;color:#96a8cc}
+.stage.dark .pcard .thumb{background:linear-gradient(140deg,#1b2434,#1a212a);color:#5c6b84}
+.pcard .info{padding:10px 12px}
+.pcard .nm{font-size:12.5px;font-weight:600;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .mt{font-size:10.5px;color:var(--a-ink3);margin-top:4px;display:flex;gap:6px;align-items:center}
+
+/* ---- 图表 ---- */
+.chartbox{border:1px solid var(--a-line);border-radius:12px;background:var(--a-surface);padding:14px 16px}
+.chartbox h4{margin:0 0 2px;font-size:12.5px;font-weight:650}
+.chartbox .sub{font-size:10.5px;color:var(--a-ink3);margin-bottom:10px}
+.legend{display:flex;gap:12px;font-size:10.5px;color:var(--a-ink3);margin-top:6px}
+.legend i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px}
+.rank{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--a-s3);font-size:12px}
+.rank:last-child{border-bottom:0}
+.rank .n{width:18px;font:11px var(--mono);color:var(--a-ink3)}
+.rank .bar{flex:1;height:6px;border-radius:3px;background:var(--a-s3);overflow:hidden}
+.rank .bar i{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#2e6be6);border-radius:3px}
+.rank .v{width:44px;text-align:right;font:11px var(--mono);color:var(--a-ink2)}
+
+/* ---- 批次计划 ---- */
+.plan{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.pcol{border:1px solid var(--line);border-radius:13px;padding:14px 15px;background:#fff}
+.pcol .h{display:flex;align-items:center;gap:7px;margin-bottom:9px}
+.pcol .h b{font-size:13px}
+.pcol ul{margin:0;padding-left:16px;font-size:11.8px;line-height:1.9;color:var(--ink2)}
+.pcol.now{border-color:var(--brandb);background:linear-gradient(180deg,#fbfdff,#fff)}
+.foot{padding:18px 52px;font-size:11.5px;color:var(--ink3);background:#fbfcfe}
+</style>
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true">
+<defs>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01M9.5 16.5h5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h7M8 11h7"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/><path d="M9 20v-6h6v6"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10.5 20a2 2 0 0 0 3 0"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.5a3 3 0 0 1 0 5.8M17.5 20a6 6 0 0 0-2-4.5"/></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M17 17l2-2M14 14l2-2"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/></symbol>
+<symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.5v.4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 12.5L12 20.5a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L10 18a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M4 20l17-8L4 4l3 8z"/><path d="M7 12h14"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-fold" viewBox="0 0 24 24"><path d="M3 5h18M3 19h18M10 9l-3 3 3 3"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+<symbol id="i-rocket" viewBox="0 0 24 24"><path d="M13 3c4 1 8 5 8 9l-5 5-6-6z"/><path d="M8 13l-4 1 1-4M6 16l2 2M4 20l3-3"/></symbol>
+</defs>
+</svg>
+
+<div class="report">
+<div class="sheet">
+
+<!-- ==================== 封面 ==================== -->
+<div class="cover">
+  <div class="eyebrow">WenQu Design System · v2.0</div>
+  <h1>问渠 2.0：从「一堆功能页」到<em>一套工作台</em></h1>
+  <p class="lede">
+    1.0 的问题不是某个页面难看，而是 <b>22 个模块各写各的</b>：每页自己定义页头、间距、卡片圆角、表格行高、空态与加载态，
+    深色模式只在部分页面成立。2.0 不做「逐个页面化妆」，而是先定一套 <b>壳层 + 页头 + 工具条 + 内容卡 + 数据表</b> 的骨架，
+    再把 22 个模块重新装进去。本稿是<b>第 1 批</b>：设计语言 + 全模块清点 + 6 个核心屏；第 2–4 批按同一套骨架扩展，不再重新定调。
+  </p>
+  <div class="meta-row">
+    <span class="meta-chip">基准分辨率 <b>1440 × 880</b></span>
+    <span class="meta-chip">明暗双主题 <b>同源 token</b></span>
+    <span class="meta-chip">密度 <b>8 / 10（App Shell）</b></span>
+    <span class="meta-chip">全模块 <b>22 个</b>，本批 <b>6 屏</b></span>
+    <span class="meta-chip">技术约束 <b>Vue 3 + antd-vue 4.2</b></span>
+  </div>
+</div>
+
+<!-- ==================== 01 设计语言 ==================== -->
+<section class="sec">
+  <div class="sec-head"><span class="sec-no">01</span><h2>设计语言：五个决定</h2><p>先定规则，再画页面</p></div>
+  <p class="sec-lede">这五条是 2.0 与 1.0 的分水岭。后面 22 个模块都只是这五条的不同投影，不再允许「这页特殊」。</p>
+
+  <div class="cols3" style="margin-bottom:14px">
+    <div class="box">
+      <h3>① 一个壳层，全站共用</h3>
+      <p>60px 图标轨（品牌 / 8 个一级入口 / 主题 / 头像）+ 264px 导航面板（模块导航 + 最近会话）+ 56px 页头 + 内容区。任何菜单页都长在同一副骨架上，只有内容区变。</p>
+    </div>
+    <div class="box">
+      <h3>② 页头承担「我在哪、能做什么」</h3>
+      <p>每页固定三段：标题（15.5/650）+ 一句说明（11.5，可省）+ 右侧 1 个主操作 + 至多 2 个次操作。禁止再出现「标题写在卡片里」「操作藏在表格右上角」。</p>
+    </div>
+    <div class="box">
+      <h3>③ 工具条只放筛选与视图</h3>
+      <p>搜索、范围 chip、视图切换（卡片/表格）统一在内容区第一行，高 30px。它与页头分离，滚动内容时工具条吸顶，页头不动。</p>
+    </div>
+  </div>
+  <div class="cols2" style="margin-bottom:14px">
+    <div class="box">
+      <h3>④ 三级表面，只靠 1px 描边分层</h3>
+      <p>画布 <code>--a-canvas</code> → 面板 <code>--a-surface</code> → 内嵌 <code>--a-s2</code>。圆角统一 12（卡片）/ 9（控件）/ 999（徽标）。阴影只给「浮起来的东西」：命令面板、下拉、抽屉。列表与卡片不加投影。</p>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <div style="flex:1;height:46px;border-radius:9px;background:#f4f6fb;border:1px solid #e5e9f1;display:grid;place-items:center;font-size:10px;color:#8a94a6">canvas</div>
+        <div style="flex:1;height:46px;border-radius:9px;background:#fff;border:1px solid #e5e9f1;display:grid;place-items:center;font-size:10px;color:#8a94a6">surface</div>
+        <div style="flex:1;height:46px;border-radius:9px;background:#f7f9fd;border:1px solid #e5e9f1;display:grid;place-items:center;font-size:10px;color:#8a94a6">s2 / 内嵌</div>
+      </div>
+    </div>
+    <div class="box">
+      <h3>⑤ 数据表是主角，不是陪衬</h3>
+      <p>行高 46、表头 34 吸顶、hover 整行变色、末列操作右对齐、状态只用「圆点 + 文字」徽标。超过 6 列就收进详情抽屉，不横向硬塞。</p>
+      <div class="kv"><span>行高 / 表头</span><b>46 / 34 px</b></div>
+      <div class="kv"><span>卡片 / 控件圆角</span><b>12 / 9 px</b></div>
+      <div class="kv"><span>主操作高度</span><b>30 px</b></div>
+      <div class="kv"><span>密度刻度</span><b>8 / 10</b></div>
+    </div>
+  </div>
+
+  <div class="cols2">
+    <div class="box">
+      <h3>色板（浅色，深色同源映射）</h3>
+      <div class="sw">
+        <div class="one"><i style="background:#2e6be6"></i><span>brand</span></div>
+        <div class="one"><i style="background:#1f57cf"></i><span>brand2</span></div>
+        <div class="one"><i style="background:#eaf1ff"></i><span>brandw</span></div>
+        <div class="one"><i style="background:#f4f6fb"></i><span>canvas</span></div>
+        <div class="one"><i style="background:#ffffff"></i><span>surface</span></div>
+        <div class="one"><i style="background:#131922"></i><span>ink</span></div>
+        <div class="one"><i style="background:#4b5566"></i><span>ink2</span></div>
+        <div class="one"><i style="background:#8a94a6"></i><span>ink3</span></div>
+        <div class="one"><i style="background:#0f9d8f"></i><span>teal</span></div>
+        <div class="one"><i style="background:#b7791f"></i><span>amber</span></div>
+        <div class="one"><i style="background:#d92d20"></i><span>red</span></div>
+        <div class="one"><i style="background:#7c3aed"></i><span>violet</span></div>
+      </div>
+      <p style="margin-top:10px">问渠蓝 <code>#2e6be6</code> 保留为主色，只把「弱底」和「描边」压得更克制；语义色仅用于状态徽标与图表，不用来装饰。</p>
+    </div>
+    <div class="box">
+      <h3>排版与密度</h3>
+      <div class="kv"><span>页头标题</span><b>15.5 / 650</b></div>
+      <div class="kv"><span>卡片标题</span><b>13 / 650</b></div>
+      <div class="kv"><span>正文 / 表格单元</span><b>13 / 12.3</b></div>
+      <div class="kv"><span>辅助说明 / 元信息</span><b>11.5 / 10.5</b></div>
+      <div class="kv"><span>间距节奏</span><b>4 · 8 · 12 · 18 · 24</b></div>
+      <div class="kv"><span>字体</span><b>系统栈（苹方 / 微软雅黑）</b></div>
+      <p style="margin-top:9px">不引入 Web 字体：中文 Web 字体体积与首屏代价不划算，系统栈在 Windows / macOS 上已经足够稳。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 02 全模块清点 ==================== -->
+<section class="sec">
+  <div class="sec-head"><span class="sec-no">02</span><h2>全模块清点：22 个，分成 4 批</h2><p>这就是「所有模块」的边界</p></div>
+  <p class="sec-lede">
+    按现行路由与页面组件清点，用户可到达的模块共 <b>22 个</b>（含公开页与移动端）。
+    <span class="batch b1">B01</span> 本稿已出；<span class="batch b2">B02</span> 管理域；<span class="batch b3">B03</span> 内容域；<span class="batch b4">B04</span> 边缘流程。
+    每批都复用同一套骨架，所以「出完」是 4 份稿，不是 22 份互不相干的稿。
+  </p>
+  <table class="tbl">
+    <thead><tr><th style="width:34px">#</th><th style="width:150px">模块</th><th style="width:210px">入口</th><th>1.0 现状问题</th><th style="width:280px">2.0 改法</th><th style="width:56px">批次</th></tr></thead>
+    <tbody>
+      <tr><td class="no">01</td><td><b>问答工作台</b></td><td>/chat</td><td>页头缺失，会话标题、模型、操作散在顶栏；右坞页签条两套样式并存</td><td>页头接管会话上下文；右坞分段控件统一；900px 消息列 + 368px 坞</td><td><span class="batch b1">B01</span></td></tr>
+      <tr><td class="no">02</td><td><b>智能体中心</b></td><td>/agents</td><td>7 个页签堆在同一页，页签条与页头混在一起，找不到「我建的」</td><td>页头 + 范围 chip + 卡片网格；子域（供应商/技能/工作流/团队/评测/排期）降为二级页签</td><td><span class="batch b1">B01</span></td></tr>
+      <tr><td class="no">03</td><td><b>知识库</b></td><td>/knowledge</td><td>库列表与文档管理是两个页面，进库后壳层跳变</td><td>库为一级对象：列表页 → 库详情（概览/文档/图谱/检索设置）同壳内切换</td><td><span class="batch b1">B01</span></td></tr>
+      <tr><td class="no">04</td><td><b>文档管理</b></td><td>/knowledge/:id/docs</td><td>独立页，表格窄、操作散、缺批量语义</td><td>并入库详情「文档」页签，批量操作收进工具条</td><td><span class="batch b1">B01</span></td></tr>
+      <tr><td class="no">05</td><td><b>我的产物</b></td><td>/artifacts</td><td>缩略图平铺，不区分表格/文档/图片，来源会话不可见</td><td>类型分区 + 预览抽屉；卡片带来源会话与时间</td><td><span class="batch b1">B01</span></td></tr>
+      <tr><td class="no">06</td><td><b>使用统计</b></td><td>/stats</td><td>图表各自为政，KPI 无口径说明，时间范围散落</td><td>KPI 条 + 趋势图 + 排行表三段式，时间范围统一在工具条</td><td><span class="batch b1">B01</span></td></tr>
+      <tr><td class="no">07</td><td><b>成员管理</b></td><td>/members</td><td>表格与 360 抽屉各写一套样式；批量操作与单行操作并存</td><td>统一数据表 + 360 抽屉；KPI 条给出在编/待激活/停用</td><td><span class="batch b1">B01</span></td></tr>
+      <tr><td class="no">08</td><td><b>租户与开通</b></td><td>/tenants</td><td>租户台账与申请、邀请、开通是 4 个独立页，视觉不连续</td><td>台账页 + 开设向导；申请/邀请/开通三页共用引导壳</td><td><span class="batch b2">B02</span></td></tr>
+      <tr><td class="no">09</td><td><b>权限管理</b></td><td>/permissions</td><td>矩阵信息量大，行内编辑与弹窗编辑混用</td><td>角色列表 + 权限分组编辑，变更前后对照</td><td><span class="batch b2">B02</span></td></tr>
+      <tr><td class="no">10</td><td><b>安全与运维</b></td><td>/security</td><td>运维面板 / 审计日志 / 身份源三页心智模型不同</td><td>总览页 + 三个页签，异常项置顶</td><td><span class="batch b2">B02</span></td></tr>
+      <tr><td class="no">11</td><td><b>系统设置</b></td><td>/settings</td><td>左导航已成型，但表单密度与全站不一致</td><td>对齐 2.0 表单规范：分组标题、说明位、错误位统一</td><td><span class="batch b2">B02</span></td></tr>
+      <tr><td class="no">12</td><td><b>市场</b></td><td>/market</td><td>卡片信息密度低，详情靠弹窗，更新提示打断</td><td>目录 + 详情侧滑；更新收进批量条</td><td><span class="batch b3">B03</span></td></tr>
+      <tr><td class="no">13</td><td><b>通知中心</b></td><td>/notifications</td><td>列表即全部，未读/已读/系统三类混排</td><td>收件箱式两栏：列表 + 详情，分类 chip 过滤</td><td><span class="batch b3">B03</span></td></tr>
+      <tr><td class="no">14</td><td><b>工作区</b></td><td>/project/:id</td><td>接近空壳，与「工作区」定位不匹配</td><td>聚合会话 / 产物 / 知识 / 成员四块，做「圈地」容器</td><td><span class="batch b3">B03</span></td></tr>
+      <tr><td class="no">15</td><td><b>质量</b></td><td>/quality</td><td>质量总览 / 检索评测 / 智能体评测分散三页</td><td>质量总览 + 评测详情，指标口径统一在页头说明</td><td><span class="batch b3">B03</span></td></tr>
+      <tr><td class="no">16</td><td><b>帮助中心</b></td><td>/help</td><td>页内帮助与悬浮 HelpFab 两套内容</td><td>统一为一套条目源，页内与悬浮共用</td><td><span class="batch b3">B03</span></td></tr>
+      <tr><td class="no">17</td><td><b>对接文档</b></td><td>/docs</td><td>代码页风格，与产品页割裂</td><td>文档三段式：导航 / 正文 / 目录，排版对齐本站</td><td><span class="batch b3">B03</span></td></tr>
+      <tr><td class="no">18</td><td><b>个人设置</b></td><td>/profile</td><td>面板纵向堆叠，手机号/昵称等重复信息分两处</td><td>左导航 + 分区；重复身份信息合并到页头卡</td><td><span class="batch b3">B03</span></td></tr>
+      <tr><td class="no">19</td><td><b>登录与过场</b></td><td>/login</td><td>单卡片表单，品牌情绪弱，邀请/单点入口另开页</td><td>活水品牌场景 + 单点/邀请入口收进同页</td><td><span class="batch b4">B04</span></td></tr>
+      <tr><td class="no">20</td><td><b>分享与授权</b></td><td>/s/:t · /shared/:t · /pair</td><td>三套公开页壳层，品牌与排版都不一致</td><td>统一公开页壳：品牌条 + 单列内容 + 底部说明</td><td><span class="batch b4">B04</span></td></tr>
+      <tr><td class="no">21</td><td><b>移动端对话</b></td><td>/m/chat</td><td>独立壳与 token，桌面改版后必然脱节</td><td>复用 2.0 token，只换布局骨架</td><td><span class="batch b4">B04</span></td></tr>
+      <tr><td class="no">22</td><td><b>错误页</b></td><td>/error</td><td>纯错误码，无返回路径</td><td>品牌化 + 三条可行动出口</td><td><span class="batch b4">B04</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ==================== 03 原型 ==================== -->
+<section class="sec">
+  <div class="sec-head"><span class="sec-no">03</span><h2>第 1 批效果图：6 屏，可交互</h2><p>1440 × 880 · 点击页签切换 · 可切明暗</p></div>
+  <p class="sec-lede">左轨与导航是同一份，切页只换内容区——这正是 2.0 的核心承诺：<b>壳层稳定，内容可换</b>。</p>
+
+  <div class="stagebar">
+    <button class="pg-tab on" data-pg="chat">问答工作台</button>
+    <button class="pg-tab" data-pg="agents">智能体中心</button>
+    <button class="pg-tab" data-pg="kb">知识库</button>
+    <button class="pg-tab" data-pg="artifacts">我的产物</button>
+    <button class="pg-tab" data-pg="stats">使用统计</button>
+    <button class="pg-tab" data-pg="members">成员管理</button>
+    <span class="sp"></span>
+    <button class="tglbtn" id="themeBtn"><svg class="ic"><use href="#i-moon"/></svg>切到深色</button>
+  </div>
+
+  <div class="stagewrap" id="stagewrap">
+  <div class="stage" id="stage">
+
+    <!-- ===== 图标轨 ===== -->
+    <div class="rail">
+      <div class="logo">渠</div>
+      <button class="rbtn on" data-pg="chat" title="问答"><svg class="ic"><use href="#i-chat"/></svg></button>
+      <button class="rbtn" data-pg="agents" title="智能体"><svg class="ic"><use href="#i-bot"/></svg></button>
+      <button class="rbtn" data-pg="kb" title="知识库"><svg class="ic"><use href="#i-book"/></svg></button>
+      <button class="rbtn" data-pg="artifacts" title="我的产物"><svg class="ic"><use href="#i-box"/></svg></button>
+      <button class="rbtn" data-pg="market" title="市场"><svg class="ic"><use href="#i-store"/></svg></button>
+      <button class="rbtn" data-pg="stats" title="使用统计"><svg class="ic"><use href="#i-chart"/></svg></button>
+      <div class="rsp"></div>
+      <button class="rbtn" data-pg="notifications" title="通知"><svg class="ic"><use href="#i-bell"/></svg></button>
+      <div class="rsep"></div>
+      <button class="rbtn" data-pg="settings" title="系统设置"><svg class="ic"><use href="#i-set"/></svg></button>
+      <div class="ravatar" data-pg="profile" title="个人设置">何</div>
+    </div>
+
+    <!-- ===== 导航面板 ===== -->
+    <div class="navi">
+      <div class="nv-top">
+        <button class="nv-new"><svg class="ic"><use href="#i-plus"/></svg>新建对话</button>
+        <div class="nv-search"><svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg>搜索会话与页面<kbd>⌘K</kbd></div>
+      </div>
+      <div class="nv-scroll">
+        <div class="nv-grp">
+          <div class="nv-lab">工作台</div>
+          <div class="nv on" data-pg="chat"><svg class="ic"><use href="#i-chat"/></svg>问答工作台</div>
+          <div class="nv" data-pg="artifacts"><svg class="ic"><use href="#i-box"/></svg>我的产物<span class="cnt">128</span></div>
+          <div class="nv" data-pg="project"><svg class="ic"><use href="#i-layers"/></svg>工作区</div>
+        </div>
+        <div class="nv-grp">
+          <div class="nv-lab">能力</div>
+          <div class="nv" data-pg="agents"><svg class="ic"><use href="#i-bot"/></svg>智能体中心<span class="cnt">12</span></div>
+          <div class="nv" data-pg="kb"><svg class="ic"><use href="#i-book"/></svg>知识库<span class="cnt">6</span></div>
+          <div class="nv" data-pg="market"><svg class="ic"><use href="#i-store"/></svg>市场<span class="dot">4</span></div>
+        </div>
+        <div class="nv-grp">
+          <div class="nv-lab">协作</div>
+          <div class="nv" data-pg="notifications"><svg class="ic"><use href="#i-bell"/></svg>通知中心<span class="dot">7</span></div>
+          <div class="nv" data-pg="members"><svg class="ic"><use href="#i-users"/></svg>成员管理</div>
+          <div class="nv" data-pg="tenants"><svg class="ic"><use href="#i-building"/></svg>租户与开通</div>
+        </div>
+        <div class="nv-grp">
+          <div class="nv-lab">治理</div>
+          <div class="nv" data-pg="stats"><svg class="ic"><use href="#i-chart"/></svg>使用统计</div>
+          <div class="nv" data-pg="quality"><svg class="ic"><use href="#i-gauge"/></svg>质量</div>
+          <div class="nv" data-pg="permissions"><svg class="ic"><use href="#i-key"/></svg>权限管理</div>
+          <div class="nv" data-pg="security"><svg class="ic"><use href="#i-shield"/></svg>安全与运维</div>
+          <div class="nv" data-pg="settings"><svg class="ic"><use href="#i-set"/></svg>系统设置</div>
+        </div>
+        <div class="nv-grp">
+          <div class="nv-lab">最近会话</div>
+          <div class="nv-sess"><span class="run"></span><span class="t">Q4 差旅制度怎么报销</span></div>
+          <div class="nv-sess"><span class="t" style="padding-left:14px">合同违约金上限核对</span></div>
+          <div class="nv-sess"><span class="t" style="padding-left:14px">把周报整理成表格</span></div>
+          <div class="nv-sess"><span class="t" style="padding-left:14px">知识库召回偏低排查</span></div>
+        </div>
+      </div>
+      <div class="nv-foot">
+        <div class="me"><span class="av">何</span><b>何嘉树</b></div>
+        <button class="ibtn"><svg class="ic" style="width:15px;height:15px"><use href="#i-fold"/></svg></button>
+      </div>
+    </div>
+
+    <!-- ===== 主区 ===== -->
+    <div class="main">
+
+      <!-- ---------- 页 1：问答工作台 ---------- -->
+      <div class="pg on" data-pg="chat" style="flex-direction:column">
+        <div class="ph">
+          <h1>Q4 差旅制度怎么报销</h1>
+          <span class="sub">· 制度问答官 · 3 轮</span>
+          <span class="sp"></span>
+          <button class="hbtn"><svg class="ic"><use href="#i-spark"/></svg>深度思考</button>
+          <button class="hbtn">制度问答官<svg class="ic" style="width:12px;height:12px"><use href="#i-chev"/></svg></button>
+          <button class="hbtn pri">分享</button>
+          <button class="hbtn ghost"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="body">
+          <div class="chatcol">
+            <div class="thread">
+              <div class="msgs">
+                <div class="ubub"><div class="tx">Q4 起差旅报销标准有没有调整？住宿和市内交通分别怎么算，超标部分要谁审批？</div></div>
+
+                <div class="ans">
+                  <div class="ans-h">
+                    <span class="ava">渠</span><span class="nm">制度问答官</span>
+                    <span class="mchip">DeepSeek-V4</span>
+                    <span class="mchip">已引用 3 篇</span>
+                    <span class="bd ok"><span class="d"></span>可信</span>
+                  </div>
+                  <div class="ans-b">
+                    <p>有调整。<b>Q4 起住宿费上限整体上调 8%</b>，市内交通改为「据实报销 + 单日封顶」，超标部分需<b>部门负责人 + 财务</b>两级审批。</p>
+                    <h4>一、住宿费</h4>
+                    <div class="mdt">
+                      <table>
+                        <tr><th>城市级别</th><th>Q3 上限</th><th>Q4 上限</th><th>变化</th></tr>
+                        <tr><td>一线（北上广深）</td><td>￥650</td><td><b>￥700</b></td><td>+7.7%</td></tr>
+                        <tr><td>新一线</td><td>￥480</td><td><b>￥520</b></td><td>+8.3%</td></tr>
+                        <tr><td>其他城市</td><td>￥380</td><td><b>￥410</b></td><td>+7.9%</td></tr>
+                      </table>
+                    </div>
+                    <h4>二、市内交通</h4>
+                    <ul>
+                      <li>据实报销，<b>单日封顶 ￥120</b>（原为按次 ￥60）</li>
+                      <li>网约车需附行程单，出租车需附发票</li>
+                      <li>超标部分：部门负责人审批 → 财务复核</li>
+                    </ul>
+                    <p style="margin-bottom:4px">完整口径见《差旅管理办法（2026 修订）》第 3.2 与 4.1 节。</p>
+                  </div>
+                  <div style="margin-top:6px">
+                    <span class="clu"><span class="ok"><svg class="ic" style="width:13px;height:13px"><use href="#i-check"/></svg></span>检索知识库 · 3 次查询</span>
+                    <span class="clu"><span class="ok"><svg class="ic" style="width:13px;height:13px"><use href="#i-check"/></svg></span>读取文档 · 2 份</span>
+                    <span class="clu"><svg class="ic" style="width:13px;height:13px"><use href="#i-file"/></svg>生成对照表 · xlsx</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="composer">
+              <div class="comp">
+                <div class="ph1">继续追问，或粘贴一段制度原文让我解读…</div>
+                <div class="row">
+                  <button class="ibtn"><svg class="ic"><use href="#i-clip"/></svg></button>
+                  <button class="ibtn"><svg class="ic"><use href="#i-spark"/></svg></button>
+                  <span class="sp"></span>
+                  <span style="font-size:10.5px;color:var(--a-ink3)">Enter 发送 · Shift+Enter 换行</span>
+                  <button class="snd"><svg class="ic" style="width:15px;height:15px"><use href="#i-send"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dock">
+            <div class="dock-tabs">
+              <div class="dseg">
+                <button class="on">来源 3</button>
+                <button>过程</button>
+                <button>文件 1</button>
+                <button>团队</button>
+              </div>
+              <span style="flex:1"></span>
+              <button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="dock-b">
+              <div class="src">
+                <div class="t">差旅管理办法（2026 修订）</div>
+                <div class="m">人事制度库 · 第 3.2 节 · 更新于 2026-11-18</div>
+                <div class="s">住宿费上限与城市分级 →</div>
+              </div>
+              <div class="src">
+                <div class="t">费用报销操作指引</div>
+                <div class="m">财务制度库 · 第 4.1 节 · 更新于 2026-10-30</div>
+                <div class="s">市内交通据实报销 →</div>
+              </div>
+              <div class="src">
+                <div class="t">2026 Q4 费用政策通知</div>
+                <div class="m">公告库 · 全文 · 更新于 2026-09-28</div>
+                <div class="s">超标审批流程 →</div>
+              </div>
+              <div class="card" style="padding:11px 12px;margin-top:2px">
+                <div style="font-size:11px;font-weight:600;color:var(--a-ink3);margin-bottom:4px">本轮进度</div>
+                <div class="todo done"><span class="bx"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span><span class="tx">检索知识库</span></div>
+                <div class="todo done"><span class="bx"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span><span class="tx">比对 Q3 / Q4 口径</span></div>
+                <div class="todo"><span class="bx"></span><span class="tx">确认超标审批人</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- 页 2：智能体中心 ---------- -->
+      <div class="pg" data-pg="agents" style="flex-direction:column">
+        <div class="ph">
+          <h1>智能体中心</h1>
+          <span class="sub">12 个智能体 · 3 个待配置</span>
+          <span class="sp"></span>
+          <button class="hbtn"><svg class="ic"><use href="#i-rocket"/></svg>从模板新建</button>
+          <button class="hbtn pri"><svg class="ic"><use href="#i-plus"/></svg>新建智能体</button>
+        </div>
+        <div class="body" style="flex-direction:column;overflow:auto">
+          <div class="pad">
+            <div class="toolbar">
+              <div class="search"><svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg>搜索智能体</div>
+              <div class="chipr"><button class="on">全部 12</button><button>我建的 5</button><button>团队共享 4</button><button>已发布 3</button><button>待配置 3</button></div>
+              <span style="flex:1"></span>
+              <div class="vtog"><button class="on"><svg class="ic" style="width:14px;height:14px"><use href="#i-grid"/></svg></button><button><svg class="ic" style="width:14px;height:14px"><use href="#i-list"/></svg></button></div>
+              <button class="hbtn"><svg class="ic"><use href="#i-filter"/></svg>筛选</button>
+            </div>
+
+            <div class="grid4" style="margin-bottom:14px">
+              <div class="acard">
+                <div class="top"><div class="av" style="background:linear-gradient(145deg,#3b82f6,#1d4ed8)">制</div><div><div class="nm">制度问答官</div><div style="font-size:10.5px;color:var(--a-ink3)">知识库问答</div></div></div>
+                <div class="ds">基于人事与财务制度库作答，回答附原文出处，不臆测。</div>
+                <div class="ft"><span class="bd ok"><span class="d"></span>已发布</span><span class="sp"></span><span>今天用过</span></div>
+              </div>
+              <div class="acard">
+                <div class="top"><div class="av" style="background:linear-gradient(145deg,#0f9d8f,#0b7d72)">合</div><div><div class="nm">合同审阅</div><div style="font-size:10.5px;color:var(--a-ink3)">文档审阅</div></div></div>
+                <div class="ds">逐条比对风险条款，输出修改建议与风险等级。</div>
+                <div class="ft"><span class="bd ok"><span class="d"></span>已发布</span><span class="sp"></span><span>2 天前</span></div>
+              </div>
+              <div class="acard">
+                <div class="top"><div class="av" style="background:linear-gradient(145deg,#7c3aed,#6d3fd4)">数</div><div><div class="nm">数据看板助手</div><div style="font-size:10.5px;color:var(--a-ink3)">数据分析</div></div></div>
+                <div class="ds">连接业务库做取数与图表，可挂到工作区长期使用。</div>
+                <div class="ft"><span class="bd wa"><span class="d"></span>待配置</span><span class="sp"></span><span>缺向量模型</span></div>
+              </div>
+              <div class="acard">
+                <div class="top"><div class="av" style="background:linear-gradient(145deg,#b7791f,#96620f)">周</div><div><div class="nm">周报助手</div><div style="font-size:10.5px;color:var(--a-ink3)">写作</div></div></div>
+                <div class="ds">把零散进展整理成结构化周报，按团队模板输出。</div>
+                <div class="ft"><span class="bd mu"><span class="d"></span>草稿</span><span class="sp"></span><span>3 天前</span></div>
+              </div>
+              <div class="acard">
+                <div class="top"><div class="av" style="background:linear-gradient(145deg,#2563eb,#1d4ed8)">招</div><div><div class="nm">招聘助手</div><div style="font-size:10.5px;color:var(--a-ink3)">招聘</div></div></div>
+                <div class="ds">筛选简历、生成面试提纲，按岗位要求打分。</div>
+                <div class="ft"><span class="bd in"><span class="d"></span>团队共享</span><span class="sp"></span><span>上周</span></div>
+              </div>
+              <div class="acard">
+                <div class="top"><div class="av" style="background:linear-gradient(145deg,#0ea5a0,#0b7d72)">工</div><div><div class="nm">工单分派</div><div style="font-size:10.5px;color:var(--a-ink3)">流程</div></div></div>
+                <div class="ds">读取工单内容判断归属团队，按规则自动分派。</div>
+                <div class="ft"><span class="bd ok"><span class="d"></span>已发布</span><span class="sp"></span><span>4 天前</span></div>
+              </div>
+              <div class="acard">
+                <div class="top"><div class="av" style="background:linear-gradient(145deg,#d92d20,#b3261e)">风</div><div><div class="nm">风险提示</div><div style="font-size:10.5px;color:var(--a-ink3)">合规</div></div></div>
+                <div class="ds">对对外文案做合规检查，标注高风险表述。</div>
+                <div class="ft"><span class="bd wa"><span class="d"></span>待配置</span><span class="sp"></span><span>缺提示词</span></div>
+              </div>
+              <div class="acard" style="border-style:dashed;background:transparent;align-items:center;justify-content:center;color:var(--a-ink3);min-height:150px">
+                <svg class="ic" style="width:22px;height:22px"><use href="#i-plus"/></svg>
+                <div style="font-size:12px">新建智能体</div>
+              </div>
+            </div>
+
+            <div class="card" style="padding:12px 14px;display:flex;align-items:center;gap:10px;background:var(--a-brandw);border-color:var(--a-brandb)">
+              <svg class="ic" style="color:var(--a-brand)"><use href="#i-spark"/></svg>
+              <div style="font-size:12px;color:var(--a-ink2)"><b style="color:var(--a-ink)">3 个智能体待配置</b>：数据看板助手缺向量模型、风险提示缺系统提示词、周报助手未选模型。</div>
+              <span style="flex:1"></span>
+              <button class="hbtn">查看待办</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- 页 3：知识库 ---------- -->
+      <div class="pg" data-pg="kb" style="flex-direction:column">
+        <div class="ph">
+          <h1>知识库</h1>
+          <span class="sub">6 个库 · 1,284 篇文档 · 2 个库待补向量模型</span>
+          <span class="sp"></span>
+          <button class="hbtn">批量导入</button>
+          <button class="hbtn pri"><svg class="ic"><use href="#i-plus"/></svg>新建知识库</button>
+        </div>
+        <div class="body" style="flex-direction:column;overflow:auto">
+          <div class="pad">
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px">
+              <div class="stat"><div class="ico"><svg class="ic"><use href="#i-book"/></svg></div><div><div class="nm">知识库</div><div class="vl">6</div></div></div>
+              <div class="stat"><div class="ico"><svg class="ic"><use href="#i-file"/></svg></div><div><div class="nm">文档总数</div><div class="vl">1,284</div></div></div>
+              <div class="stat"><div class="ico" style="background:#eaf7f4;color:#0b7d72"><svg class="ic"><use href="#i-check"/></svg></div><div><div class="nm">已完成向量化</div><div class="vl">1,201</div></div><div class="dl">93.5%</div></div>
+              <div class="stat"><div class="ico" style="background:#fdf5e6;color:#96620f"><svg class="ic"><use href="#i-clock"/></svg></div><div><div class="nm">解析中</div><div class="vl">83</div></div></div>
+            </div>
+
+            <div class="toolbar">
+              <div class="search"><svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg>搜索知识库</div>
+              <div class="chipr"><button class="on">全部 6</button><button>可用 4</button><button>待配置 2</button></div>
+              <span style="flex:1"></span>
+              <button class="hbtn"><svg class="ic"><use href="#i-list"/></svg>列表</button>
+            </div>
+
+            <div class="tblwrap">
+              <table class="dt">
+                <thead><tr><th style="width:34px"></th><th>知识库</th><th>文档</th><th>向量模型</th><th>更新</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
+                <tbody>
+                  <tr><td><div class="av" style="width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center">人</div></td><td><b>人事制度库</b><div style="font-size:10.5px;color:var(--a-ink3);margin-top:1px">制度 / 手册 / 公告</div></td><td>412</td><td>bge-m3</td><td>今天 09:12</td><td><span class="bd ok"><span class="d"></span>可用</span></td><td><div class="acts"><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-chev"/></svg></button></div></td></tr>
+                  <tr><td><div class="av" style="width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#0f9d8f,#0b7d72);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center">财</div></td><td><b>财务制度库</b><div style="font-size:10.5px;color:var(--a-ink3);margin-top:1px">报销 / 预算 / 税务</div></td><td>286</td><td>bge-m3</td><td>昨天 17:40</td><td><span class="bd ok"><span class="d"></span>可用</span></td><td><div class="acts"><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-chev"/></svg></button></div></td></tr>
+                  <tr><td><div class="av" style="width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#7c3aed,#6d3fd4);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center">产</div></td><td><b>产品手册库</b><div style="font-size:10.5px;color:var(--a-ink3);margin-top:1px">功能 / 接口 / 版本</div></td><td>341</td><td>bge-m3</td><td>12-26 11:05</td><td><span class="bd in"><span class="d"></span>索引中</span></td><td><div class="acts"><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-chev"/></svg></button></div></td></tr>
+                  <tr><td><div class="av" style="width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#b7791f,#96620f);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center">客</div></td><td><b>客服语料库</b><div style="font-size:10.5px;color:var(--a-ink3);margin-top:1px">问答对 / 工单</div></td><td>188</td><td>bge-m3</td><td>12-22 09:30</td><td><span class="bd ok"><span class="d"></span>可用</span></td><td><div class="acts"><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-chev"/></svg></button></div></td></tr>
+                  <tr><td><div class="av" style="width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#2563eb,#1d4ed8);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center">项</div></td><td><b>项目交付库</b><div style="font-size:10.5px;color:var(--a-ink3);margin-top:1px">方案 / 验收 / 复盘</div></td><td>57</td><td style="color:var(--a-ink3)">未绑定</td><td>12-19 14:22</td><td><span class="bd wa"><span class="d"></span>待配置</span></td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">去绑定</button></div></td></tr>
+                  <tr><td><div class="av" style="width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#0ea5a0,#0b7d72);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center">法</div></td><td><b>合同范本库</b><div style="font-size:10.5px;color:var(--a-ink3);margin-top:1px">模板 / 条款</div></td><td>0</td><td style="color:var(--a-ink3)">未绑定</td><td>12-18 10:00</td><td><span class="bd mu"><span class="d"></span>空库</span></td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">导入文档</button></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="font-size:11px;color:var(--a-ink3);margin-top:8px">进入任一库即在本壳内切换为「概览 / 文档 / 图谱 / 检索设置」四个页签，不再跳页。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- 页 4：我的产物 ---------- -->
+      <div class="pg" data-pg="artifacts" style="flex-direction:column">
+        <div class="ph">
+          <h1>我的产物</h1>
+          <span class="sub">128 个 · 最近 7 天新增 9 个</span>
+          <span class="sp"></span>
+          <button class="hbtn">批量下载</button>
+          <button class="hbtn pri"><svg class="ic"><use href="#i-plus"/></svg>上传文件</button>
+        </div>
+        <div class="body" style="flex-direction:column;overflow:auto">
+          <div class="pad">
+            <div class="toolbar">
+              <div class="chipr"><button class="on">全部 128</button><button>表格 46</button><button>文档 52</button><button>图片 18</button><button>其他 12</button></div>
+              <span style="flex:1"></span>
+              <div class="search"><svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg>搜索产物</div>
+              <div class="vtog"><button class="on"><svg class="ic" style="width:14px;height:14px"><use href="#i-grid"/></svg></button><button><svg class="ic" style="width:14px;height:14px"><use href="#i-list"/></svg></button></div>
+            </div>
+            <div class="grid4" style="gap:14px">
+              <div class="pcard"><div class="thumb"><svg class="ic" style="width:26px;height:26px"><use href="#i-grid"/></svg></div><div class="info"><div class="nm">2026 Q4 差旅制度对照.xlsx</div><div class="mt"><span class="bd in"><span class="d"></span>表格</span>· 今天 09:20</div><div class="mt">来自「Q4 差旅制度怎么报销」</div></div></div>
+              <div class="pcard"><div class="thumb"><svg class="ic" style="width:26px;height:26px"><use href="#i-file"/></svg></div><div class="info"><div class="nm">合同风险提示清单.md</div><div class="mt"><span class="bd vi"><span class="d"></span>文档</span>· 今天 08:41</div><div class="mt">来自「合同违约金上限核对」</div></div></div>
+              <div class="pcard"><div class="thumb"><svg class="ic" style="width:26px;height:26px"><use href="#i-chart"/></svg></div><div class="info"><div class="nm">11 月费用结构图.png</div><div class="mt"><span class="bd mu"><span class="d"></span>图片</span>· 昨天 16:12</div><div class="mt">来自「把周报整理成表格」</div></div></div>
+              <div class="pcard"><div class="thumb"><svg class="ic" style="width:26px;height:26px"><use href="#i-code"/></svg></div><div class="info"><div class="nm">知识库召回排查记录.md</div><div class="mt"><span class="bd vi"><span class="d"></span>文档</span>· 12-26</div><div class="mt">来自「知识库召回偏低排查」</div></div></div>
+              <div class="pcard"><div class="thumb"><svg class="ic" style="width:26px;height:26px"><use href="#i-grid"/></svg></div><div class="info"><div class="nm">供应商比价表.xlsx</div><div class="mt"><span class="bd in"><span class="d"></span>表格</span>· 12-24</div><div class="mt">来自「三家供应商比价」</div></div></div>
+              <div class="pcard"><div class="thumb"><svg class="ic" style="width:26px;height:26px"><use href="#i-file"/></svg></div><div class="info"><div class="nm">入职培训讲义（大纲）.md</div><div class="mt"><span class="bd vi"><span class="d"></span>文档</span>· 12-23</div><div class="mt">来自「新人培训课件」</div></div></div>
+              <div class="pcard"><div class="thumb"><svg class="ic" style="width:26px;height:26px"><use href="#i-chart"/></svg></div><div class="info"><div class="nm">会话量趋势.svg</div><div class="mt"><span class="bd mu"><span class="d"></span>图片</span>· 12-22</div><div class="mt">来自「使用统计怎么解读」</div></div></div>
+              <div class="pcard" style="border-style:dashed;box-shadow:none"><div class="thumb" style="background:transparent;border-bottom-style:dashed"><svg class="ic" style="width:22px;height:22px"><use href="#i-plus"/></svg></div><div class="info" style="text-align:center;color:var(--a-ink3);font-size:11.5px;padding:12px">拖入文件即上传</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- 页 5：使用统计 ---------- -->
+      <div class="pg" data-pg="stats" style="flex-direction:column">
+        <div class="ph">
+          <h1>使用统计</h1>
+          <span class="sub">统计口径：按会话开始时间归集，含公开分享页访问</span>
+          <span class="sp"></span>
+          <div class="chipr"><button>近 7 天</button><button class="on">近 30 天</button><button>近 90 天</button></div>
+          <button class="hbtn">导出</button>
+        </div>
+        <div class="body" style="flex-direction:column;overflow:auto">
+          <div class="pad">
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px">
+              <div class="stat"><div class="ico"><svg class="ic"><use href="#i-chat"/></svg></div><div><div class="nm">会话数</div><div class="vl">3,482</div><div class="dl">+12.4%</div></div></div>
+              <div class="stat"><div class="ico" style="background:#eaf7f4;color:#0b7d72"><svg class="ic"><use href="#i-users"/></svg></div><div><div class="nm">活跃成员</div><div class="vl">86</div><div class="dl">+5 人</div></div></div>
+              <div class="stat"><div class="ico" style="background:#f5f3ff;color:#6d3fd4"><svg class="ic"><use href="#i-spark"/></svg></div><div><div class="nm">tokens</div><div class="vl">41.2M</div><div class="dl">+8.1%</div></div></div>
+              <div class="stat"><div class="ico" style="background:#fdf5e6;color:#96620f"><svg class="ic"><use href="#i-clock"/></svg></div><div><div class="nm">平均首字</div><div class="vl">1.4s</div><div class="dl" style="color:#96620f">+0.2s</div></div></div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1.55fr 1fr;gap:12px;margin-bottom:12px">
+              <div class="chartbox">
+                <h4>会话趋势</h4><div class="sub">近 30 天，按天</div>
+                <svg viewBox="0 0 560 170" style="width:100%;height:170px">
+                  <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e6be6" stop-opacity=".22"/><stop offset="1" stop-color="#2e6be6" stop-opacity="0"/></linearGradient></defs>
+                  <g stroke="#eef1f7" stroke-width="1">
+                    <line x1="0" y1="20" x2="560" y2="20"/><line x1="0" y1="60" x2="560" y2="60"/><line x1="0" y1="100" x2="560" y2="100"/><line x1="0" y1="140" x2="560" y2="140"/>
+                  </g>
+                  <path d="M0 128 L40 120 L80 124 L120 104 L160 110 L200 88 L240 96 L280 72 L320 80 L360 60 L400 68 L440 48 L480 56 L520 40 L560 44 L560 170 L0 170 Z" fill="url(#g1)"/>
+                  <path d="M0 128 L40 120 L80 124 L120 104 L160 110 L200 88 L240 96 L280 72 L320 80 L360 60 L400 68 L440 48 L480 56 L520 40 L560 44" fill="none" stroke="#2e6be6" stroke-width="2" stroke-linejoin="round"/>
+                  <circle cx="520" cy="40" r="3.5" fill="#fff" stroke="#2e6be6" stroke-width="2"/>
+                  <g font-size="9" fill="#8a94a6"><text x="0" y="166">12-01</text><text x="180" y="166">12-08</text><text x="360" y="166">12-15</text><text x="520" y="166">12-22</text></g>
+                </svg>
+                <div class="legend"><span><i style="background:#2e6be6"></i>会话数</span></div>
+              </div>
+              <div class="chartbox">
+                <h4>成员用量排行</h4><div class="sub">近 30 天，按 tokens</div>
+                <div class="rank"><span class="n">1</span><span style="width:52px;overflow:hidden;text-overflow:ellipsis">何嘉树</span><span class="bar"><i style="width:92%"></i></span><span class="v">6.2M</span></div>
+                <div class="rank"><span class="n">2</span><span style="width:52px;overflow:hidden;text-overflow:ellipsis">林知遥</span><span class="bar"><i style="width:78%"></i></span><span class="v">5.3M</span></div>
+                <div class="rank"><span class="n">3</span><span style="width:52px;overflow:hidden;text-overflow:ellipsis">苏行远</span><span class="bar"><i style="width:64%"></i></span><span class="v">4.4M</span></div>
+                <div class="rank"><span class="n">4</span><span style="width:52px;overflow:hidden;text-overflow:ellipsis">陈砚秋</span><span class="bar"><i style="width:51%"></i></span><span class="v">3.5M</span></div>
+                <div class="rank"><span class="n">5</span><span style="width:52px;overflow:hidden;text-overflow:ellipsis">周予安</span><span class="bar"><i style="width:38%"></i></span><span class="v">2.6M</span></div>
+                <div class="rank"><span class="n">6</span><span style="width:52px;overflow:hidden;text-overflow:ellipsis">许闻川</span><span class="bar"><i style="width:27%"></i></span><span class="v">1.9M</span></div>
+              </div>
+            </div>
+
+            <div class="chartbox">
+              <h4>智能体调用分布</h4><div class="sub">近 30 天，按会话数</div>
+              <div style="display:flex;align-items:flex-end;gap:26px;height:96px;padding:4px 6px 0">
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:100%;max-width:70px;height:84px;background:linear-gradient(180deg,#3b82f6,#2e6be6);border-radius:7px 7px 3px 3px"></div><span style="font-size:10.5px;color:var(--a-ink3)">制度问答</span></div>
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:100%;max-width:70px;height:62px;background:linear-gradient(180deg,#37b7a8,#0f9d8f);border-radius:7px 7px 3px 3px"></div><span style="font-size:10.5px;color:var(--a-ink3)">合同审阅</span></div>
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:100%;max-width:70px;height:44px;background:linear-gradient(180deg,#a78bfa,#7c3aed);border-radius:7px 7px 3px 3px"></div><span style="font-size:10.5px;color:var(--a-ink3)">数据看板</span></div>
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:100%;max-width:70px;height:30px;background:linear-gradient(180deg,#e0b163,#b7791f);border-radius:7px 7px 3px 3px"></div><span style="font-size:10.5px;color:var(--a-ink3)">周报助手</span></div>
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:100%;max-width:70px;height:20px;background:linear-gradient(180deg,#b9c3d4,#96a3b8);border-radius:7px 7px 3px 3px"></div><span style="font-size:10.5px;color:var(--a-ink3)">其他</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- 页 6：成员管理 ---------- -->
+      <div class="pg" data-pg="members" style="flex-direction:column">
+        <div class="ph">
+          <h1>成员管理</h1>
+          <span class="sub">在编 92 人 · 待激活 6 · 停用 3</span>
+          <span class="sp"></span>
+          <button class="hbtn">导入成员</button>
+          <button class="hbtn pri"><svg class="ic"><use href="#i-plus"/></svg>邀请成员</button>
+        </div>
+        <div class="body" style="flex-direction:column;overflow:auto">
+          <div class="pad">
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px">
+              <div class="stat"><div class="ico"><svg class="ic"><use href="#i-users"/></svg></div><div><div class="nm">在编成员</div><div class="vl">92</div></div></div>
+              <div class="stat"><div class="ico" style="background:#fdf5e6;color:#96620f"><svg class="ic"><use href="#i-clock"/></svg></div><div><div class="nm">待激活</div><div class="vl">6</div></div></div>
+              <div class="stat"><div class="ico" style="background:#f5f3ff;color:#6d3fd4"><svg class="ic"><use href="#i-key"/></svg></div><div><div class="nm">管理员</div><div class="vl">4</div></div></div>
+              <div class="stat"><div class="ico" style="background:#eaf7f0;color:#0b7d5c"><svg class="ic"><use href="#i-chart"/></svg></div><div><div class="nm">近 7 天活跃</div><div class="vl">68</div><div class="dl">73.9%</div></div></div>
+            </div>
+
+            <div class="toolbar">
+              <div class="search"><svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg>搜索姓名、手机号、部门</div>
+              <div class="chipr"><button class="on">全部 101</button><button>管理员 4</button><button>待激活 6</button><button>已停用 3</button></div>
+              <span style="flex:1"></span>
+              <button class="hbtn"><svg class="ic"><use href="#i-filter"/></svg>部门</button>
+              <button class="hbtn"><svg class="ic"><use href="#i-list"/></svg>导出</button>
+            </div>
+
+            <div class="tblwrap">
+              <table class="dt">
+                <thead><tr><th>成员</th><th>部门</th><th>角色</th><th>状态</th><th>最近活跃</th><th>近 30 天会话</th><th style="text-align:right">操作</th></tr></thead>
+                <tbody>
+                  <tr><td><div style="display:flex;align-items:center;gap:9px"><span style="width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,#eef3ff,#dfe9ff);color:#1f57cf;font-size:11px;font-weight:700;display:grid;place-items:center">何</span><div><b>何嘉树</b><div style="font-size:10.5px;color:var(--a-ink3)">hejiashu@wenqu.cn</div></div></div></td><td>产品部</td><td>超级管理员</td><td><span class="bd ok"><span class="d"></span>正常</span></td><td>今天 09:41</td><td>186</td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">详情</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                  <tr><td><div style="display:flex;align-items:center;gap:9px"><span style="width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,#eef7f4,#d9efe9);color:#0b7d72;font-size:11px;font-weight:700;display:grid;place-items:center">林</span><div><b>林知遥</b><div style="font-size:10.5px;color:var(--a-ink3)">linzhiyao@wenqu.cn</div></div></div></td><td>法务部</td><td>部门管理员</td><td><span class="bd ok"><span class="d"></span>正常</span></td><td>今天 08:55</td><td>142</td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">详情</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                  <tr><td><div style="display:flex;align-items:center;gap:9px"><span style="width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,#f3efff,#e6dcff);color:#6d3fd4;font-size:11px;font-weight:700;display:grid;place-items:center">苏</span><div><b>苏行远</b><div style="font-size:10.5px;color:var(--a-ink3)">suxingyuan@wenqu.cn</div></div></div></td><td>数据部</td><td>成员</td><td><span class="bd ok"><span class="d"></span>正常</span></td><td>昨天 18:20</td><td>97</td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">详情</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                  <tr><td><div style="display:flex;align-items:center;gap:9px"><span style="width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,#fdf6e9,#f8e9cd);color:#96620f;font-size:11px;font-weight:700;display:grid;place-items:center">陈</span><div><b>陈砚秋</b><div style="font-size:10.5px;color:var(--a-ink3)">chenyanqiu@wenqu.cn</div></div></div></td><td>财务部</td><td>成员</td><td><span class="bd ok"><span class="d"></span>正常</span></td><td>昨天 11:03</td><td>64</td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">详情</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                  <tr><td><div style="display:flex;align-items:center;gap:9px"><span style="width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,#eef3ff,#dfe9ff);color:#1f57cf;font-size:11px;font-weight:700;display:grid;place-items:center">周</span><div><b>周予安</b><div style="font-size:10.5px;color:var(--a-ink3)">zhouyuan@wenqu.cn</div></div></div></td><td>产品部</td><td>成员</td><td><span class="bd wa"><span class="d"></span>待激活</span></td><td style="color:var(--a-ink3)">未登录</td><td>—</td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">重发邀请</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                  <tr><td><div style="display:flex;align-items:center;gap:9px"><span style="width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,#f2f4f8,#e6eaf1);color:#6b7688;font-size:11px;font-weight:700;display:grid;place-items:center">许</span><div><b>许闻川</b><div style="font-size:10.5px;color:var(--a-ink3)">xuwenchuan@wenqu.cn</div></div></div></td><td>市场部</td><td>成员</td><td><span class="bd mu"><span class="d"></span>已停用</span></td><td>11-28</td><td>—</td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">恢复</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /main -->
+  </div><!-- /stage -->
+  </div><!-- /stagewrap -->
+</section>
+
+<!-- ==================== 04 批次计划 ==================== -->
+<section class="sec">
+  <div class="sec-head"><span class="sec-no">04</span><h2>后续批次：同一骨架，不再重新定调</h2><p>B02 → B03 → B04</p></div>
+  <p class="sec-lede">下面每批只写「这个模块在骨架上怎么摆」，视觉语言沿用本稿。拍板本稿后按批推进。</p>
+  <div class="plan">
+    <div class="pcol now">
+      <div class="h"><span class="batch b1">B01</span><b>核心 6 屏</b></div>
+      <ul><li>问答工作台</li><li>智能体中心</li><li>知识库（含文档页签）</li><li>我的产物</li><li>使用统计</li><li>成员管理</li></ul>
+    </div>
+    <div class="pcol">
+      <div class="h"><span class="batch b2">B02</span><b>管理域</b></div>
+      <ul><li>成员 360 抽屉与批量操作</li><li>租户台账 + 开设向导</li><li>权限：角色 × 权限分组</li><li>安全与运维总览</li><li>系统设置表单规范</li></ul>
+    </div>
+    <div class="pcol">
+      <div class="h"><span class="batch b3">B03</span><b>内容域</b></div>
+      <ul><li>市场目录 + 详情侧滑</li><li>通知中心收件箱</li><li>工作区聚合页</li><li>质量总览 + 评测详情</li><li>帮助中心 / 对接文档</li><li>个人设置分区</li></ul>
+    </div>
+    <div class="pcol">
+      <div class="h"><span class="batch b4">B04</span><b>边缘流程</b></div>
+      <ul><li>登录与品牌过场</li><li>申请 / 邀请 / 开通三页</li><li>分享页与设备授权</li><li>移动端对话</li><li>错误页</li></ul>
+    </div>
+  </div>
+</section>
+
+<div class="foot">
+  问渠 2.0 · 第 1 批设计稿 ｜ 2026-12-29 ｜ 本稿为效果图，未改任何代码；确认后按 B01 → B04 顺序落实现。
+</div>
+
+</div><!-- /sheet -->
+</div><!-- /report -->
+
+<script>
+(function(){
+  var stage = document.getElementById('stage');
+  var wrap = document.getElementById('stagewrap');
+  var H = 880, W = 1440;
+
+  function fit(){
+    var s = wrap.clientWidth / W;
+    stage.style.transform = 'scale(' + s + ')';
+    wrap.style.height = Math.round(H * s) + 'px';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  function show(pg){
+    if (!document.querySelector('.pg[data-pg="' + pg + '"]')) return;
+    document.querySelectorAll('.pg').forEach(function(p){
+      p.classList.toggle('on', p.dataset.pg === pg);
+    });
+    document.querySelectorAll('.stagebar .pg-tab').forEach(function(b){
+      b.classList.toggle('on', b.dataset.pg === pg);
+    });
+    document.querySelectorAll('.navi .nv').forEach(function(n){
+      n.classList.toggle('on', n.dataset.pg === pg);
+    });
+    document.querySelectorAll('.rail .rbtn').forEach(function(n){
+      n.classList.toggle('on', n.dataset.pg === pg);
+    });
+    var pgArea = document.querySelector('.pg.on');
+    if (pgArea) pgArea.scrollTop = 0;
+  }
+
+  document.querySelectorAll('[data-pg]').forEach(function(el){
+    el.addEventListener('click', function(ev){
+      if (el.classList.contains('pg')) return;
+      show(el.dataset.pg);
+    });
+  });
+
+  var themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', function(){
+    var dark = stage.classList.toggle('dark');
+    themeBtn.innerHTML = dark
+      ? '<svg class="ic"><use href="#i-sun"/></svg>切到浅色'
+      : '<svg class="ic"><use href="#i-moon"/></svg>切到深色';
+  });
+})();
+</script>
+</body>
+</html>

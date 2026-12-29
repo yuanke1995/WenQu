@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>问渠 2.0 · B02 管理域效果图</title>
+<link rel="stylesheet" href="./问渠2.0-base.css">
+<style>
+.kpi4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.mk-hero{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:11px;background:var(--a-brandw);border:1px solid var(--a-brandb);margin-bottom:14px}
+.split{display:flex;flex:1;min-height:0}
+.snav{width:196px;flex:none;border-right:1px solid var(--a-line);background:var(--a-surface);padding:10px 8px;overflow:auto}
+.snav .lab{font-size:10.5px;font-weight:600;color:var(--a-ink3);padding:8px 9px 4px;letter-spacing:.05em}
+.snav .it{display:flex;align-items:center;gap:8px;height:32px;padding:0 9px;border-radius:8px;font-size:12.3px;color:var(--a-ink2);cursor:pointer}
+.snav .it:hover{background:var(--a-s3);color:var(--a-ink)}
+.snav .it.on{background:var(--a-brandw);color:var(--a-brand);font-weight:600}
+.snav .it .n{margin-left:auto;font:10px var(--mono);color:var(--a-ink3)}
+.sbody{flex:1;min-width:0;overflow:auto;padding:18px 20px}
+.fld{margin-bottom:14px}
+.fld label{display:block;font-size:12px;font-weight:600;margin-bottom:5px}
+.fld .hint{font-size:11px;color:var(--a-ink3);margin-bottom:6px;line-height:1.6}
+.inp{height:34px;border:1px solid var(--a-line2);border-radius:8px;background:var(--a-surface);display:flex;align-items:center;padding:0 10px;font-size:12.3px;color:var(--a-ink)}
+.inp.sel{justify-content:space-between}
+.inp.sel .v{color:var(--a-ink)}
+.inp .ph{color:var(--a-ink3)}
+.inp.err{border-color:#f5c9c6;box-shadow:0 0 0 3px rgba(217,45,32,.08)}
+.errline{font-size:11px;color:#b3261e;margin-top:5px;display:flex;align-items:center;gap:5px}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.frow3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.switch{width:36px;height:20px;border-radius:999px;background:var(--a-brand);position:relative;flex:none}
+.switch::after{content:'';position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.switch.off{background:var(--a-s4)}
+.switch.off::after{left:2px;right:auto}
+.swrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--a-s3)}
+.swrow:last-child{border-bottom:0}
+.swrow .tt{flex:1}
+.swrow .tt b{font-size:12.5px;font-weight:600;display:block}
+.swrow .tt span{font-size:11px;color:var(--a-ink3);line-height:1.6}
+.rolelist{display:flex;flex-direction:column;gap:6px}
+.rl{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid var(--a-line);border-radius:10px;cursor:pointer}
+.rl.on{border-color:var(--a-brandb);background:var(--a-brandw)}
+.rl .nm{flex:1;font-size:12.3px;font-weight:600}
+.rl .ct{font:10.5px var(--mono);color:var(--a-ink3)}
+.pgroup{border:1px solid var(--a-line);border-radius:10px;margin-bottom:10px;overflow:hidden}
+.pgroup .gh{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--a-s2);border-bottom:1px solid var(--a-line);font-size:12.3px;font-weight:600}
+.pgroup .gb{padding:4px 12px}
+.prow{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px dashed var(--a-s3);font-size:12px}
+.prow:last-child{border-bottom:0}
+.chk{width:15px;height:15px;border-radius:4px;border:1.5px solid var(--a-line2);display:grid;place-items:center;flex:none}
+.chk.on{background:var(--a-brand);border-color:var(--a-brand);color:#fff}
+.prow .meta{margin-left:auto;font:10px var(--mono);color:var(--a-ink3)}
+.alert{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:10px;border:1px solid;font-size:12.3px;line-height:1.7}
+.alert.warn{background:#fdf8ee;border-color:#f0dfb6;color:#8a5a12}
+.alert.err{background:#fdeceb;border-color:#f5c9c6;color:#8f2019}
+.alert.ok{background:#eaf7f0;border-color:#c6ecdb;color:#0b6b4f}
+.alert .ic{flex:none;margin-top:2px}
+.vtabs{display:flex;gap:2px;border-bottom:1px solid var(--a-line);margin-bottom:14px}
+.vtabs button{border:0;background:transparent;font-size:12.5px;color:var(--a-ink2);padding:8px 12px;border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}
+.vtabs button.on{color:var(--a-brand);border-bottom-color:var(--a-brand);font-weight:600}
+.savbar{flex:none;display:flex;align-items:center;gap:10px;padding:11px 20px;border-top:1px solid var(--a-line);background:var(--a-surface)}
+.savbar .txt{font-size:11.5px;color:var(--a-ink3)}
+.kv2{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:12px;border-bottom:1px dashed var(--a-s3)}
+.kv2:last-child{border-bottom:0}
+.kv2 b{font-weight:600}
+code{font:11px var(--mono);background:var(--a-s2);border:1px solid var(--a-line);border-radius:5px;padding:1px 5px}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" style="display:none">
+<defs>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01M9.5 16.5h5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h7M8 11h7"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/><path d="M9 20v-6h6v6"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10.5 20a2 2 0 0 0 3 0"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.5a3 3 0 0 1 0 5.8M17.5 20a6 6 0 0 0-2-4.5"/></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M17 17l2-2M14 14l2-2"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/></symbol>
+<symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.5v.4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-fold" viewBox="0 0 24 24"><path d="M3 5h18M3 19h18M10 9l-3 3 3 3"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+</defs>
+</svg>
+
+<div class="report">
+<div class="sheet">
+
+<div class="cover">
+  <div class="eyebrow">WenQu Design System · v2.0 · BATCH 02</div>
+  <h1>第 2 批：管理域<em>四个页面</em></h1>
+  <p class="lede">管理域是 1.0 里「每页各写各的」最严重的地方：租户、权限、安全运维、系统设置四页有四套页头、四套导航、四套表单密度。2.0 的做法是——<b>沿用同一副壳层</b>，把每页的区域关系改成统一三段式：<b>KPI 条 → 工具条 → 主体</b>，表单统一「左分组导航 + 右表单 + 底部保存条」。</p>
+  <div class="meta-row">
+    <span class="meta-chip">基准 <b>1440 × 880</b></span>
+    <span class="meta-chip">模块 <b>4 屏</b></span>
+    <span class="meta-chip">共用骨架 <b>问渠2.0-base.css</b></span>
+    <span class="meta-chip">对应 B01 清点 <b>#08–#11</b></span>
+  </div>
+</div>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-no">B02</span><h2>管理域效果图</h2><p>租户与开通 · 权限管理 · 安全与运维 · 系统设置</p></div>
+  <p class="sec-lede">这四个页面共同点：<b>操作对象是「组织」而不是「内容」</b>。所以统一用「KPI 条说明组织现状 + 数据表做台账 + 右侧详情或抽屉做深度操作」的结构，不再让每页自己发明布局。</p>
+
+  <div class="stagebar">
+    <button class="pg-tab on" data-pg="tenants">租户与开通</button>
+    <button class="pg-tab" data-pg="perms">权限管理</button>
+    <button class="pg-tab" data-pg="security">安全与运维</button>
+    <button class="pg-tab" data-pg="settings">系统设置</button>
+    <span class="sp"></span>
+    <button class="tglbtn" id="themeBtn"><svg class="ic"><use href="#i-moon"/></svg>切到深色</button>
+  </div>
+
+  <div class="stagewrap" id="stagewrap">
+  <div class="stage" id="stage">
+
+    <!-- 图标轨 -->
+    <div class="rail">
+      <div class="logo">渠</div>
+      <button class="rbtn" data-pg="chat"><svg class="ic"><use href="#i-chat"/></svg></button>
+      <button class="rbtn" data-pg="agents"><svg class="ic"><use href="#i-bot"/></svg></button>
+      <button class="rbtn" data-pg="kb"><svg class="ic"><use href="#i-book"/></svg></button>
+      <button class="rbtn" data-pg="artifacts"><svg class="ic"><use href="#i-box"/></svg></button>
+      <button class="rbtn" data-pg="market"><svg class="ic"><use href="#i-store"/></svg></button>
+      <button class="rbtn" data-pg="stats"><svg class="ic"><use href="#i-chart"/></svg></button>
+      <div class="rsp"></div>
+      <button class="rbtn" data-pg="notifications"><svg class="ic"><use href="#i-bell"/></svg></button>
+      <div class="rsep"></div>
+      <button class="rbtn" data-pg="settings"><svg class="ic"><use href="#i-set"/></svg></button>
+      <div class="ravatar" data-pg="profile">何</div>
+    </div>
+
+    <!-- 导航面板 -->
+    <div class="navi">
+      <div class="nv-top">
+        <button class="nv-new"><svg class="ic"><use href="#i-plus"/></svg>新建对话</button>
+        <div class="nv-search"><svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg>搜索会话与页面<kbd>⌘K</kbd></div>
+      </div>
+      <div class="nv-scroll">
+        <div class="nv-grp">
+          <div class="nv-lab">工作台</div>
+          <div class="nv" data-pg="chat"><svg class="ic"><use href="#i-chat"/></svg>问答工作台</div>
+          <div class="nv" data-pg="artifacts"><svg class="ic"><use href="#i-box"/></svg>我的产物<span class="cnt">128</span></div>
+          <div class="nv" data-pg="project"><svg class="ic"><use href="#i-book"/></svg>工作区</div>
+        </div>
+        <div class="nv-grp">
+          <div class="nv-lab">能力</div>
+          <div class="nv" data-pg="agents"><svg class="ic"><use href="#i-bot"/></svg>智能体中心<span class="cnt">12</span></div>
+          <div class="nv" data-pg="kb"><svg class="ic"><use href="#i-book"/></svg>知识库<span class="cnt">6</span></div>
+          <div class="nv" data-pg="market"><svg class="ic"><use href="#i-store"/></svg>市场<span class="dot">4</span></div>
+        </div>
+        <div class="nv-grp">
+          <div class="nv-lab">协作</div>
+          <div class="nv" data-pg="notifications"><svg class="ic"><use href="#i-bell"/></svg>通知中心<span class="dot">7</span></div>
+          <div class="nv" data-pg="members"><svg class="ic"><use href="#i-users"/></svg>成员管理</div>
+          <div class="nv" data-pg="tenants"><svg class="ic"><use href="#i-building"/></svg>租户与开通<span class="dot">3</span></div>
+        </div>
+        <div class="nv-grp">
+          <div class="nv-lab">治理</div>
+          <div class="nv" data-pg="stats"><svg class="ic"><use href="#i-chart"/></svg>使用统计</div>
+          <div class="nv" data-pg="quality"><svg class="ic"><use href="#i-gauge"/></svg>质量</div>
+          <div class="nv" data-pg="perms"><svg class="ic"><use href="#i-key"/></svg>权限管理</div>
+          <div class="nv" data-pg="security"><svg class="ic"><use href="#i-shield"/></svg>安全与运维</div>
+          <div class="nv" data-pg="settings"><svg class="ic"><use href="#i-set"/></svg>系统设置</div>
+        </div>
+      </div>
+      <div class="nv-foot"><div class="me"><span class="av">何</span><b>何嘉树</b></div><button class="ibtn"><svg class="ic" style="width:15px;height:15px"><use href="#i-fold"/></svg></button></div>
+    </div>
+
+    <div class="main">
+
+      <!-- ============ 租户与开通 ============ -->
+      <div class="pg on" data-pg="tenants" style="flex-direction:column">
+        <div class="ph">
+          <h1>租户与开通</h1>
+          <span class="sub">12 个租户 · 3 条待处理申请</span>
+          <span class="sp"></span>
+          <button class="hbtn"><svg class="ic"><use href="#i-file"/></svg>导出</button>
+          <button class="hbtn pri"><svg class="ic"><use href="#i-plus"/></svg>新建租户</button>
+        </div>
+        <div class="body" style="flex-direction:column;overflow:auto">
+          <div class="pad">
+            <div class="kpi4">
+              <div class="stat"><div class="ico"><svg class="ic"><use href="#i-building"/></svg></div><div><div class="nm">在用租户</div><div class="vl">12</div></div></div>
+              <div class="stat"><div class="ico" style="background:#fdf5e6;color:#96620f"><svg class="ic"><use href="#i-clock"/></svg></div><div><div class="nm">待处理申请</div><div class="vl">3</div></div><div class="dl" style="color:#96620f">需审核</div></div>
+              <div class="stat"><div class="ico" style="background:#fdeceb;color:#b3261e"><svg class="ic"><use href="#i-warn"/></svg></div><div><div class="nm">即将到期</div><div class="vl">2</div></div><div class="dl" style="color:#b3261e">30 天内</div></div>
+              <div class="stat"><div class="ico" style="background:#eaf7f0;color:#0b7d5c"><svg class="ic"><use href="#i-check"/></svg></div><div><div class="nm">本月新开通</div><div class="vl">1</div></div></div>
+            </div>
+
+            <div class="alert warn" style="margin-bottom:14px">
+              <svg class="ic" style="width:15px;height:15px"><use href="#i-warn"/></svg>
+              <div><b>3 条申请待处理</b>：华东医疗器械（昨天 16:42）、蓝湾物流（昨天 10:08）、知行教育（12-26）。超过 48 小时未处理会提醒超级管理员。</div>
+              <span style="flex:1"></span>
+              <button class="hbtn" style="height:26px;font-size:11.5px">去处理</button>
+            </div>
+
+            <div class="toolbar">
+              <div class="search"><svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg>搜索租户名 / 管理员</div>
+              <div class="chipr"><button class="on">全部 12</button><button>使用中 9</button><button>试用 2</button><button>已到期 1</button></div>
+              <span style="flex:1"></span>
+              <button class="hbtn"><svg class="ic"><use href="#i-filter"/></svg>到期时间</button>
+            </div>
+
+            <div class="tblwrap">
+              <table class="dt">
+                <thead><tr><th>租户</th><th>管理员</th><th>成员</th><th>方案</th><th>到期时间</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
+                <tbody>
+                  <tr><td><b>问渠科技（本部）</b></td><td>何嘉树</td><td>92</td><td>企业版</td><td>长期</td><td><span class="bd ok"><span class="d"></span>使用中</span></td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">管理</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                  <tr><td><b>华东医疗器械</b></td><td>陆行舟</td><td>—</td><td>试用</td><td>待开通</td><td><span class="bd wa"><span class="d"></span>待审核</span></td><td><div class="acts"><button class="hbtn pri" style="height:26px;font-size:11.5px">审核</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                  <tr><td><b>蓝湾物流</b></td><td>秦望</td><td>—</td><td>标准版</td><td>待开通</td><td><span class="bd wa"><span class="d"></span>待审核</span></td><td><div class="acts"><button class="hbtn pri" style="height:26px;font-size:11.5px">审核</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                  <tr><td><b>知行教育</b></td><td>沈青禾</td><td>—</td><td>试用</td><td>待开通</td><td><span class="bd wa"><span class="d"></span>待审核</span></td><td><div class="acts"><button class="hbtn pri" style="height:26px;font-size:11.5px">审核</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                  <tr><td><b>南岫材料</b></td><td>顾沉</td><td>38</td><td>标准版</td><td>2027-03-15</td><td><span class="bd ok"><span class="d"></span>使用中</span></td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">管理</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                  <tr><td><b>云栖数科</b></td><td>白露</td><td>17</td><td>试用</td><td>2027-01-20</td><td><span class="bd in"><span class="d"></span>试用中</span></td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">管理</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                  <tr><td><b>北辰咨询</b></td><td>宋迟</td><td>9</td><td>试用</td><td>2027-01-05</td><td><span class="bd er"><span class="d"></span>即将到期</span></td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">续期</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                  <tr><td><b>旧港贸易</b></td><td>周屿</td><td>4</td><td>试用</td><td>2026-12-01</td><td><span class="bd mu"><span class="d"></span>已到期</span></td><td><div class="acts"><button class="hbtn" style="height:26px;font-size:11.5px">重开</button><button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="font-size:11px;color:var(--a-ink3);margin-top:8px">点「审核 / 管理」进入右侧抽屉：租户概况 → 管理员 → 成员 → 到期与方案，一屏完成，不再跳独立页。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 权限管理 ============ -->
+      <div class="pg" data-pg="perms" style="flex-direction:column">
+        <div class="ph">
+          <h1>权限管理</h1>
+          <span class="sub">角色 6 · 菜单 42 · 接口 168</span>
+          <span class="sp"></span>
+          <button class="hbtn">查看生效权限</button>
+          <button class="hbtn pri"><svg class="ic"><use href="#i-plus"/></svg>新建角色</button>
+        </div>
+        <div class="body" style="overflow:hidden">
+          <div class="split">
+            <div class="snav">
+              <div class="lab">角色</div>
+              <div class="it on">超级管理员<span class="n">1</span></div>
+              <div class="it">部门管理员<span class="n">2</span></div>
+              <div class="it">普通成员<span class="n">86</span></div>
+              <div class="it">只读访客<span class="n">3</span></div>
+              <div class="it">审计员<span class="n">1</span></div>
+              <div class="it">自定义角色<span class="n">2</span></div>
+              <div class="lab" style="margin-top:10px">访问域</div>
+              <div class="it">知识库<span class="n">2</span></div>
+              <div class="it">智能体<span class="n">2</span></div>
+              <div class="it">工作流<span class="n">1</span></div>
+              <div class="it">系统设置<span class="n">1</span></div>
+            </div>
+            <div class="sbody">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+                <div><div style="font-size:14px;font-weight:650">超级管理员</div><div style="font-size:11px;color:var(--a-ink3)">拥有全部菜单与接口权限 · 已绑定 1 名成员</div></div>
+                <span style="flex:1"></span>
+                <button class="hbtn">重命名</button>
+                <button class="hbtn danger">删除角色</button>
+              </div>
+              <div class="toolbar" style="margin-bottom:12px">
+                <div class="chipr"><button class="on">全部</button><button>已选 18</button><button>未选 24</button></div>
+                <span style="flex:1"></span>
+                <div class="search" style="width:200px"><svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg>搜索菜单与接口</div>
+              </div>
+
+              <div class="pgroup">
+                <div class="gh"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>工作台<span style="margin-left:auto;font:10.5px var(--mono);color:var(--a-ink3)">3 / 4</span></div>
+                <div class="gb">
+                  <div class="prow"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>问答工作台<span class="meta">menu:chat</span></div>
+                  <div class="prow"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>我的产物<span class="meta">menu:artifacts</span></div>
+                  <div class="prow"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>工作区<span class="meta">menu:project</span></div>
+                  <div class="prow"><span class="chk"></span>知识图谱（实验）<span class="meta">menu:graph</span></div>
+                </div>
+              </div>
+              <div class="pgroup">
+                <div class="gh"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>能力<span style="margin-left:auto;font:10.5px var(--mono);color:var(--a-ink3)">4 / 4</span></div>
+                <div class="gb">
+                  <div class="prow"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>智能体中心<span class="meta">menu:agents</span></div>
+                  <div class="prow"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>知识库<span class="meta">menu:knowledge</span></div>
+                  <div class="prow"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>市场<span class="meta">menu:market</span></div>
+                  <div class="prow"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>技能<span class="meta">menu:skills</span></div>
+                </div>
+              </div>
+              <div class="pgroup">
+                <div class="gh"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>治理<span style="margin-left:auto;font:10.5px var(--mono);color:var(--a-ink3)">11 / 11</span></div>
+                <div class="gb">
+                  <div class="prow"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>成员管理<span class="meta">menu:members</span></div>
+                  <div class="prow"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>租户与开通<span class="meta">menu:tenants</span></div>
+                  <div class="prow"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>权限管理<span class="meta">menu:permissions</span></div>
+                  <div class="prow"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>安全与运维<span class="meta">menu:security</span></div>
+                  <div class="prow"><span class="chk on"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span>系统设置<span class="meta">menu:settings</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 安全与运维 ============ -->
+      <div class="pg" data-pg="security" style="flex-direction:column">
+        <div class="ph">
+          <h1>安全与运维</h1>
+          <span class="sub">最近巡检：2 小时前 · 2 项待处理</span>
+          <span class="sp"></span>
+          <button class="hbtn">重新巡检</button>
+          <button class="hbtn pri">查看报告</button>
+        </div>
+        <div class="body" style="flex-direction:column;overflow:auto">
+          <div class="pad">
+            <div class="kpi4">
+              <div class="stat"><div class="ico" style="background:#fdeceb;color:#b3261e"><svg class="ic"><use href="#i-warn"/></svg></div><div><div class="nm">异常项</div><div class="vl">2</div></div><div class="dl" style="color:#b3261e">需处理</div></div>
+              <div class="stat"><div class="ico" style="background:#fdf5e6;color:#96620f"><svg class="ic"><use href="#i-clock"/></svg></div><div><div class="nm">告警项</div><div class="vl">5</div></div></div>
+              <div class="stat"><div class="ico" style="background:#eaf7f0;color:#0b7d5c"><svg class="ic"><use href="#i-check"/></svg></div><div><div class="nm">通过检查</div><div class="vl">34</div></div></div>
+              <div class="stat"><div class="ico"><svg class="ic"><use href="#i-shield"/></svg></div><div><div class="nm">证书剩余</div><div class="vl">14 天</div></div><div class="dl" style="color:#b7791f">需续期</div></div>
+            </div>
+
+            <div class="vtabs">
+              <button class="on">运维面板</button><button>审计日志</button><button>身份源</button><button>服务账号</button>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:12px">
+              <div>
+                <div class="card" style="padding:13px 14px;margin-bottom:12px">
+                  <div style="font-size:12.5px;font-weight:650;margin-bottom:8px">需要处理</div>
+                  <div class="alert err" style="margin-bottom:8px"><svg class="ic" style="width:15px;height:15px"><use href="#i-warn"/></svg><div><b>磁盘占用 82%</b>：会话归档目录持续增长，建议清理 90 天前归档或扩容。</div><button class="hbtn" style="margin-left:auto;height:26px;font-size:11.5px;flex:none">查看</button></div>
+                  <div class="alert warn"><svg class="ic" style="width:15px;height:15px"><use href="#i-clock"/></svg><div><b>TLS 证书 14 天后到期</b>（wenqu.example.com）。</div><button class="hbtn" style="margin-left:auto;height:26px;font-size:11.5px;flex:none">续期</button></div>
+                </div>
+                <div class="card" style="padding:13px 14px">
+                  <div style="font-size:12.5px;font-weight:650;margin-bottom:8px">最近审计日志</div>
+                  <table class="dt" style="font-size:11.8px">
+                    <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象</th></tr></thead>
+                    <tbody>
+                      <tr><td>09:41</td><td>何嘉树</td><td><span class="bd in"><span class="d"></span>登录</span></td><td>控制台</td></tr>
+                      <tr><td>09:20</td><td>何嘉树</td><td>更新设置</td><td>检索默认条数</td></tr>
+                      <tr><td>08:55</td><td>林知遥</td><td>导出成员</td><td>法务部 12 人</td></tr>
+                      <tr><td>昨天 18:20</td><td>苏行远</td><td>新建智能体</td><td>数据看板助手</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div>
+                <div class="card" style="padding:13px 14px;margin-bottom:12px">
+                  <div style="font-size:12.5px;font-weight:650;margin-bottom:8px">服务状态</div>
+                  <div class="kv2"><span>主服务</span><b><span class="bd ok"><span class="d"></span>运行中</span></b></div>
+                  <div class="kv2"><span>数据库连接</span><b><span class="bd ok"><span class="d"></span>正常</span></b></div>
+                  <div class="kv2"><span>缓存服务</span><b><span class="bd ok"><span class="d"></span>正常</span></b></div>
+                  <div class="kv2"><span>定时任务</span><b><span class="bd wa"><span class="d"></span>1 项延迟</span></b></div>
+                </div>
+                <div class="card" style="padding:13px 14px">
+                  <div style="font-size:12.5px;font-weight:650;margin-bottom:8px">登录方式</div>
+                  <div class="kv2"><span>账号密码</span><b><span class="bd ok"><span class="d"></span>已启用</span></b></div>
+                  <div class="kv2"><span>企业单点登录</span><b>2 个身份源</b></div>
+                  <div class="kv2"><span>设备授权</span><b><span class="bd mu"><span class="d"></span>未启用</span></b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 系统设置 ============ -->
+      <div class="pg" data-pg="settings" style="flex-direction:column">
+        <div class="ph">
+          <h1>系统设置</h1>
+          <span class="sub">模型与供应商 · 检索 · 通知与集成 · 安全 · 运维</span>
+          <span class="sp"></span>
+          <button class="hbtn">查看修改记录</button>
+        </div>
+        <div class="body" style="overflow:hidden;flex-direction:column">
+          <div class="split" style="flex:1">
+            <div class="snav">
+              <div class="lab">模型</div>
+              <div class="it on">模型与供应商<span class="n">5/7</span></div>
+              <div class="it">向量模型<span class="n">2/3</span></div>
+              <div class="lab">知识</div>
+              <div class="it">检索与召回<span class="n">4/6</span></div>
+              <div class="it">文档解析<span class="n">2/4</span></div>
+              <div class="lab">集成</div>
+              <div class="it">通知与邮件<span class="n">3/5</span></div>
+              <div class="it">第三方服务<span class="n">2/4</span></div>
+              <div class="lab">安全与运维</div>
+              <div class="it">会话与保留<span class="n">2/4</span></div>
+              <div class="it">登录与会话<span class="n">3/4</span></div>
+              <div class="it">运行日志<span class="n">2/2</span></div>
+            </div>
+            <div class="sbody">
+              <div style="display:flex;align-items:baseline;gap:9px;margin-bottom:4px">
+                <div style="font-size:14.5px;font-weight:650">模型与供应商</div>
+                <span class="bd in"><span class="d"></span>已启用 5 项</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--a-ink3);margin-bottom:14px">配置各供应商的接入地址、密钥与默认模型；未填写的项默认不启用。</div>
+
+              <div class="card" style="padding:14px 16px;margin-bottom:12px">
+                <div style="font-size:12.5px;font-weight:650;margin-bottom:10px">默认对话模型</div>
+                <div class="frow">
+                  <div class="fld">
+                    <label>模型</label>
+                    <div class="hint">新建会话默认使用此模型；智能体各自指定模型时以智能体为准。</div>
+                    <div class="inp sel"><span class="v">DeepSeek-V4（供应商：深度求索）</span><svg class="ic"><use href="#i-chev"/></svg></div>
+                  </div>
+                  <div class="fld">
+                    <label>重试与超时</label>
+                    <div class="hint">单次请求超时后是否重试，重试次数。</div>
+                    <div class="inp sel"><span class="v">超时 60s · 重试 2 次</span><svg class="ic"><use href="#i-chev"/></svg></div>
+                  </div>
+                </div>
+                <div class="fld" style="margin-bottom:0">
+                  <label>接入地址</label>
+                  <div class="hint">请求会发往该地址，修改后立即生效并做一次连通性探测。</div>
+                  <div class="inp err"><span class="v">https://api.deepseek.com/v1</span></div>
+                  <div class="errline"><svg class="ic" style="width:12px;height:12px"><use href="#i-warn"/></svg>刚探测失败：连接超时（3s）。请检查地址或网络出口。</div>
+                </div>
+              </div>
+
+              <div class="card" style="padding:14px 16px;margin-bottom:12px">
+                <div style="font-size:12.5px;font-weight:650;margin-bottom:4px">知识检索</div>
+                <div class="swrow"><div class="tt"><b>启用知识图谱</b><span>对已建图谱的知识库启用图谱检索，回答会附带实体关系。</span></div><div class="switch"></div></div>
+                <div class="swrow"><div class="tt"><b>回答后附带引用来源</b><span>关闭后回复只给结论，不展示引用列表。</span></div><div class="switch"></div></div>
+                <div class="swrow"><div class="tt"><b>自动压缩长会话</b><span>超过 20 轮后自动摘要前文，减少上下文占用。</span></div><div class="switch off"></div></div>
+              </div>
+
+              <div class="card" style="padding:14px 16px">
+                <div style="font-size:12.5px;font-weight:650;margin-bottom:10px">会话与保留</div>
+                <div class="frow3">
+                  <div class="fld" style="margin-bottom:0"><label>会话自动归档</label><div class="inp sel"><span class="v">90 天未活跃</span><svg class="ic"><use href="#i-chev"/></svg></div></div>
+                  <div class="fld" style="margin-bottom:0"><label>归档保留</label><div class="inp sel"><span class="v">180 天</span><svg class="ic"><use href="#i-chev"/></svg></div></div>
+                  <div class="fld" style="margin-bottom:0"><label>单文件最大</label><div class="inp"><span class="v">50 MB</span></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="savbar">
+            <span class="txt">有 2 处未保存修改</span>
+            <span style="flex:1"></span>
+            <button class="hbtn">撤销更改</button>
+            <button class="hbtn pri">保存设置</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /main -->
+  </div><!-- /stage -->
+  </div><!-- /stagewrap -->
+</section>
+
+<div class="foot">问渠 2.0 · BATCH 02 管理域效果稿 ｜ 2026-12-29 ｜ 依赖 问渠2.0-base.css（与 B01 同一套 token 与壳层）</div>
+
+</div>
+</div>
+
+<script>
+(function(){
+  var stage = document.getElementById('stage');
+  var wrap = document.getElementById('stagewrap');
+  var W = 1440, H = 880;
+  function fit(){
+    var s = wrap.clientWidth / W;
+    stage.style.transform = 'scale(' + s + ')';
+    wrap.style.height = Math.round(H * s) + 'px';
+  }
+  window.addEventListener('resize', fit); fit();
+
+  function show(pg){
+    if (!document.querySelector('.pg[data-pg="' + pg + '"]')) return;
+    document.querySelectorAll('.pg').forEach(function(p){ p.classList.toggle('on', p.dataset.pg === pg); });
+    document.querySelectorAll('.stagebar .pg-tab').forEach(function(b){ b.classList.toggle('on', b.dataset.pg === pg); });
+    document.querySelectorAll('.navi .nv').forEach(function(n){ n.classList.toggle('on', n.dataset.pg === pg); });
+    document.querySelectorAll('.rail .rbtn').forEach(function(n){ n.classList.toggle('on', n.dataset.pg === pg); });
+  }
+  document.querySelectorAll('[data-pg]').forEach(function(el){
+    el.addEventListener('click', function(){ if (!el.classList.contains('pg')) show(el.dataset.pg); });
+  });
+  var themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', function(){
+    var dark = stage.classList.toggle('dark');
+    themeBtn.innerHTML = dark ? '<svg class="ic"><use href="#i-sun"/></svg>切到浅色' : '<svg class="ic"><use href="#i-moon"/></svg>切到深色';
+  });
+})();
+</script>
+</body>
+</html>
