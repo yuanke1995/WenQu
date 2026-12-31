@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>问渠 · 主聊天界面集成登录 UI/UX 效果图</title>
+<style>
+/* ============================================================
+   问渠 · 主聊天界面集成登录　效果图
+   基于 2.0 设计语言（design/mockups/问渠2.0/问渠2.0-base.css）：
+   同一套 token / 壳层 / 控件规格；仅新增「右侧坞登录面板」与
+   「访客态空态」两块，不改任何既有设计规则。
+   ===== 问渠 · 主聊天界面集成登录 效果稿 ===== */
+:root{
+  --bg:#eef1f7; --sheet:#fff; --line:#e5e9f1; --line2:#d7dee9;
+  --ink:#131922; --ink2:#4b5566; --ink3:#8a94a6;
+  --brand:#2e6be6; --brandw:#eaf1ff; --brandb:#cfdcfb;
+  --teal:#0f9d8f; --amber:#b7791f; --red:#d92d20; --violet:#7c3aed;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  --sh:0 30px 80px -46px rgba(16,24,40,.4);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);font:14px/1.7 var(--font);-webkit-font-smoothing:antialiased;
+  background:radial-gradient(1100px 460px at 8% -8%,#e4ecff 0%,transparent 60%),radial-gradient(900px 440px at 98% -4%,#e6f5f1 0%,transparent 56%),var(--bg)}
+button{font-family:var(--font)}
+a{color:inherit;text-decoration:none}
+
+.report{max-width:1580px;margin:26px auto 64px;padding:0 20px}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--sh)}
+.cover{padding:42px 52px 30px;background:linear-gradient(180deg,#fbfcff 0%,#fff 100%);border-bottom:1px solid var(--line)}
+.eyebrow{font:10.5px/1 var(--mono);letter-spacing:.16em;color:var(--brand);text-transform:uppercase}
+.cover h1{margin:13px 0 0;font-size:30px;line-height:1.3;letter-spacing:-.02em;font-weight:700}
+.cover h1 em{font-style:normal;color:var(--brand)}
+.lede{max-width:1060px;margin:14px 0 0;color:var(--ink2);font-size:13.5px;line-height:1.85}
+.lede b{color:var(--ink)}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.meta-chip{font-size:11.5px;color:var(--ink2);border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px}
+.meta-chip b{color:var(--ink);font-weight:600}
+.sec{padding:34px 52px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
+.sec-no{font:10.5px/1 var(--mono);letter-spacing:.12em;color:var(--brand);padding-bottom:4px}
+.sec-head h2{margin:0;font-size:21px;letter-spacing:-.015em;font-weight:650}
+.sec-head p{margin:0 0 2px auto;font-size:11.5px;color:var(--ink3)}
+.sec-lede{max-width:1080px;margin:10px 0 22px;font-size:13px;line-height:1.8;color:var(--ink2)}
+.sec-lede b{color:var(--ink)}
+.foot{padding:18px 52px;font-size:11.5px;color:var(--ink3);background:#fbfcfe}
+
+/* ===== 原型台 ===== */
+.stagebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+.pg-tab{height:30px;padding:0 13px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink2);font-size:12px;cursor:pointer;transition:.16s}
+.pg-tab:hover{color:var(--ink);border-color:var(--line2)}
+.pg-tab.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.stagebar .sp{flex:1}
+.stagebar .hint{font-size:11px;color:var(--ink3);display:inline-flex;align-items:center;gap:5px}
+.stagebar .hint i{width:6px;height:6px;border-radius:50%;background:var(--brand);display:inline-block}
+.tglbtn{height:30px;padding:0 11px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink2);font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.tglbtn:hover{border-color:var(--line2);color:var(--ink)}
+.tglbtn svg{width:14px;height:14px}
+.stagewrap{overflow:hidden;border:1px solid var(--line2);border-radius:16px;background:#e9edf4;box-shadow:0 30px 70px -42px rgba(16,24,40,.35)}
+.stage{width:1440px;height:880px;transform-origin:top left;display:flex;position:relative;overflow:hidden;
+  --a-canvas:#f4f6fb;--a-shell:#ffffff;--a-surface:#ffffff;--a-s2:#f7f9fd;--a-s3:#edf1f8;--a-s4:#e5ebf4;
+  --a-line:#e5e9f1;--a-line2:#d6dde8;--a-ink:#131922;--a-ink2:#4b5566;--a-ink3:#8a94a6;
+  --a-brand:#2e6be6;--a-brand2:#1f57cf;--a-brandw:#eaf1ff;--a-brandb:#cfdcfb;
+  --a-teal:#0f9d8f;--a-amber:#b7791f;--a-red:#d92d20;--a-violet:#7c3aed;
+  --a-sh1:0 1px 2px rgba(16,24,40,.06);--a-sh2:0 12px 30px -16px rgba(16,24,40,.24);
+  background:var(--a-canvas);color:var(--a-ink);font-size:13px}
+.stage.dark{--a-canvas:#0e1116;--a-shell:#151a21;--a-surface:#1a212a;--a-s2:#1f2731;--a-s3:#252e39;--a-s4:#2c3743;
+  --a-line:#2a3340;--a-line2:#3a4655;--a-ink:#e9edf3;--a-ink2:#a6b1c0;--a-ink3:#6e7a8b;
+  --a-brand:#6b96f5;--a-brand2:#8aabf8;--a-brandw:#1b2740;--a-brandb:#2b3d5e;
+  --a-teal:#37b7a8;--a-amber:#d9a441;--a-red:#f2756c;--a-violet:#a78bfa;
+  --a-sh1:0 1px 2px rgba(0,0,0,.4);--a-sh2:0 14px 34px -18px rgba(0,0,0,.6)}
+.stage *{box-sizing:border-box}
+.stage button{font-family:var(--font)}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+
+/* ===== 壳层（与 2.0 一致） ===== */
+.rail{width:60px;flex:none;background:var(--a-shell);border-right:1px solid var(--a-line);display:flex;flex-direction:column;align-items:center;padding:12px 0 10px;gap:2px;z-index:3}
+.logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;margin-bottom:12px;box-shadow:0 8px 16px -9px rgba(37,99,235,.8);cursor:pointer}
+.rbtn{width:40px;height:40px;border:0;background:transparent;border-radius:11px;color:var(--a-ink3);display:grid;place-items:center;cursor:pointer;position:relative;transition:.15s}
+.rbtn:hover{background:var(--a-s3);color:var(--a-ink)}
+.rbtn.on{background:var(--a-brandw);color:var(--a-brand)}
+.rbtn.on::before{content:'';position:absolute;left:-10px;top:11px;bottom:11px;width:3px;border-radius:0 3px 3px 0;background:var(--a-brand)}
+.rbtn .lockbadge{position:absolute;right:6px;bottom:6px;width:12px;height:12px;border-radius:50%;background:var(--a-s4);color:var(--a-ink3);display:grid;place-items:center}
+.rbtn .lockbadge .ic{width:8px;height:8px;stroke-width:2.2}
+.rsp{flex:1}
+.rsep{width:22px;height:1px;background:var(--a-line);margin:6px 0}
+.ravatar{width:30px;height:30px;border-radius:50%;border:1px solid var(--a-line2);background:linear-gradient(145deg,#eef3ff,#dfe9ff);color:#1f57cf;font-size:11px;font-weight:700;display:grid;place-items:center;margin-top:8px;cursor:pointer}
+.stage.dark .ravatar{background:linear-gradient(145deg,#1b2740,#22304d);color:#a9c1f8}
+.ravatar.guest{background:var(--a-s3);color:var(--a-ink2);border-style:dashed;font-size:0}
+.ravatar .ic{width:15px;height:15px}
+
+.navi{width:264px;flex:none;background:var(--a-shell);border-right:1px solid var(--a-line);display:flex;flex-direction:column;overflow:hidden;z-index:2}
+.nv-top{padding:12px 12px 8px;display:flex;flex-direction:column;gap:6px}
+.nv-new{height:34px;border-radius:9px;border:1px solid var(--a-brandb);background:var(--a-brandw);color:var(--a-brand);font-size:12.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.nv-search{height:32px;border-radius:9px;border:1px solid var(--a-line);background:var(--a-s2);color:var(--a-ink3);font-size:12px;display:flex;align-items:center;gap:7px;padding:0 9px;cursor:pointer}
+.nv-search kbd{margin-left:auto;font:10.5px var(--mono);border:1px solid var(--a-line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--a-ink3);background:var(--a-surface)}
+.nv-scroll{flex:1;overflow-y:auto;padding:4px 10px 12px}
+.nv-grp{margin-top:12px}.nv-grp:first-child{margin-top:2px}
+.nv-lab{font-size:10.5px;font-weight:600;letter-spacing:.06em;color:var(--a-ink3);padding:0 8px 5px}
+.nv{display:flex;align-items:center;gap:9px;height:33px;padding:0 9px;border-radius:8px;color:var(--a-ink2);font-size:12.8px;cursor:pointer;transition:.14s;position:relative}
+.nv:hover{background:var(--a-s3);color:var(--a-ink)}
+.nv.on{background:var(--a-brandw);color:var(--a-brand);font-weight:600}
+.nv .ic{width:15px;height:15px;color:currentColor;opacity:.9}
+.nv .cnt{margin-left:auto;font:10.5px var(--mono);background:var(--a-s4);color:var(--a-ink2);border-radius:999px;padding:0 6px;height:17px;display:flex;align-items:center}
+.nv.on .cnt{background:var(--a-brandb);color:var(--a-brand)}
+.nv-foot{border-top:1px solid var(--a-line);padding:8px 10px;display:flex;align-items:center;gap:8px}
+.nv-foot .me{flex:1;display:flex;align-items:center;gap:8px;font-size:12.2px;color:var(--a-ink2);cursor:pointer;min-width:0}
+.nv-foot .me b{font-weight:600;color:var(--a-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nv-foot .av{width:24px;height:24px;border-radius:50%;background:linear-gradient(145deg,#eef3ff,#dfe9ff);color:#1f57cf;font-size:10px;font-weight:700;display:grid;place-items:center;flex:none}
+.nv-foot .guestline{flex:1;display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--a-ink3);min-width:0}
+.nv-foot .guestline .ic{width:14px;height:14px}
+.nv-foot .minilogin{height:24px;padding:0 9px;border:0;border-radius:7px;background:var(--a-brand);color:#fff;font-size:11px;font-weight:600;cursor:pointer}
+.ibtn{width:26px;height:26px;border:0;background:transparent;border-radius:7px;color:var(--a-ink3);display:grid;place-items:center;cursor:pointer}
+.ibtn:hover{background:var(--a-s3);color:var(--a-ink)}
+.nv-sess{display:flex;align-items:center;gap:7px;height:30px;padding:0 9px;border-radius:8px;font-size:12px;color:var(--a-ink2);cursor:pointer;transition:.14s}
+.nv-sess:hover{background:var(--a-s3)}
+.nv-sess .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nv-sess.locked{color:var(--a-ink3)}
+.nv-sess.locked .t{filter:none}
+.nv-sess .lk{width:13px;height:13px;color:var(--a-ink3);flex:none}
+.nv-sess.locked:hover{background:var(--a-brandw);color:var(--a-brand)}
+.nv-sess.locked:hover .lk{color:var(--a-brand)}
+.nv-sess .run{width:5px;height:5px;border-radius:50%;background:var(--a-teal);flex:none}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.ph{height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid var(--a-line);background:var(--a-shell);z-index:1}
+.ph h1{margin:0;font-size:15.5px;font-weight:650;letter-spacing:-.01em;white-space:nowrap}
+.ph .sub{font-size:11.5px;color:var(--a-ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph .sp{flex:1}
+.hbtn{height:30px;padding:0 11px;border:1px solid var(--a-line);border-radius:8px;background:var(--a-surface);color:var(--a-ink2);font-size:12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.hbtn:hover{border-color:var(--a-line2);color:var(--a-ink);background:var(--a-s2)}
+.hbtn.pri{background:var(--a-brand);border-color:var(--a-brand);color:#fff;font-weight:600}
+.hbtn.pri:hover{background:var(--a-brand2);border-color:var(--a-brand2);color:#fff}
+.hbtn.ghost{border-color:transparent;background:transparent}
+.hbtn .ic{width:14px;height:14px}
+.hbtn:disabled{opacity:.5;cursor:not-allowed}
+.body{flex:1;min-height:0;display:flex;overflow:hidden}
+
+/* ===== 状态切换：只显隐，不搬 DOM ===== */
+.stage:not([data-state="success"]) .for-success{display:none !important}
+.stage[data-state="success"] .for-guest{display:none !important}
+.stage:not([data-state="init"]) .for-init{display:none !important}
+.stage[data-state="init"] .for-visitor{display:none !important}
+.stage[data-state="init"] .for-success{display:none !important}
+.stage:not([data-state="focus"]) .only-focus{display:none !important}
+.stage:not([data-state="loading"]) .only-loading{display:none !important}
+.stage[data-state="loading"] .hide-loading{display:none !important}
+.stage:not([data-state="guest"]):not([data-state="focus"]):not([data-state="loading"]) .for-visitor{display:none !important}
+
+/* ===== 访客态：聊天列 ===== */
+.chatcol{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--a-canvas)}
+.thread{flex:1;overflow:hidden;padding:18px 0 0}
+.thread.for-guest{display:flex;align-items:center;justify-content:center;padding:0}
+.msgs{width:100%;max-width:900px;margin:0 auto;padding:0 24px;display:flex;flex-direction:column;gap:16px}
+
+.welcome{max-width:680px;margin:0 auto;padding:0 24px;text-align:center}
+.welcome .wmark{width:52px;height:52px;border-radius:15px;margin:0 auto 16px;background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;display:grid;place-items:center;font-size:22px;font-weight:700;box-shadow:0 14px 28px -14px rgba(37,99,235,.7);position:relative}
+.welcome .wmark::after{content:'';position:absolute;inset:-7px;border-radius:20px;border:1px solid var(--a-brandb);opacity:.9}
+.welcome h2{margin:0 0 7px;font-size:22px;font-weight:680;letter-spacing:-.015em}
+.welcome p{margin:0 auto;max-width:460px;font-size:12.8px;line-height:1.8;color:var(--a-ink2)}
+.welcome .guestpill{display:inline-flex;align-items:center;gap:5px;margin-top:13px;height:24px;padding:0 11px;border-radius:999px;background:var(--a-surface);border:1px solid var(--a-line);font-size:11px;color:var(--a-ink2)}
+.welcome .guestpill .ic{width:12px;height:12px;color:var(--a-brand)}
+.welcome .guestpill b{color:var(--a-ink);font-weight:600}
+
+.starter{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
+.starter .sc{border:1px solid var(--a-line);border-radius:12px;background:var(--a-surface);padding:12px 13px;text-align:left;cursor:pointer;transition:.16s;display:flex;flex-direction:column;gap:7px}
+.starter .sc:hover{border-color:var(--a-brandb);box-shadow:var(--a-sh2);transform:translateY(-1px)}
+.starter .sc .ic{width:15px;height:15px;color:var(--a-brand)}
+.starter .sc b{font-size:12.3px;font-weight:600;line-height:1.45;color:var(--a-ink)}
+.starter .sc span{font-size:10.8px;line-height:1.6;color:var(--a-ink3)}
+
+.featstrip{display:flex;justify-content:center;gap:18px;margin-top:20px;font-size:11px;color:var(--a-ink3)}
+.featstrip .f{display:inline-flex;align-items:center;gap:5px}
+.featstrip .f .ic{width:13px;height:13px;color:var(--a-ink3)}
+
+.composer{flex:none;padding:10px 24px 14px}
+.comp{width:100%;max-width:900px;margin:0 auto;border:1px solid var(--a-line2);border-radius:14px;background:var(--a-surface);box-shadow:var(--a-sh2);padding:10px 12px;position:relative;transition:border-color .16s, box-shadow .16s}
+.comp .ph1{font-size:12.5px;color:var(--a-ink3);min-height:22px;display:flex;align-items:center;gap:6px}
+.comp .ph1 .ic{width:13px;height:13px}
+.comp .row{display:flex;align-items:center;gap:6px;margin-top:8px}
+.comp .row .sp{flex:1}
+.comp .row .tip{font-size:10.5px;color:var(--a-ink3)}
+.snd{width:30px;height:30px;border-radius:9px;background:var(--a-brand);color:#fff;display:grid;place-items:center;border:0;cursor:pointer}
+.comp.guest{cursor:pointer}
+.comp.guest:hover{border-color:var(--a-brandb);box-shadow:0 0 0 3px var(--a-brandw), var(--a-sh2)}
+.comp.guest .snd{background:var(--a-s4);color:var(--a-ink3)}
+.comp .callout{display:none}
+.stage[data-state="focus"] .comp{position:relative}
+.stage[data-state="focus"] .comp .callout{display:flex;align-items:center;gap:8px;margin:-2px 0 8px;padding:7px 10px;border-radius:9px;background:var(--a-brandw);border:1px solid var(--a-brandb);color:var(--a-brand);font-size:11.5px;font-weight:500}
+.stage[data-state="focus"] .comp .callout .ic{width:14px;height:14px}
+.stage[data-state="focus"] .comp .callout .sp{flex:1}
+.stage[data-state="focus"] .comp .callout .go{border:0;background:transparent;color:var(--a-brand);font-size:11.5px;font-weight:650;cursor:pointer;display:inline-flex;align-items:center;gap:3px;padding:0}
+.stage[data-state="loading"] .comp .callout{display:flex;align-items:center;gap:8px;margin:-2px 0 8px;padding:7px 10px;border-radius:9px;background:var(--a-s2);border:1px solid var(--a-line);color:var(--a-ink2);font-size:11.5px}
+
+/* ===== 访客态：右侧坞登录面板 ===== */
+.dock{width:368px;flex:none;border-left:1px solid var(--a-line);background:var(--a-shell);display:flex;flex-direction:column;position:relative;overflow:hidden}
+.dock-head{height:46px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--a-line);font-size:12px;color:var(--a-ink2)}
+.dock-head .dseg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--a-line);border-radius:9px;background:var(--a-s2)}
+.dock-head .sp{flex:1}
+.dock-head .hint{font-size:11px;color:var(--a-ink3)}
+.dock-b{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:9px}
+
+.loginpane{flex:1;display:flex;flex-direction:column;overflow-y:auto;position:relative}
+.loginpane .waves{position:absolute;left:0;right:0;top:0;height:110px;width:100%;pointer-events:none;opacity:.55}
+.loginpane .waves path{fill:none;stroke:var(--a-brandb);stroke-width:1.2}
+.stage.dark .loginpane .waves path{stroke:var(--a-brandb);opacity:.8}
+.login-body{padding:20px 22px 16px;position:relative;z-index:1;display:flex;flex-direction:column;min-height:100%}
+.lg-brand{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.lg-brand .lg-logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;display:grid;place-items:center;font-size:15px;font-weight:700;box-shadow:0 8px 16px -9px rgba(37,99,235,.7);flex:none}
+.lg-brand .nm{font-size:13.5px;font-weight:680;line-height:1.3}
+.lg-brand .sl{font-size:10.5px;color:var(--a-ink3);line-height:1.4}
+.lg-title{font-size:19px;font-weight:680;letter-spacing:-.015em;margin:0 0 4px}
+.lg-sub{margin:0 0 16px;font-size:11.8px;color:var(--a-ink3);line-height:1.6}
+.lg-sub b{color:var(--a-ink2);font-weight:500}
+.lg-field{margin-bottom:12px}
+.lg-field label{display:flex;align-items:center;justify-content:space-between;font-size:11.8px;font-weight:600;color:var(--a-ink2);margin-bottom:5px}
+.lg-field label a{font-weight:400;font-size:10.8px;color:var(--a-ink3)}
+.lg-field label a:hover{color:var(--a-brand)}
+.lg-inp{position:relative;display:flex;align-items:center}
+.lg-inp input{width:100%;height:36px;border:1px solid var(--a-line2);border-radius:9px;background:var(--a-surface);color:var(--a-ink);font:12.8px var(--font);padding:0 11px;outline:none;transition:border-color .15s, box-shadow .15s}
+.lg-inp input::placeholder{color:var(--a-ink3)}
+.lg-inp input:focus{border-color:var(--a-brand);box-shadow:0 0 0 3px var(--a-brandw)}
+.lg-inp input[disabled]{background:var(--a-s2);color:var(--a-ink2);cursor:not-allowed}
+.lg-inp .eye{position:absolute;right:4px;width:28px;height:28px;border:0;background:transparent;border-radius:7px;color:var(--a-ink3);display:grid;place-items:center;cursor:pointer}
+.lg-inp .eye:hover{background:var(--a-s3);color:var(--a-ink)}
+.lg-inp input.has-eye{padding-right:36px}
+.stage[data-state="focus"] .lg-inp.invalid input{border-color:var(--a-red);box-shadow:0 0 0 3px rgba(217,45,32,.1)}
+.stage[data-state="focus"] .lg-inp.focusring input{border-color:var(--a-brand);box-shadow:0 0 0 3px var(--a-brandw)}
+.lg-err{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:11px;color:var(--a-red);line-height:1.45}
+.lg-err .ic{width:12px;height:12px}
+.lg-btn{width:100%;height:38px;border:0;border-radius:10px;background:var(--a-brand);color:#fff;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:.15s;margin-top:2px}
+.lg-btn:hover{background:var(--a-brand2)}
+.lg-btn:disabled{opacity:.75;cursor:not-allowed}
+.lg-btn .spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lg-or{display:flex;align-items:center;gap:10px;margin:14px 0;font-size:10.5px;color:var(--a-ink3)}
+.lg-or::before,.lg-or::after{content:'';flex:1;height:1px;background:var(--a-line)}
+.lg-oidc{width:100%;height:36px;border:1px solid var(--a-line2);border-radius:9px;background:var(--a-surface);color:var(--a-ink2);font-size:12.3px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:.15s}
+.lg-oidc:hover{border-color:var(--a-brandb);color:var(--a-brand);background:var(--a-s2)}
+.lg-oidc:disabled{opacity:.55;cursor:not-allowed}
+.lg-oidc .ic{width:14px;height:14px}
+.lg-alt{margin-top:16px;padding-top:13px;border-top:1px solid var(--a-line);font-size:11.3px;color:var(--a-ink3);line-height:1.8;text-align:center}
+.lg-alt a{color:var(--a-brand);font-weight:500}
+.lg-alt a:hover{text-decoration:underline}
+.lg-alt .sep{margin:0 6px;color:var(--a-line2)}
+.lg-note{margin-top:auto;padding-top:14px;font-size:10.5px;color:var(--a-ink3);line-height:1.6;display:flex;align-items:flex-start;gap:5px}
+.lg-note .ic{width:12px;height:12px;margin-top:2px;flex:none}
+.stage[data-state="focus"] .loginpane::after{content:'';position:absolute;inset:0;border:2px solid var(--a-brand);border-radius:0;pointer-events:none;opacity:0}
+.stage[data-state="focus"] .login-body .lg-title{color:var(--a-brand)}
+
+/* 初始化管理员（同一坞位换表） */
+.init-hint{display:flex;align-items:flex-start;gap:7px;padding:9px 11px;border-radius:9px;background:var(--a-s2);border:1px solid var(--a-line);font-size:11px;color:var(--a-ink2);line-height:1.65;margin-bottom:14px}
+.init-hint .ic{width:13px;height:13px;color:var(--a-amber);margin-top:2px;flex:none}
+.lg-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* 登录成功：坞位恢复为「来源 / 过程 / 文件 / 团队」 */
+.dock-tabs{height:46px;flex:none;display:flex;align-items:center;gap:4px;padding:0 10px;border-bottom:1px solid var(--a-line)}
+.dseg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--a-line);border-radius:9px;background:var(--a-s2)}
+.dseg button{height:25px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--a-ink2);font-size:11.5px;cursor:pointer}
+.dseg button.on{background:var(--a-surface);color:var(--a-brand);font-weight:600;box-shadow:var(--a-sh1)}
+.src{border:1px solid var(--a-line);border-radius:10px;padding:10px 11px;background:var(--a-surface)}
+.src .t{font-size:11.8px;font-weight:600;margin-bottom:3px;line-height:1.5}
+.src .m{font-size:10.5px;color:var(--a-ink3)}
+.src .s{margin-top:6px;font-size:10.5px;color:var(--a-brand);font-weight:600}
+.todo{display:flex;align-items:flex-start;gap:7px;font-size:12px;color:var(--a-ink2);padding:5px 0}
+.todo .bx{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--a-line2);flex:none;margin-top:3px;display:grid;place-items:center}
+.todo.done .bx{background:var(--a-teal);border-color:var(--a-teal);color:#fff}
+.todo.done .tx{color:var(--a-ink3);text-decoration:line-through}
+.card{background:var(--a-surface);border:1px solid var(--a-line);border-radius:12px}
+
+/* 登录成功：对话区 */
+.ubub{display:flex;justify-content:flex-end}
+.ubub .tx{max-width:600px;background:var(--a-brandw);border:1px solid var(--a-brandb);color:var(--a-ink);border-radius:12px 12px 3px 12px;padding:9px 13px;font-size:13px;line-height:1.7}
+.ans-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ans-h .ava{width:22px;height:22px;border-radius:7px;background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
+.ans-h .nm{font-size:12px;font-weight:600}
+.mchip{font-size:10.5px;color:var(--a-ink2);background:var(--a-surface);border:1px solid var(--a-line);border-radius:999px;padding:1px 8px}
+.ans-b{font-size:13.2px;line-height:1.85;color:var(--a-ink)}
+.ans-b p{margin:0 0 10px}
+.ans-b h4{margin:14px 0 7px;font-size:13.5px;font-weight:650}
+.ans-b ul{margin:0 0 10px;padding-left:19px}
+.ans-b li{margin-bottom:4px}
+.mdt{border:1px solid var(--a-line);border-radius:10px;overflow:hidden;background:var(--a-surface);margin:10px 0}
+.mdt table{width:100%;border-collapse:separate;border-spacing:0;font-size:11.8px}
+.mdt th{background:var(--a-s2);color:var(--a-ink2);font-weight:600;text-align:left;padding:7px 10px;border-bottom:1px solid var(--a-line)}
+.mdt td{padding:7px 10px;border-bottom:1px solid var(--a-s3);color:var(--a-ink2)}
+.mdt tr:last-child td{border-bottom:0}
+.clu{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--a-line);background:var(--a-surface);font-size:11.5px;color:var(--a-ink2);margin:2px 6px 2px 0}
+.clu .ok{color:var(--a-teal)}
+.bd{display:inline-flex;align-items:center;gap:5px;height:19px;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.bd .d{width:5px;height:5px;border-radius:50%;background:currentColor}
+.bd.ok{background:#eaf7f0;color:#0b7d5c;border-color:#c6ecdb}
+.bd.mu{background:var(--a-s3);color:var(--a-ink2);border-color:var(--a-line)}
+.bd.in{background:var(--a-brandw);color:var(--a-brand);border-color:var(--a-brandb)}
+
+/* 成功提示 Toast（舞台顶部居中，不遮操作） */
+.toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:9px;padding:9px 14px;border-radius:11px;background:var(--a-ink);color:var(--a-shell);font-size:12px;box-shadow:var(--a-sh2);animation:toastin .28s ease}
+.stage.dark .toast{background:var(--a-surface);color:var(--a-ink);border:1px solid var(--a-line2)}
+.toast .tk{width:17px;height:17px;border-radius:50%;background:var(--a-teal);color:#fff;display:grid;place-items:center;flex:none}
+.toast .tk .ic{width:10px;height:10px;stroke-width:2.4}
+.toast b{font-weight:600}
+.toast span{opacity:.72}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* ===== 移动端 stage ===== */
+.mobilewrap{display:none;overflow:hidden;border:1px solid var(--line2);border-radius:16px;background:#e9edf4;padding:26px 0;box-shadow:0 30px 70px -42px rgba(16,24,40,.35)}
+.mobilewrap.on{display:block}
+.phone{width:390px;height:844px;margin:0 auto;border-radius:38px;overflow:hidden;border:8px solid #10151d;background:#f4f6fb;position:relative;transform-origin:top center;
+  --a-canvas:#f4f6fb;--a-shell:#ffffff;--a-surface:#ffffff;--a-s2:#f7f9fd;--a-s3:#edf1f8;--a-s4:#e5ebf4;
+  --a-line:#e5e9f1;--a-line2:#d6dde8;--a-ink:#131922;--a-ink2:#4b5566;--a-ink3:#8a94a6;
+  --a-brand:#2e6be6;--a-brand2:#1f57cf;--a-brandw:#eaf1ff;--a-brandb:#cfdcfb;
+  --a-teal:#0f9d8f;--a-red:#d92d20;--a-sh2:0 12px 30px -16px rgba(16,24,40,.24)}
+.phone.dark{--a-canvas:#0e1116;--a-shell:#151a21;--a-surface:#1a212a;--a-s2:#1f2731;--a-s3:#252e39;--a-s4:#2c3743;
+  --a-line:#2a3340;--a-line2:#3a4655;--a-ink:#e9edf3;--a-ink2:#a6b1c0;--a-ink3:#6e7a8b;
+  --a-brand:#6b96f5;--a-brand2:#8aabf8;--a-brandw:#1b2740;--a-brandb:#2b3d5e;--a-teal:#37b7a8;background:#0e1116}
+.phone *{box-sizing:border-box}
+.m-top{height:52px;display:flex;align-items:center;gap:9px;padding:0 14px;border-bottom:1px solid var(--a-line);background:var(--a-shell)}
+.m-top .logo{width:28px;height:28px;border-radius:9px;font-size:13px;margin:0;box-shadow:none}
+.m-top b{font-size:14px;font-weight:650}
+.m-top .sp{flex:1}
+.m-chat{position:relative;height:calc(100% - 52px);display:flex;flex-direction:column;overflow:hidden;background:var(--a-canvas)}
+.m-welcome{padding:44px 22px 0;text-align:center}
+.m-welcome .wmark{width:46px;height:46px;border-radius:14px;margin:0 auto 13px;background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;display:grid;place-items:center;font-size:20px;font-weight:700}
+.m-welcome h2{margin:0 0 6px;font-size:19px;font-weight:680}
+.m-welcome p{margin:0;font-size:12px;color:var(--a-ink2);line-height:1.75}
+.m-starters{display:flex;flex-direction:column;gap:8px;padding:18px 16px 0}
+.m-starters .sc{border:1px solid var(--a-line);border-radius:11px;background:var(--a-surface);padding:10px 12px;font-size:12px;color:var(--a-ink2);display:flex;align-items:center;gap:8px}
+.m-starters .sc .ic{width:14px;height:14px;color:var(--a-brand)}
+.m-comp{position:absolute;left:12px;right:12px;bottom:16px}
+.m-comp .comp{max-width:none;border-radius:14px;background:var(--a-surface)}
+.m-sheet{position:absolute;left:0;right:0;bottom:0;z-index:20;background:var(--a-shell);border-radius:20px 20px 0 0;border-top:1px solid var(--a-line);box-shadow:0 -18px 44px -24px rgba(16,24,40,.45);padding:8px 20px 20px;animation:sheetin .3s ease}
+@keyframes sheetin{from{transform:translateY(24px);opacity:.6}to{transform:translateY(0);opacity:1}}
+.m-sheet .grab{width:36px;height:4px;border-radius:2px;background:var(--a-line2);margin:0 auto 12px}
+.m-sheet .lg-brand{margin-bottom:12px}
+.m-sheet .lg-title{font-size:17px}
+.m-sheet .lg-sub{margin-bottom:13px;font-size:11.5px}
+.m-sheet .lg-inp input{height:38px}
+.m-sheet .lg-btn{height:40px}
+.m-sheet .lg-alt{margin-top:12px;padding-top:10px;font-size:11px}
+.m-sheet .lg-or{margin:11px 0}
+.m-sheet .lg-oidc{height:36px}
+.m-mask{position:absolute;inset:0;background:rgba(14,18,26,.34);z-index:15}
+.phone.dark .m-mask{background:rgba(0,0,0,.5)}
+
+/* ============================================================
+   文档区（与效果稿分离，沿用 2.0 文档排版）
+   ===== 问渠 · 主聊天界面集成登录 效果稿 ===== */
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.box{border:1px solid var(--line);border-radius:13px;padding:15px 17px;background:#fff}
+.box h3{margin:0 0 7px;font-size:13px;font-weight:650}
+.box p{margin:0;font-size:12px;line-height:1.8;color:var(--ink2)}
+.box code{font:11px var(--mono);background:#f4f6fb;border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--ink2)}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:12px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.kv:last-of-type{border-bottom:0}
+.kv span{color:var(--ink2)}
+.kv b{font-weight:600}
+.pill{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:5px;font-size:10.5px;font-weight:600;background:var(--brandw);color:var(--brand);border:1px solid var(--brandb)}
+.pill.g{background:#eaf7f4;color:#0b7d72;border-color:#bfe8e1}
+.pill.a{background:#fdf5e6;color:#96620f;border-color:#f0dfb6}
+.tbl{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}
+.tbl th{text-align:left;font-weight:600;color:var(--ink3);font-size:11px;padding:8px 10px;background:#f7f9fd;border-bottom:1px solid var(--line)}
+.tbl td{padding:9px 10px;border-bottom:1px solid #eef1f6;color:var(--ink2);vertical-align:top;line-height:1.7}
+.tbl td b{color:var(--ink);font-weight:600}
+.tbl tr:last-child td{border-bottom:0}
+.flowline{display:flex;align-items:stretch;gap:0;margin-top:6px;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#fff}
+.flowline .step{flex:1;padding:13px 15px;border-right:1px solid var(--line);position:relative}
+.flowline .step:last-child{border-right:0}
+.flowline .step .no{font:10.5px var(--mono);color:var(--brand);letter-spacing:.08em}
+.flowline .step b{display:block;font-size:12.5px;margin:4px 0 4px}
+.flowline .step span{font-size:11.3px;color:var(--ink2);line-height:1.7;display:block}
+.flowline .step.on{background:linear-gradient(180deg,#fbfdff,#fff)}
+.note{font-size:11.5px;color:var(--ink3);line-height:1.8;margin-top:10px}
+@media (max-width:900px){.cols3,.cols2{grid-template-columns:1fr}.cover,.sec,.foot{padding-left:22px;padding-right:22px}}
+</style>
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true">
+<defs>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01M9.5 16.5h5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h7M8 11h7"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/><path d="M9 20v-6h6v6"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10.5 20a2 2 0 0 0 3 0"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.5a3 3 0 0 1 0 5.8M17.5 20a6 6 0 0 0-2-4.5"/></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M17 17l2-2M14 14l2-2"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/></symbol>
+<symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 12.5L12 20.5a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L10 18a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M4 20l17-8L4 4l3 8z"/><path d="M7 12h14"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-fold" viewBox="0 0 24 24"><path d="M3 5h18M3 19h18M10 9l-3 3 3 3"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.7A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.2 4M6.6 7.2C3.9 9 2.5 12 2.5 12S6 18.5 12 18.5c1.2 0 2.3-.2 3.3-.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v5M12 17h.01"/></symbol>
+</defs>
+</svg>
+
+<div class="report">
+<div class="sheet">
+
+  <!-- ================= 封面 ================= -->
+  <div class="cover">
+    <div class="eyebrow">WenQu · Login in Workbench</div>
+    <h1>不用先登录：把登录<em>装进问答工作台</em>的右侧坞</h1>
+    <p class="lede">
+      现状是「未登录 → 整页跳转 /login → 登录后跳回」：用户先要离开产品，才能进入产品。本稿把登录<b>收进主聊天界面</b>——
+      未登录访客直接落在 2.0 问答工作台上，看到的是真实壳层与欢迎页；<b>右侧 368px 上下文坞的同一位子</b>承载登录面板。
+      输入框、锁定会话、受限操作都只做一件事：把注意力送到右侧登录面板并聚焦到第一个空字段。登录成功<b>不刷新、不跳页</b>，
+      同一屏内解锁会话、切换为来源坞。原有 /login 页面退役，仅保留 OIDC 回调与申请开通等公开页。
+    </p>
+    <div class="meta-row">
+      <span class="meta-chip">基准分辨率 <b>1440 × 880</b></span>
+      <span class="meta-chip">移动端 <b>390 × 844 底部抽屉</b></span>
+      <span class="meta-chip">明暗双主题 <b>同源 token</b></span>
+      <span class="meta-chip">登录坞与来源坞 <b>同宽 368px · 同位互换</b></span>
+      <span class="meta-chip">改造范围 <b>仅设计稿，未改代码</b></span>
+    </div>
+  </div>
+
+  <!-- ================= 01 效果稿 ================= -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-no">01</span><h2>效果稿与可交互状态</h2><p>点标签切状态 · 点输入框 / 锁定会话 / 登录按钮走完整流程</p></div>
+    <p class="sec-lede">
+      同一副壳层承载 6 个状态：<b>访客首屏 → 尝试发送（触发登录） → 登录中 → 登录成功（无缝解锁）</b>，另附<b>首次初始化管理员</b>与<b>移动端底部抽屉</b>。
+      右侧坞在整段流程里只换内容、不换占位，所以对话正文区始终可见——这是「集成在主聊天界面」与「弹个全屏登录页」的差别。
+    </p>
+
+    <div class="stagebar">
+      <button class="pg-tab on" data-state="guest">① 访客首屏</button>
+      <button class="pg-tab" data-state="focus">② 尝试发送</button>
+      <button class="pg-tab" data-state="loading">③ 登录中</button>
+      <button class="pg-tab" data-state="success">④ 登录成功</button>
+      <button class="pg-tab" data-state="init">⑤ 初始化管理员</button>
+      <button class="pg-tab" data-state="mobile">⑥ 移动端</button>
+      <span class="sp"></span>
+      <span class="hint"><i></i>可交互：点输入框或「登录」→ 走完登录流程；登录成功后点头像→再次退出</span>
+      <button class="tglbtn" id="themeBtn"><svg class="ic"><use href="#i-moon"/></svg>切到深色</button>
+    </div>
+
+    <div class="stagewrap" id="stagewrap">
+    <div class="stage" id="stage" data-state="guest">
+
+      <!-- 图标轨 -->
+      <div class="rail">
+        <div class="logo">渠</div>
+        <button class="rbtn on" title="问答"><svg class="ic"><use href="#i-chat"/></svg></button>
+        <button class="rbtn" title="智能体"><svg class="ic"><use href="#i-bot"/></svg><span class="lockbadge for-guest"><svg class="ic"><use href="#i-lock"/></svg></span></button>
+        <button class="rbtn" title="知识库"><svg class="ic"><use href="#i-book"/></svg><span class="lockbadge for-guest"><svg class="ic"><use href="#i-lock"/></svg></span></button>
+        <button class="rbtn" title="我的产物"><svg class="ic"><use href="#i-box"/></svg><span class="lockbadge for-guest"><svg class="ic"><use href="#i-lock"/></svg></span></button>
+        <button class="rbtn" title="市场"><svg class="ic"><use href="#i-store"/></svg><span class="lockbadge for-guest"><svg class="ic"><use href="#i-lock"/></svg></span></button>
+        <button class="rbtn" title="使用统计"><svg class="ic"><use href="#i-chart"/></svg><span class="lockbadge for-guest"><svg class="ic"><use href="#i-lock"/></svg></span></button>
+        <div class="rsp"></div>
+        <button class="rbtn" title="通知"><svg class="ic"><use href="#i-bell"/></svg><span class="lockbadge for-guest"><svg class="ic"><use href="#i-lock"/></svg></span></button>
+        <div class="rsep"></div>
+        <button class="rbtn" title="登录后进入系统设置"><svg class="ic"><use href="#i-set"/></svg><span class="lockbadge for-guest"><svg class="ic"><use href="#i-lock"/></svg></span></button>
+        <div class="ravatar guest for-guest" title="登录" data-action="to-focus"><svg class="ic"><use href="#i-user"/></svg></div>
+        <div class="ravatar for-success" title="何嘉树 · 点击退出登录（演示）" data-action="logout">何</div>
+      </div>
+
+      <!-- 导航面板 -->
+      <div class="navi">
+        <div class="nv-top">
+          <button class="nv-new" data-action="to-focus"><svg class="ic"><use href="#i-plus"/></svg>新建对话</button>
+          <div class="nv-search" data-action="to-focus"><svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg>搜索会话与页面<kbd>⌘K</kbd></div>
+        </div>
+        <div class="nv-scroll">
+          <div class="nv-grp">
+            <div class="nv-lab">工作台</div>
+            <div class="nv on"><svg class="ic"><use href="#i-chat"/></svg>问答工作台</div>
+            <div class="nv" data-action="to-focus"><svg class="ic"><use href="#i-box"/></svg>我的产物<span class="cnt for-success">128</span></div>
+            <div class="nv" data-action="to-focus"><svg class="ic"><use href="#i-layers"/></svg>工作区</div>
+          </div>
+          <div class="nv-grp">
+            <div class="nv-lab">能力</div>
+            <div class="nv" data-action="to-focus"><svg class="ic"><use href="#i-bot"/></svg>智能体中心<span class="cnt for-success">12</span></div>
+            <div class="nv" data-action="to-focus"><svg class="ic"><use href="#i-book"/></svg>知识库<span class="cnt for-success">6</span></div>
+            <div class="nv" data-action="to-focus"><svg class="ic"><use href="#i-store"/></svg>市场</div>
+          </div>
+          <div class="nv-grp">
+            <div class="nv-lab">协作</div>
+            <div class="nv" data-action="to-focus"><svg class="ic"><use href="#i-bell"/></svg>通知中心</div>
+            <div class="nv" data-action="to-focus"><svg class="ic"><use href="#i-users"/></svg>成员管理</div>
+            <div class="nv" data-action="to-focus"><svg class="ic"><use href="#i-building"/></svg>租户与开通</div>
+          </div>
+          <div class="nv-grp">
+            <div class="nv-lab">最近会话</div>
+            <div class="nv-sess locked for-guest" data-action="to-focus"><span class="t">Q4 差旅制度怎么报销</span><svg class="ic lk"><use href="#i-lock"/></svg></div>
+            <div class="nv-sess locked for-guest" data-action="to-focus"><span class="t">合同违约金上限核对</span><svg class="ic lk"><use href="#i-lock"/></svg></div>
+            <div class="nv-sess locked for-guest" data-action="to-focus"><span class="t">把周报整理成表格</span><svg class="ic lk"><use href="#i-lock"/></svg></div>
+            <div class="nv-sess for-success"><span class="run"></span><span class="t">Q4 差旅制度怎么报销</span></div>
+            <div class="nv-sess for-success"><span class="t" style="padding-left:14px">合同违约金上限核对</span></div>
+            <div class="nv-sess for-success"><span class="t" style="padding-left:14px">把周报整理成表格</span></div>
+            <div class="nv-sess for-success"><span class="t" style="padding-left:14px">知识库召回偏低排查</span></div>
+          </div>
+        </div>
+        <div class="nv-foot">
+          <div class="guestline for-guest"><svg class="ic"><use href="#i-lock"/></svg><span>未登录 · 会话将保存在你的工作区</span></div>
+          <button class="minilogin for-guest" data-action="to-focus">登录</button>
+          <div class="me for-success"><span class="av">何</span><b>何嘉树</b></div>
+          <button class="ibtn for-success"><svg class="ic" style="width:15px;height:15px"><use href="#i-fold"/></svg></button>
+        </div>
+      </div>
+
+      <!-- 主区 -->
+      <div class="main">
+        <!-- 访客态页头 -->
+        <div class="ph for-guest">
+          <h1>新对话</h1>
+          <span class="sub">· 访客预览</span>
+          <span class="bd mu"><span class="d"></span>未登录</span>
+          <span class="sp"></span>
+          <button class="hbtn" data-action="to-focus"><svg class="ic"><use href="#i-spark"/></svg>深度思考</button>
+          <button class="hbtn" data-action="to-focus">制度问答官<svg class="ic" style="width:12px;height:12px"><use href="#i-chev"/></svg></button>
+          <button class="hbtn pri" data-action="to-focus">登录后分享</button>
+        </div>
+        <!-- 成功态页头 -->
+        <div class="ph for-success">
+          <h1>Q4 差旅制度怎么报销</h1>
+          <span class="sub">· 制度问答官 · 3 轮</span>
+          <span class="sp"></span>
+          <button class="hbtn"><svg class="ic"><use href="#i-spark"/></svg>深度思考</button>
+          <button class="hbtn">制度问答官<svg class="ic" style="width:12px;height:12px"><use href="#i-chev"/></svg></button>
+          <button class="hbtn pri">分享</button>
+          <button class="hbtn ghost"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+
+        <div class="body">
+          <div class="chatcol">
+            <!-- 访客态：欢迎 + 示例问题 -->
+            <div class="thread for-guest">
+              <div class="welcome">
+                <div class="wmark">渠</div>
+                <h2>你好，欢迎来到问渠</h2>
+                <p id="welcome-sub">登录后，提问、引用与产物都会保存在你的工作区，换设备也能继续。</p>
+                <span class="guestpill"><svg class="ic"><use href="#i-lock"/></svg>当前为<b>访客预览</b> · 登录后开启完整工作台</span>
+                <div class="starter">
+                  <button class="sc" data-action="to-focus">
+                    <svg class="ic"><use href="#i-book"/></svg>
+                    <b>Q4 差旅报销标准有哪些调整？</b>
+                    <span>从知识库 3 篇制度里对比 Q3 / Q4 口径</span>
+                  </button>
+                  <button class="sc" data-action="to-focus">
+                    <svg class="ic"><use href="#i-file"/></svg>
+                    <b>把这份周报整理成表格</b>
+                    <span>上传文件，产出可下载的 xlsx 产物</span>
+                  </button>
+                  <button class="sc" data-action="to-focus">
+                    <svg class="ic"><use href="#i-bot"/></svg>
+                    <b>让制度问答官帮我核对合同</b>
+                    <span>选智能体，按模板给出逐条意见</span>
+                  </button>
+                </div>
+                <div class="featstrip">
+                  <span class="f"><svg class="ic"><use href="#i-chat"/></svg>会话自动保存</span>
+                  <span class="f"><svg class="ic"><use href="#i-book"/></svg>回答标注出处</span>
+                  <span class="f"><svg class="ic"><use href="#i-box"/></svg>产物落盘可复用</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 成功态：真实会话 -->
+            <div class="thread for-success">
+              <div class="msgs">
+                <div class="ubub"><div class="tx">Q4 起差旅报销标准有没有调整？住宿和市内交通分别怎么算，超标部分要谁审批？</div></div>
+                <div class="ans">
+                  <div class="ans-h">
+                    <span class="ava">渠</span><span class="nm">制度问答官</span>
+                    <span class="mchip">DeepSeek-V4</span>
+                    <span class="mchip">已引用 3 篇</span>
+                    <span class="bd ok"><span class="d"></span>可信</span>
+                  </div>
+                  <div class="ans-b">
+                    <p>有调整。<b>Q4 起住宿费上限整体上调 8%</b>，市内交通改为「据实报销 + 单日封顶」，超标部分需<b>部门负责人 + 财务</b>两级审批。</p>
+                    <h4>一、住宿费</h4>
+                    <div class="mdt">
+                      <table>
+                        <tr><th>城市级别</th><th>Q3 上限</th><th>Q4 上限</th><th>变化</th></tr>
+                        <tr><td>一线（北上广深）</td><td>￥650</td><td><b>￥700</b></td><td>+7.7%</td></tr>
+                        <tr><td>新一线</td><td>￥480</td><td><b>￥520</b></td><td>+8.3%</td></tr>
+                        <tr><td>其他城市</td><td>￥380</td><td><b>￥410</b></td><td>+7.9%</td></tr>
+                      </table>
+                    </div>
+                    <h4>二、市内交通</h4>
+                    <ul>
+                      <li>据实报销，<b>单日封顶 ￥120</b>（原为按次 ￥60）</li>
+                      <li>网约车需附行程单，出租车需附发票</li>
+                      <li>超标部分：部门负责人审批 → 财务复核</li>
+                    </ul>
+                  </div>
+                  <div style="margin-top:6px">
+                    <span class="clu"><span class="ok"><svg class="ic" style="width:13px;height:13px"><use href="#i-check"/></svg></span>检索知识库 · 3 次查询</span>
+                    <span class="clu"><span class="ok"><svg class="ic" style="width:13px;height:13px"><use href="#i-check"/></svg></span>读取文档 · 2 份</span>
+                    <span class="clu"><svg class="ic" style="width:13px;height:13px"><use href="#i-file"/></svg>生成对照表 · xlsx</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 输入区：访客（可点击触发） -->
+            <div class="composer for-guest">
+              <div class="comp guest" id="guestComp" data-action="to-focus" role="button" tabindex="0" aria-label="登录后开始提问">
+                <div class="callout only-focus">
+                  <svg class="ic"><use href="#i-lock"/></svg>
+                  <span>登录后即可发送问题，并把对话保存在你的工作区</span>
+                  <span class="sp"></span>
+                  <button class="go" data-action="to-focus">去登录<svg class="ic" style="width:11px;height:11px"><use href="#i-chev"/></svg></button>
+                </div>
+                <div class="callout only-loading">
+                  <svg class="ic"><use href="#i-info"/></svg>
+                  <span>正在登录，成功后自动回到这里继续</span>
+                </div>
+                <div class="ph1"><svg class="ic"><use href="#i-lock"/></svg>登录后开始提问，或先看看左侧示例问题…</div>
+                <div class="row">
+                  <button class="ibtn" type="button"><svg class="ic"><use href="#i-clip"/></svg></button>
+                  <button class="ibtn" type="button"><svg class="ic"><use href="#i-spark"/></svg></button>
+                  <span class="sp"></span>
+                  <span class="tip">Enter 发送 · Shift+Enter 换行</span>
+                  <button class="snd" type="button" aria-label="发送"><svg class="ic" style="width:15px;height:15px"><use href="#i-send"/></svg></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 输入区：成功态 -->
+            <div class="composer for-success">
+              <div class="comp">
+                <div class="ph1">继续追问，或粘贴一段制度原文让我解读…</div>
+                <div class="row">
+                  <button class="ibtn"><svg class="ic"><use href="#i-clip"/></svg></button>
+                  <button class="ibtn"><svg class="ic"><use href="#i-spark"/></svg></button>
+                  <span class="sp"></span>
+                  <span style="font-size:10.5px;color:var(--a-ink3)">Enter 发送 · Shift+Enter 换行</span>
+                  <button class="snd"><svg class="ic" style="width:15px;height:15px"><use href="#i-send"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧坞：访客态 = 登录面板（含首次初始化） -->
+          <aside class="dock for-guest">
+            <!-- 登录 -->
+            <div class="loginpane for-visitor">
+              <svg class="waves" viewBox="0 0 368 110" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0,64 C52,48 90,76 140,66 C190,56 226,38 272,52 C312,64 342,70 368,64"/>
+                <path d="M0,82 C60,66 104,92 154,82 C204,72 238,56 286,68 C322,78 348,84 368,80"/>
+                <path d="M0,100 C66,88 112,108 162,100 C212,92 246,80 292,90 C326,98 350,102 368,100"/>
+              </svg>
+              <div class="dock-head">
+                <span>登录</span>
+                <span class="sp"></span>
+                <span class="hint">同一工作台 · 无需跳页</span>
+              </div>
+              <div class="login-body">
+                <div class="lg-brand">
+                  <div class="lg-logo">渠</div>
+                  <div>
+                    <div class="nm">问渠</div>
+                    <div class="sl">为有源头活水来</div>
+                  </div>
+                </div>
+                <h3 class="lg-title">登录问渠</h3>
+                <p class="lg-sub">登录后解开左侧会话，<b>当前页面的问题与设置会原样保留</b>。</p>
+
+                <form id="loginForm" novalidate>
+                  <div class="lg-field">
+                    <label for="lg-account">登录账号</label>
+                    <div class="lg-inp">
+                      <input id="lg-account" type="text" placeholder="请输入登录账号" autocomplete="username" value="hejiashu">
+                    </div>
+                  </div>
+                  <div class="lg-field">
+                    <label for="lg-password">密码 <a href="#" tabindex="-1" title="联系租户管理员重置">忘记密码？</a></label>
+                    <div class="lg-inp focusring" id="pwdWrap">
+                      <input id="lg-password" class="has-eye" type="password" placeholder="请输入密码" autocomplete="current-password" aria-describedby="pwdErr">
+                      <button type="button" class="eye" id="eyeBtn" aria-label="显示密码" title="显示 / 隐藏密码"><svg class="ic" style="width:15px;height:15px"><use href="#i-eye"/></svg></button>
+                    </div>
+                    <div class="lg-err only-focus" id="pwdErr" role="alert"><svg class="ic"><use href="#i-alert"/></svg>请输入密码</div>
+                  </div>
+                  <button class="lg-btn hide-loading" type="submit" id="loginBtn">登录</button>
+                  <button class="lg-btn only-loading" type="button" disabled><span class="spinner"></span>正在登录…</button>
+                </form>
+
+                <div class="lg-or hide-loading"><span>或</span></div>
+                <button class="lg-oidc hide-loading" type="button" data-action="to-focus">
+                  <svg class="ic"><use href="#i-shield"/></svg>使用 企业单点登录 登录
+                </button>
+
+                <div class="lg-alt">
+                  还没有独立工作区？<a href="#">申请开通</a><span class="sep">·</span><a href="#">查询进度</a><br>
+                  已在同一浏览器登录过？<a href="#" data-action="logout">回到访客预览</a>
+                </div>
+                <div class="lg-note"><svg class="ic"><use href="#i-info"/></svg><span>登录账号由你的工作区管理员分配；登录仅用于本工作区，不会暴露给第三方。</span></div>
+              </div>
+            </div>
+
+            <!-- 初始化管理员 -->
+            <div class="loginpane for-init">
+              <div class="dock-head">
+                <span>初始化</span>
+                <span class="sp"></span>
+                <span class="hint">首次使用</span>
+              </div>
+              <div class="login-body">
+                <div class="lg-brand">
+                  <div class="lg-logo">渠</div>
+                  <div>
+                    <div class="nm">问渠</div>
+                    <div class="sl">为有源头活水来</div>
+                  </div>
+                </div>
+                <h3 class="lg-title">初始化管理员</h3>
+                <p class="lg-sub">系统尚无可用账号，<b>创建第一个超级管理员</b>后即以此账号登录。</p>
+                <div class="init-hint"><svg class="ic"><use href="#i-alert"/></svg><span>登录账号创建后不可修改，密码至少 6 位。创建完成后同页解锁工作台。</span></div>
+                <form id="initForm" novalidate>
+                  <div class="lg-field">
+                    <label for="in-uid">登录账号</label>
+                    <div class="lg-inp"><input id="in-uid" type="text" placeholder="请输入登录账号" autocomplete="off" value="admin"></div>
+                  </div>
+                  <div class="lg-field">
+                    <label for="in-name">用户昵称</label>
+                    <div class="lg-inp"><input id="in-name" type="text" placeholder="显示昵称，如 管理员" autocomplete="off"></div>
+                  </div>
+                  <div class="lg-field">
+                    <label for="in-pwd">密码</label>
+                    <div class="lg-inp"><input id="in-pwd" type="password" placeholder="请输入密码" autocomplete="new-password"></div>
+                  </div>
+                  <div class="lg-field">
+                    <label for="in-pwd2">确认密码</label>
+                    <div class="lg-inp"><input id="in-pwd2" type="password" placeholder="再次输入密码" autocomplete="new-password"></div>
+                  </div>
+                  <button class="lg-btn" type="button" data-action="success">创建并进入</button>
+                </form>
+                <div class="lg-note"><svg class="ic"><use href="#i-info"/></svg><span>该账号为平台超级管理员，后续可在「成员管理」中邀请同事与分配角色。</span></div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- 右侧坞：成功态 = 来源 / 过程 / 文件 / 团队 -->
+          <aside class="dock for-success">
+            <div class="dock-tabs">
+              <div class="dseg">
+                <button class="on">来源 3</button>
+                <button>过程</button>
+                <button>文件 1</button>
+                <button>团队</button>
+              </div>
+              <span style="flex:1"></span>
+              <button class="ibtn"><svg class="ic" style="width:14px;height:14px"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="dock-b">
+              <div class="src">
+                <div class="t">差旅管理办法（2026 修订）</div>
+                <div class="m">人事制度库 · 第 3.2 节 · 更新于 2026-11-18</div>
+                <div class="s">住宿费上限与城市分级 →</div>
+              </div>
+              <div class="src">
+                <div class="t">费用报销操作指引</div>
+                <div class="m">财务制度库 · 第 4.1 节 · 更新于 2026-10-30</div>
+                <div class="s">市内交通据实报销 →</div>
+              </div>
+              <div class="src">
+                <div class="t">2026 Q4 费用政策通知</div>
+                <div class="m">公告库 · 全文 · 更新于 2026-09-28</div>
+                <div class="s">超标审批流程 →</div>
+              </div>
+              <div class="card" style="padding:11px 12px;margin-top:2px">
+                <div style="font-size:11px;font-weight:600;color:var(--a-ink3);margin-bottom:4px">本轮进度</div>
+                <div class="todo done"><span class="bx"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span><span class="tx">检索知识库</span></div>
+                <div class="todo done"><span class="bx"><svg class="ic" style="width:9px;height:9px"><use href="#i-check"/></svg></span><span class="tx">比对 Q3 / Q4 口径</span></div>
+                <div class="todo"><span class="bx"></span><span class="tx">确认超标审批人</span></div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- 成功提示 -->
+      <div class="toast for-success" role="status">
+        <span class="tk"><svg class="ic"><use href="#i-check"/></svg></span>
+        <span><b>欢迎回来，何嘉树</b> <span>· 已解开 3 条最近会话</span></span>
+      </div>
+    </div>
+    </div><!-- /stagewrap -->
+
+    <!-- 移动端舞台 -->
+    <div class="mobilewrap" id="mobilewrap">
+      <div class="phone" id="phone">
+        <div class="m-top">
+          <div class="logo">渠</div>
+          <b>问渠</b>
+          <span class="sp"></span>
+          <span class="bd mu"><span class="d"></span>访客预览</span>
+        </div>
+        <div class="m-chat">
+          <div class="m-welcome">
+            <div class="wmark">渠</div>
+            <h2>你好，欢迎来到问渠</h2>
+            <p>登录后，提问、引用与产物都会保存在你的工作区。</p>
+          </div>
+          <div class="m-starters">
+            <div class="sc"><svg class="ic"><use href="#i-book"/></svg>Q4 差旅报销标准有哪些调整？</div>
+            <div class="sc"><svg class="ic"><use href="#i-file"/></svg>把这份周报整理成表格</div>
+            <div class="sc"><svg class="ic"><use href="#i-bot"/></svg>让制度问答官帮我核对合同</div>
+          </div>
+          <div class="m-mask"></div>
+          <div class="m-sheet">
+            <div class="grab"></div>
+            <div class="lg-brand">
+              <div class="lg-logo" style="width:30px;height:30px;border-radius:10px;background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px">渠</div>
+              <div>
+                <div class="nm" style="font-size:13px;font-weight:680">登录问渠</div>
+                <div class="sl" style="font-size:10.5px;color:var(--a-ink3)">登录后继续当前对话</div>
+              </div>
+            </div>
+            <div class="lg-field">
+              <label>登录账号</label>
+              <div class="lg-inp"><input type="text" placeholder="请输入登录账号" autocomplete="username"></div>
+            </div>
+            <div class="lg-field">
+              <label>密码</label>
+              <div class="lg-inp"><input type="password" placeholder="请输入密码" autocomplete="current-password"></div>
+            </div>
+            <button class="lg-btn" type="button">登录</button>
+            <div class="lg-or"><span>或</span></div>
+            <button class="lg-oidc" type="button"><svg class="ic"><use href="#i-shield"/></svg>使用 企业单点登录 登录</button>
+            <div class="lg-alt">还没有独立工作区？<a href="#">申请开通</a><span class="sep">·</span><a href="#">查询进度</a></div>
+          </div>
+          <div class="m-comp">
+            <div class="comp">
+              <div class="ph1" style="padding:2px 0">登录后开始提问…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 02 状态与交互 ================= -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-no">02</span><h2>六个状态，一条动线</h2><p>所有入口都收敛到右侧登录面板</p></div>
+    <p class="sec-lede">
+      访客态下，壳层里每个「需要登录才能用」的地方都不弹窗、不跳页，只做一件事：<b>把焦点送到右侧登录面板</b>。
+      登录面板本身是同一壳层里的一个固定坞位，因此整段流程<b>没有页面级跳转</b>，也没有布局抖动。
+    </p>
+
+    <div class="flowline" style="margin-bottom:16px">
+      <div class="step on">
+        <div class="no">STEP 01</div>
+        <b>访客首屏</b>
+        <span>直接进问答工作台。左侧会话上锁、右侧坞常驻登录面板；输入框与示例问题可点，点击后进入下一步。</span>
+      </div>
+      <div class="step">
+        <div class="no">STEP 02</div>
+        <b>尝试发送</b>
+        <span>输入区顶部出现蓝色内联提示「登录后即可发送」；登录坞标题变蓝、密码框聚焦并给出「请输入密码」内联错误。</span>
+      </div>
+      <div class="step">
+        <div class="no">STEP 03</div>
+        <b>登录中</b>
+        <span>按钮变「正在登录…」+ spinner，表单禁用防重复提交；输入区提示改为「正在登录，成功后回到这里继续」。</span>
+      </div>
+      <div class="step">
+        <div class="no">STEP 04</div>
+        <b>登录成功</b>
+        <span>不刷新：左侧会话解锁、头像与昵称出现、顶部 toast 报一句欢迎；右侧坞同宽切换为来源坞，对话区已是真实会话。</span>
+      </div>
+    </div>
+
+    <div class="cols2">
+      <div class="box">
+        <h3>入口 × 行为矩阵</h3>
+        <table class="tbl">
+          <tr><th>访客点击</th><th>行为</th></tr>
+          <tr><td>聊天输入框 / 发送按钮</td><td>切到<b>尝试发送</b>：输入区顶部内联提示 + 登录坞聚焦密码框</td></tr>
+          <tr><td>示例问题卡片</td><td>同上；<b>不</b>清空已输入内容，登录后留在当前页</td></tr>
+          <tr><td>左侧最近会话（锁定）</td><td>同上；登录成功后直接打开该会话</td></tr>
+          <tr><td>新建对话 / 搜索 / 菜单入口</td><td>同上；登录后跳到原目标路由，不丢目标</td></tr>
+          <tr><td>头像 / 导航底部「登录」</td><td>切到<b>尝试发送</b>，账号框保持已填内容</td></tr>
+          <tr><td>单点登录（OIDC）</td><td>同现状：整页跳转 IdP → 回调 → 回到工作台；回调页保留</td></tr>
+        </table>
+      </div>
+      <div class="box">
+        <h3>「集成」落在哪，不落在哪</h3>
+        <p style="margin-bottom:9px">
+          <span class="pill g">集成</span> 登录面板复用右侧 368px 上下文坞；同一壳层、同一页头、同一套输入控件规格；登录成功仅切换坞内容与状态类，<b>不换路由、不刷整页</b>。
+        </p>
+        <p style="margin-bottom:9px">
+          <span class="pill a">不集成</span> 不把登录塞进对话气泡或弹居中模态（挡内容、要焦点陷阱）；不做「先让用户试聊 3 句再拦」的假访客（接口与计费都按登录鉴权，模型调用无身份会成安全缺口）。
+        </p>
+        <p>
+          <span class="pill">保留公开页</span> <code>/apply</code>、<code>/apply/status</code>、<code>/open/:token</code>、<code>/join/:token</code>、<code>/s/:token</code>、<code>/shared/:token</code>、<code>/auth/oidc/callback</code>、<code>/error</code> 维持现状——它们面向的是尚未进入主应用的访客与外部链接。
+        </p>
+      </div>
+    </div>
+
+    <div class="cols3" style="margin-top:12px">
+      <div class="box">
+        <h3>窄屏与移动端</h3>
+        <p>宽度 &lt; 1024px 时右侧坞改为<b>底部抽屉</b>（同内容、同字段，圆角 20px 上滑）；宽度 &lt; 768px 时复用移动对话壳，登录也是同一底部抽屉，而不是整页登录页。关闭抽屉回到访客欢迎页，不丢已填账号。</p>
+      </div>
+      <div class="box">
+        <h3>失败与恢复</h3>
+        <p>账号密码错误：在密码框下方给<b>具体原因</b>并保留已填账号；不整表清空、不弹 toast 了事。网络异常同上并补一句可重试。OIDC 失败回 /error，带 code 与原因，提供「回工作台」。表单校验走失焦与提交，不在输入第一下就报错。</p>
+      </div>
+      <div class="box">
+        <h3>退出与换人</h3>
+        <p>退出登录后回到<b>访客态的同一工作台</b>（不是 /login）：清令牌与本机输入草稿，左侧会话重新上锁，右侧坞回到登录面板。共享设备换人后看不到上一个人的草稿，沿用现有 <code>clearAuth</code> 口径。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 03 设计要点与无障碍 ================= -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-no">03</span><h2>设计要点与无障碍</h2><p>沿用问渠蓝，不引入新色板</p></div>
+    <p class="sec-lede">
+      视觉完全沿用 2.0 token（问渠蓝 <code>#2e6be6</code> + 三级表面），登录面板不另起一套风格。
+      因为面板<b>不是模态</b>，没有焦点陷阱与遮罩，但仍有几条必须守住的可访问性底线。
+    </p>
+    <div class="cols2">
+      <div class="box">
+        <h3>视觉与布局</h3>
+        <div class="kv"><span>登录坞宽度</span><b>368px（与来源坞同宽同位）</b></div>
+        <div class="kv"><span>输入框 / 主按钮高</span><b>36 / 38px（移动端 38 / 40px）</b></div>
+        <div class="kv"><span>主按钮点击热区</span><b>≥ 44px（触屏）</b></div>
+        <div class="kv"><span>登录坞顶部装饰</span><b>三道活水曲线 · 品牌蓝 12% 描边</b></div>
+        <div class="kv"><span>错误色</span><b>仅用于描边 + 文案 + 图标（不单靠颜色）</b></div>
+        <div class="kv"><span>明暗主题</span><b>沿用 .dark 同名 token，对比度 ≥ 4.5:1</b></div>
+      </div>
+      <div class="box">
+        <h3>无障碍与安全</h3>
+        <div class="kv"><span>表单标签</span><b>label for + 错误 aria-describedby</b></div>
+        <div class="kv"><span>错误播报</span><b>role="alert"，保留字段内联错误</b></div>
+        <div class="kv"><span>密码管理器</span><b>autocomplete="username" / "current-password"</b></div>
+        <div class="kv"><span>粘贴与显隐</span><b>允许粘贴；眼睛按钮有 aria-label</b></div>
+        <div class="kv"><span>键盘</span><b>Tab 顺序 = 视觉顺序；焦点环 3px 品牌蓝</b></div>
+        <div class="kv"><span>动效</span><b>仅 toast / 抽屉 280ms；尊重 prefers-reduced-motion</b></div>
+      </div>
+    </div>
+    <p class="note">
+      与 2.0 公共页口径的关系：2.0 B04 的登录页作为「公开页壳层」仍然成立，但本稿拍板后，登录入口改为工作台内嵌；
+      原 <code>LoginPage.vue</code> 的初始化管理员、OIDC、申请开通入口全部平移进登录坞，公开页壳层只服务申请 / 邀请 / 分享 / 授权 / 错误页。
+    </p>
+  </section>
+
+  <!-- ================= 04 实施落点 ================= -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-no">04</span><h2>实施落点（确认后再动代码）</h2><p>不改后端契约，只改前端入口与装配</p></div>
+    <p class="sec-lede">
+      本稿只出设计，<b>未改任何代码</b>。若确认采用，前端改动集中在壳层与路由守卫，后端登录 / OIDC / 租户品牌接口零改动。
+    </p>
+    <div class="cols2">
+      <div class="box">
+        <h3>入口与路由</h3>
+        <div class="kv"><span><code>router.js</code></span><b>去掉 /chat 的未登录硬跳 /login；/login 改重定向到 /chat（或按需保留兼容）</b></div>
+        <div class="kv"><span>守卫</span><b>meta.public 维持；受保护页未登录 → /chat 访客态并带目标 query（登录后回跳）</b></div>
+        <div class="kv"><span>authTransition</span><b>登录成功不再过整页活水过场，坞内切换 + toast</b></div>
+        <div class="kv"><span>登录态来源</span><b>沿用 isLoggedIn / ensureAuth；访客态不发需鉴权请求</b></div>
+      </div>
+      <div class="box">
+        <h3>组件与落点</h3>
+        <div class="kv"><span>新增</span><b><code>LoginDock.vue</code>（账号密码 / OIDC / 申请入口 / 初始化表）</b></div>
+        <div class="kv"><span>新增</span><b><code>GuestWelcome.vue</code>（欢迎语 + 示例问题 + 访客输入区提示）</b></div>
+        <div class="kv"><span>改动</span><b><code>ChatPage.vue</code>：访客态渲染 GuestWelcome；右坞在未登录时挂 LoginDock</b></div>
+        <div class="kv"><span>改动</span><b><code>AppLayout.vue</code>：未登录也渲染图标轨与导航，会话/菜单加锁态</b></div>
+        <div class="kv"><span>退役</span><b><code>LoginPage.vue</code> 拆分进 LoginDock 后删除；样式并入 2.0 token</b></div>
+        <div class="kv"><span>移动端</span><b><code>MobileChatPage.vue</code> 同步挂底部抽屉（复用 LoginDock 内容）</b></div>
+      </div>
+    </div>
+    <p class="note">
+      安全前提：访客态<b>不调用任何需要身份的业务接口</b>（会话、知识库、智能体、模型调用全部登录后才发请求），壳层里的示例内容为静态文案；
+      菜单项仅展示、不预取。OIDC 回调与邀请 / 开通链接仍走公开页。
+    </p>
+  </section>
+
+  <div class="foot">
+    问渠 · 主聊天界面集成登录 ｜ 2026-12-31 ｜ 效果图，未改任何代码；确认后按「04 实施落点」落实现。
+  </div>
+
+</div><!-- /sheet -->
+</div><!-- /report -->
+
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  var wrap = document.getElementById('stagewrap');
+  var mobileWrap = document.getElementById('mobilewrap');
+  var phone = document.getElementById('phone');
+  var W = 1440, H = 880;
+
+  function fit() {
+    var s = wrap.clientWidth / W;
+    stage.style.transform = 'scale(' + s + ')';
+    wrap.style.height = Math.round(H * s) + 'px';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  var tabs = document.querySelectorAll('.stagebar .pg-tab');
+  var mTabs = document.querySelectorAll('.stagebar .pg-tab[data-state]');
+
+  function setState(s) {
+    if (s === 'mobile') {
+      mobileWrap.classList.add('on');
+      wrap.style.display = 'none';
+    } else {
+      mobileWrap.classList.remove('on');
+      wrap.style.display = 'block';
+      fit();
+      stage.setAttribute('data-state', s);
+      if (s === 'focus') {
+        setTimeout(function () {
+          var p = document.getElementById('lg-password');
+          if (p) p.focus();
+        }, 30);
+      }
+    }
+    tabs.forEach(function (t) { t.classList.toggle('on', t.dataset.state === s); });
+  }
+
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () { setState(t.dataset.state); });
+  });
+
+  // 访客态所有入口都收敛到「尝试发送」状态
+  document.querySelectorAll('[data-action="to-focus"]').forEach(function (el) {
+    el.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      setState('focus');
+    });
+  });
+
+  // 登录成功 / 退出演示
+  document.querySelectorAll('[data-action="success"]').forEach(function (el) {
+    el.addEventListener('click', function () { setState('success'); });
+  });
+  document.querySelectorAll('[data-action="logout"]').forEach(function (el) {
+    el.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      setState('guest');
+      var p = document.getElementById('lg-password');
+      if (p) p.value = '';
+    });
+  });
+
+  // 登录表单提交：空密码 → 错误态；否则 loading 900ms → success
+  var form = document.getElementById('loginForm');
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var pwd = document.getElementById('lg-password');
+    if (stage.getAttribute('data-state') !== 'focus' && !pwd.value) {
+      setState('focus');
+      return;
+    }
+    if (!pwd.value) {
+      setState('focus');
+      return;
+    }
+    setState('loading');
+    setTimeout(function () { setState('success'); }, 900);
+  });
+
+  // 眼睛按钮
+  var eye = document.getElementById('eyeBtn');
+  eye.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    var pwd = document.getElementById('lg-password');
+    var show = pwd.type === 'password';
+    pwd.type = show ? 'text' : 'password';
+    eye.innerHTML = '<svg class="ic" style="width:15px;height:15px"><use href="#' + (show ? 'i-eyeoff' : 'i-eye') + '"/></svg>';
+    eye.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+  });
+
+  // 在「尝试发送」态直接点按钮 → 走 loading（无需先填密码演示）
+  document.getElementById('loginBtn').addEventListener('click', function (ev) {
+    if (stage.getAttribute('data-state') === 'focus') {
+      ev.preventDefault();
+      setState('loading');
+      setTimeout(function () { setState('success'); }, 900);
+    }
+  });
+
+  // 主题
+  var themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', function () {
+    var dark = stage.classList.toggle('dark');
+    phone.classList.toggle('dark', dark);
+    themeBtn.innerHTML = dark
+      ? '<svg class="ic"><use href="#i-sun"/></svg>切到浅色'
+      : '<svg class="ic"><use href="#i-moon"/></svg>切到深色';
+  });
+
+  // 欢迎语文案随初始化态微调
+  var obs = new MutationObserver(function () {
+    var s = stage.getAttribute('data-state');
+    var sub = document.getElementById('welcome-sub');
+    if (sub) {
+      sub.textContent = s === 'init'
+        ? '系统尚无可用账号，先在右侧创建第一个超级管理员，创建后即进入工作台。'
+        : '登录后，提问、引用与产物都会保存在你的工作区，换设备也能继续。';
+    }
+  });
+  obs.observe(stage, { attributes: true, attributeFilter: ['data-state'] });
+
+  // 点击表单/面板不应把整体行为破坏：阻止冒泡由各入口负责
+})();
+</script>
+</body>
+</html>
