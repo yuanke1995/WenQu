@@ -12,15 +12,15 @@
     </div>
 
     <!-- 左侧问题锚点轨：一条刻度 = 一轮提问。不常驻——鼠标进聊天区才淡入（离开即收）；
-         刻度默认 14px 短条，悬浮或滚到当前轮才伸长到 24px 并亮主色。点击把那一轮滚到视区顶部。
+         刻度默认 8px 短条，悬浮时近邻按距离依次伸长形成山峰（对齐 ZCode，判据见 chat/qaRailVisual.js），
+         离开后只点亮当前滚动所在轮。点击把那一轮滚到视区顶部。
          预览概览卡在轨外的 .qa-pop（fixed 弹层，轨的 overflow 滚动会裁掉轨内悬浮卡），
          由 showAnchor 按触发刻度的屏幕坐标定位；至少两轮才出现，窄屏不渲染。 -->
     <nav v-if="!isNarrow && qaAnchors.length >= 2" class="qa-rail" :class="{ vis: railVis }"
          aria-label="问答锚点" @mouseleave="railHoverIdx = -1">
-      <div v-for="a in qaAnchors" :key="a.idx" class="qa-item"
-           :class="{ on: railActiveIdx === a.idx }"
+      <div v-for="(a, i) in qaAnchors" :key="a.idx" class="qa-item"
            @mouseenter="showAnchor(a, $event)" @click="gotoAnchor(a)">
-        <span class="qa-tick"></span>
+        <span class="qa-tick" :style="qaTickStyle(i, a)"></span>
       </div>
     </nav>
     <!-- 预览概览卡（轨外弹层）：问题深色一行 + 回答摘录灰字；pointer-events:none 不挡鼠标 -->
@@ -183,6 +183,7 @@ import { pendingAnswerText } from '../chat/askUser'
 import { chipLabelOf } from '../chat/thinking'
 import { useThinkPanel } from '../chat/useThinkPanel'
 import { buildQaAnchors } from '../chat/chatAnchors'
+import { qaTickVisual } from '../chat/qaRailVisual'
 import { buildSessionPlans, planStateText } from '../chat/planPanel'
 import { useSourceFocus } from '../chat/useSourceFocus'
 import { useChatScroll } from '../chat/useChatScroll'
@@ -621,6 +622,11 @@ const {
     openHistPanel: page.panels.openHistPanel,
     notify: message
   }))
+
+// 锚点刻度视觉：悬浮山峰（焦点=railHoverIdx）、当前轮点亮（railActiveIdx）、生成中底线亮度
+const qaTickStyle = (i, a) => qaTickVisual({
+  index: i, focusIdx: railHoverIdx.value, activeIdx: railActiveIdx.value, loading: !!a.loading
+})
 
 // ---- 页面动作：发送、插话、查找、分享、复制、固化与调试 ----
 const {

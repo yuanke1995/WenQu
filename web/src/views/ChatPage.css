@@ -19,18 +19,29 @@
   display: flex; flex-direction: column; gap: 10px; z-index: 6;
   max-height: min(60vh, 480px); overflow-y: auto; padding: 4px 0;
   scrollbar-width: none;
-  opacity: 0; pointer-events: none; transition: opacity .18s ease;
+  opacity: 0; pointer-events: none;
+  transition: opacity .15s ease-out, transform .15s ease-out;
 }
 .qa-rail.vis { opacity: 1; pointer-events: auto; }
 .qa-rail::-webkit-scrollbar { display: none; }
-.qa-item { position: relative; display: flex; align-items: center; width: 10px; height: 14px; cursor: pointer; }
+.qa-item { position: relative; display: flex; align-items: center; width: 24px; height: 14px; cursor: pointer; }
+/* 刻度左端对齐向右伸长（原点在左），悬浮时近邻按距离形成山峰（判据见 chat/qaRailVisual.js）；
+   宽度 24px 的命中区不随刻度缩放，峰值 8px×3=24px 刚好铺满。 */
 .qa-tick {
-  flex: none; width: 6px; height: 3px; border-radius: 2px;
-  background: var(--app-border); transition: width .15s, background .15s;
+  flex: none; width: 8px; height: 2px; border-radius: 999px;
+  background: var(--app-text3); transform-origin: left center;
+  transition: transform .15s ease-out, opacity .15s ease-out, background-color .15s ease-out;
 }
-/* 悬浮才加长（+变深）；当前轮激活只点亮（变深）不加长——长度是「被指到」的反馈 */
-.qa-item:hover .qa-tick { width: 10px; background: var(--app-text3); }
-.qa-item.on .qa-tick { background: var(--app-text3); }
+@media (prefers-reduced-motion: no-preference) {
+  .qa-item { animation: qa-tick-in .18s ease-out; }
+}
+@keyframes qa-tick-in {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qa-tick { transition: none; }
+}
 /* 预览概览卡：fixed 弹层，坐标由 showAnchor 按触发刻度算（贴刻度右侧、垂直居中、顶底夹回视口） */
 .qa-pop {
   position: fixed; z-index: 40; width: 320px; padding: 10px 12px; pointer-events: none;
