@@ -71,6 +71,24 @@ public interface OpenApiCallStatMapper {
     List<Map<String, Object>> endpoints(@Param("keyIds") List<String> keyIds,
                                         @Param("since") LocalDate since);
 
+    /** 429 拒绝原因汇总（按 reason 聚合，供总览按维度归因） */
+    @Select("<script>SELECT reason AS r, SUM(calls) AS calls"
+            + " FROM c_ai_openapi_call_stat"
+            + " WHERE status = 429 AND stat_date &gt;= #{since} AND api_key_id IN"
+            + " <foreach collection='keyIds' item='k' open='(' separator=',' close=')'>#{k}</foreach>"
+            + " GROUP BY reason ORDER BY calls DESC</script>")
+    List<Map<String, Object>> denialReasons(@Param("keyIds") List<String> keyIds,
+                                            @Param("since") LocalDate since);
+
+    /** 按 Key 汇总窗口内调用次数（总览主体用量里的「近 30 天用量」） */
+    @Select("<script>SELECT api_key_id AS k, SUM(calls) AS calls"
+            + " FROM c_ai_openapi_call_stat"
+            + " WHERE stat_date &gt;= #{since} AND api_key_id IN"
+            + " <foreach collection='keyIds' item='k' open='(' separator=',' close=')'>#{k}</foreach>"
+            + " GROUP BY api_key_id</script>")
+    List<Map<String, Object>> callsByKey(@Param("keyIds") List<String> keyIds,
+                                         @Param("since") LocalDate since);
+
     /** 429 拒绝明细（按日 / Key / 端点 / 原因聚合）：拒绝详情页用 */
     @Select("<script>SELECT stat_date AS d, api_key_id AS k, endpoint AS e, reason AS r, SUM(calls) AS calls"
             + " FROM c_ai_openapi_call_stat"

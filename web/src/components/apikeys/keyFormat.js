@@ -34,7 +34,7 @@ export const KEY_COLS = [
   { title: '近30天用量', key: 'usage30d', width: 110 },
   { title: '创建时间', key: 'created', width: 86 },
   { title: '有效期', key: 'expire', width: 86 },
-  { title: '操作', key: 'act', width: 124 }
+  { title: '操作', key: 'act', width: 156 }
 ]
 
 export const AUDIT_COLS = [

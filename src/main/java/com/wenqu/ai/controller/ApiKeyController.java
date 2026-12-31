@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.wenqu.ai.vo.apikey.ApiKeyCreatedVo;
 import com.wenqu.ai.vo.apikey.ApiKeyIdVo;
 import com.wenqu.ai.vo.apikey.ApiKeyInsightsVo;
+import com.wenqu.ai.vo.apikey.ApiKeyQuotaVo;
 import com.wenqu.ai.vo.apikey.ApiKeyRevealVo;
 import com.wenqu.ai.vo.apikey.ApiKeyRotatedVo;
 import com.wenqu.ai.vo.apikey.ApiKeyRowVo;
@@ -130,6 +131,14 @@ public class ApiKeyController {
     @DeleteMapping("/{id}")
     public ResultJson<ApiKeyIdVo> delete(@PathVariable("id") String id) {
         return webService.delete(id);
+    }
+
+    @Operation(summary = "Key 配额与用量", description = "单把 Key 各配额维度的上限 / 已用 / 剩余 / 重置时间 / 来源（只读，"
+            + "与 GET /api/ai/v1/me 的 quotas[] 同口径；仅创建者可看）")
+    @Permission("apikey:read")
+    @GetMapping("/{id}/quota")
+    public ResultJson<ApiKeyQuotaVo> quota(@PathVariable("id") String id) {
+        return webService.quota(id);
     }
 
     @Operation(summary = "接入漏斗", description = "签发 / 首调率 / 7 日留存 / 成功率 / 失败原因与端点热度；"

@@ -2,6 +2,7 @@ package com.wenqu.ai.mapper;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -21,6 +22,14 @@ public interface RunMapper extends BaseMapper<Run> {
 
     @Select("SELECT * FROM c_ai_run WHERE session_id = #{sessionId} ORDER BY create_time DESC LIMIT 1")
     Run findLatestBySession(@Param("sessionId") String sessionId);
+
+    /** 当前挂起中的 Run（按等待起点升序，供管理端识别长期挂起） */
+    @Select("SELECT run_id AS runId, principal_type AS principalType, principal_id AS principalId, "
+            + "session_id AS sessionId, waiting_kind AS waitingKind, "
+            + "COALESCE(update_time, create_time) AS waitingSince "
+            + "FROM c_ai_run WHERE status = 'WAITING_HUMAN' "
+            + "ORDER BY waitingSince ASC LIMIT 200")
+    List<Map<String, Object>> listWaitingRuns();
 
     @Select("SELECT * FROM c_ai_run WHERE session_id = #{sessionId} "
             + "AND status IN ('QUEUED','RUNNING','WAITING_HUMAN') ORDER BY create_time DESC LIMIT 1")

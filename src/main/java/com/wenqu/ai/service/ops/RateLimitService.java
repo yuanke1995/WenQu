@@ -205,8 +205,18 @@ public class RateLimitService {
         throw new BizException(429, messageOf(c.bucket(), retrySeconds));
     }
 
+    /** 平台默认上限（供总览/设置预览读取；与 enforce 用同一套配置键与兜底值）。 */
+    public int platformLimitOf(String bucket) {
+        return configService.getInt("ratelimit." + bucket + "PerMinute", defaultLimit(bucket));
+    }
+
+    /** 平台默认窗口（秒）。 */
+    public int baseWindowSeconds() {
+        return windowSeconds();
+    }
+
     private Effective effective(String bucket, String identity) {
-        int platformLimit = configService.getInt("ratelimit." + bucket + "PerMinute", defaultLimit(bucket));
+        int platformLimit = platformLimitOf(bucket);
         int baseWindow = windowSeconds();
         QuotaPolicyResolver.Effective eff = policyResolver.effectiveRate(
                 bucket, identity, TenantContext.current(), platformLimit, baseWindow);

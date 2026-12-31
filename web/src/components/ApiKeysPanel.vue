@@ -145,6 +145,7 @@
           <span class="key-dim">{{ record.expireAt ? fmtDate(record.expireAt) : '长期' }}</span>
         </template>
         <template v-else-if="column.key === 'act'">
+          <button class="app-link-btn" @click="openQuota(record)">配额</button>
           <button class="app-link-btn" @click="openEditKey(record)">编辑</button>
           <a-popconfirm title="轮换后旧明文立即失效，调用方须更新 Key。确认轮换？" ok-text="轮换" cancel-text="取消" @confirm="rotateKey(record)">
             <button class="app-link-btn" :disabled="rotatingId === record.id">{{ rotatingId === record.id ? '轮换中…' : '轮换' }}</button>
@@ -372,6 +373,37 @@
       </template>
     </a-modal>
 
+    <!-- 配额与用量（只读）：与 GET /api/ai/v1/me 的 quotas[] 同口径，数据由后端组装 -->
+    <a-modal v-model:open="quotaOpen" title="配额与用量" :footer="null" :width="620">
+      <div class="key-quota-head">
+        <b>{{ quotaData.name || '未命名' }}</b>
+        <code class="key-prefix">{{ quotaData.keyPrefix }}••••••••</code>
+      </div>
+      <div class="key-field-hint" style="margin-bottom:10px">
+        配额主体是这把 Key 自己（<code>api_key:{keyId}</code>），不与你的网页问答或其他 Key 共用额度。
+        额度由管理员在「配额与限流」调整，这里只读。
+      </div>
+      <div v-if="quotaData.rateLimitEnabled === false" class="key-field-hint" style="margin-bottom:10px">
+        平台请求限流总闸当前关闭：速率维度不拦，并发 / 挂起维度仍生效。
+      </div>
+      <a-table :data-source="quotaData.quotas || []" :columns="quotaCols" size="small" row-key="dimension"
+               :pagination="false" :loading="quotaLoading" :scroll="{ x: 560 }">
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'dimension'">
+            <b>{{ dimLabel(record.dimension) }}</b>
+            <div class="key-dim audit-mono">{{ record.dimension }}</div>
+          </template>
+          <template v-else-if="column.key === 'limit'">
+            <b>{{ record.limit > 0 ? record.limit : '不限' }}</b>
+            <span v-if="record.windowSeconds" class="key-dim"> / {{ record.windowSeconds }}s</span>
+          </template>
+          <template v-else-if="column.key === 'used'">{{ record.used }} / {{ record.remaining }}</template>
+          <template v-else-if="column.key === 'reset'">{{ record.resetAt ? fmtTs(record.resetAt) : '—' }}</template>
+          <template v-else-if="column.key === 'source'">{{ sourceLabel(record.source) }}</template>
+        </template>
+      </a-table>
+    </a-modal>
+
     <!-- 编辑弹窗：名称与有效期都能改（Key 本身与发问身份改不了——恒为签发人本人） -->
     <a-modal v-model:open="editOpen" title="编辑 API Key" :footer="null" :width="460">
       <a-form layout="vertical">
@@ -421,7 +453,7 @@ import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import { CheckOutlined, CopyOutlined, EyeInvisibleOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
-import { listApiKeys, createApiKey, setApiKeyDisabled, setApiKeyMcp, deleteApiKey,
+import { listApiKeys, getApiKeyQuota, createApiKey, setApiKeyDisabled, setApiKeyMcp, deleteApiKey,
          updateApiKey, revealApiKey, getMcpAuditLogs, getMcpAuditSummary,
          getApiKeyScopes, setApiKeyScopes, rotateApiKey, getApiKeyInsights } from '../api'
 import { authUser } from '../utils/auth'
@@ -620,6 +652,36 @@ const runSelfCheck = async plain => {
   } catch (e) {
     selfCheck.value = { state: 'error', data: null, error: e.message || '自检失败' }
   }
+}
+// ==================== Key 配额与用量（只读） ====================
+const quotaOpen = ref(false)
+const quotaLoading = ref(false)
+const quotaData = ref({})
+const quotaCols = [
+  { title: '维度', key: 'dimension', width: 170 },
+  { title: '上限', key: 'limit', width: 120 },
+  { title: '已用 / 剩余', key: 'used', width: 120 },
+  { title: '重置时间', key: 'reset', width: 140 },
+  { title: '来源', key: 'source', width: 90 }
+]
+const QUOTA_DIM_LABELS = {
+  'rate.chat': '对话', 'rate.embedding': '向量化', 'rate.retrieval': '知识检索',
+  'rate.kbWrite': '知识库写入', 'rate.workflowRun': '工作流触发', 'rate.upload': '上传',
+  'concurrency.run': '并发运行', 'concurrency.workflow': '工作流并发', 'suspended.run': '挂起运行'
+}
+const dimLabel = d => QUOTA_DIM_LABELS[d] || d
+const QUOTA_SOURCE_LABELS = { platform: '平台默认', tenant: '租户覆盖', subject: '主体覆盖', unavailable: '暂不可查' }
+const sourceLabel = s => (s ? QUOTA_SOURCE_LABELS[s] || s : '—')
+const openQuota = async rec => {
+  quotaData.value = { name: rec.name, keyPrefix: rec.keyPrefix, quotas: [] }
+  quotaOpen.value = true
+  quotaLoading.value = true
+  try {
+    const r = await getApiKeyQuota(rec.id)
+    if (r.success && r.data) quotaData.value = r.data
+    else message.error(r.msg || '配额加载失败')
+  } catch (e) { message.error(e.message || '配额加载失败') }
+  finally { quotaLoading.value = false }
 }
 const editOpen = ref(false)
 const editForm = ref({ id: '', name: '', expireMode: 'never', expireDate: null, scopes: [] })

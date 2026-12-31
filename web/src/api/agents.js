@@ -10,6 +10,9 @@ import { withQuery } from '../utils/query.js'
 // ==================== API 密钥（对外开放问答能力） ====================
 export const listApiKeys = () => request('/api-key/list')
 
+/** 单把 Key 的配额与用量（只读）：与 GET /api/ai/v1/me 的 quotas[] 同口径 */
+export const getApiKeyQuota = id => request(`/api-key/${encodeURIComponent(id)}/quota`)
+
 export const createApiKey = body => request('/api-key', { method: 'POST', body: JSON.stringify(body) })
 
 export const setApiKeyDisabled = (id, disabled) =>

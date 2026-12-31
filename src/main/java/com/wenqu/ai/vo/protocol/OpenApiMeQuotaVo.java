@@ -5,7 +5,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 /** /v1/me 单个配额维度自检行：上限 / 已用 / 剩余 / 重置时间 / 来源。 */
 @Schema(description = "/v1/me 单个配额维度：上限、已用、剩余、重置时间与来源。")
 public record OpenApiMeQuotaVo(
-        @Schema(description = "维度（rate.chat / rate.embedding / rate.retrieval / concurrency.run / suspended.run）")
+        @Schema(description = "维度（rate.chat / rate.embedding / rate.retrieval / rate.kbWrite / "
+                + "rate.workflowRun / rate.upload / concurrency.run / concurrency.workflow / suspended.run）")
         String dimension,
         @Schema(description = "上限；0=不限")
         int limit,

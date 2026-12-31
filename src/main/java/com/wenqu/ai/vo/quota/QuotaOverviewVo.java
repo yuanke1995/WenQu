@@ -19,6 +19,12 @@ public record QuotaOverviewVo(
         @Schema(description = "各主体当前用量")
         List<QuotaSubjectUsageVo> subjects,
         @Schema(description = "近 7 天 429 拒绝次数（按本租户 API Key 调用台账统计；无 Key 时为 0）")
-        long denied7d
+        long denied7d,
+        @Schema(description = "平台默认值（热更可调；覆盖优先于这里）")
+        List<QuotaDefaultRowVo> platformDefaults,
+        @Schema(description = "近 7 天 429 拒绝按维度归因")
+        List<QuotaDenialSummaryVo> deniedByDimension,
+        @Schema(description = "当前挂起中的 Run（按等待时长倒序，用于识别长期挂起）")
+        List<QuotaWaitingRunVo> waitingRuns
 ) {
 }

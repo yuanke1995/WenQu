@@ -60,19 +60,34 @@ public class OpenApiMeWebService {
                 "issuer", "Key 恒以签发人本人身份发问，不支持指定其他代表账号",
                 key.getExpireAt() == null ? null : key.getExpireAt().toString(),
                 limits(), usage30d(keyId), OpenApiRegistry.PREFIX + "openapi.json",
-                quotas(keyId, key));
+                quotasFor(keyId, key));
     }
 
-    private List<OpenApiMeQuotaVo> quotas(String keyId, ApiKey key) {
+    /** Key 的配额自检行（/v1/me 与个人 API 密钥页只读视图共用同一口径）。 */
+    public List<OpenApiMeQuotaVo> quotasFor(String keyId, ApiKey key) {
         List<OpenApiMeQuotaVo> out = new ArrayList<>();
         String identity = QuotaSubject.apiKey(keyId).identity();
         out.add(rateQuota(QuotaDimension.RATE_CHAT, "chat", identity));
         out.add(rateQuota(QuotaDimension.RATE_EMBEDDING, "embedding", identity));
         out.add(rateQuota(QuotaDimension.RATE_RETRIEVAL, "retrieval", identity));
+        out.add(rateQuota(QuotaDimension.RATE_KB_WRITE, "kbWrite", identity));
+        out.add(rateQuota(QuotaDimension.RATE_WORKFLOW_RUN, "workflowRun", identity));
+        out.add(rateQuota(QuotaDimension.RATE_UPLOAD, "upload", identity));
         String tenantId = tenantOf(key);
         out.add(runQuota(QuotaDimension.CONCURRENCY_RUN, tenantId, keyId));
+        out.add(workflowQuota(tenantId, keyId));
         out.add(runQuota(QuotaDimension.SUSPENDED_RUN, tenantId, keyId));
         return out;
+    }
+
+    private OpenApiMeQuotaVo workflowQuota(String tenantId, String keyId) {
+        int platform = quotaPolicyResolver.platformRunLimit(QuotaDimension.CONCURRENCY_WORKFLOW, RunPrincipal.API_KEY);
+        QuotaPolicyResolver.Effective eff = quotaPolicyResolver.effectiveRun(
+                QuotaDimension.CONCURRENCY_WORKFLOW, RunPrincipal.API_KEY, keyId, tenantId, platform);
+        int used = quotaCounterService.used(tenantId, RunPrincipal.API_KEY, keyId, QuotaDimension.CONCURRENCY_WORKFLOW);
+        long remaining = eff.limit() <= 0 ? 0 : Math.max(0, eff.limit() - used);
+        return new OpenApiMeQuotaVo(QuotaDimension.CONCURRENCY_WORKFLOW, eff.limit(), null, used, remaining, null,
+                eff.source());
     }
 
     private OpenApiMeQuotaVo rateQuota(String dimension, String bucket, String identity) {

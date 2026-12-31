@@ -15,12 +15,16 @@ import com.wenqu.ai.dto.ApiKeyUpdateRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.mapper.UsageLogMapper;
 import com.wenqu.ai.openapi.OpenApiRegistry;
+import com.wenqu.ai.model.ApiKey;
 import com.wenqu.ai.service.auth.ApiKeyService;
+import com.wenqu.ai.service.config.ConfigService;
+import com.wenqu.ai.service.openapime.OpenApiMeWebService;
 import com.wenqu.ai.service.openapi.OpenApiFunnelService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.vo.apikey.ApiKeyCreatedVo;
 import com.wenqu.ai.vo.apikey.ApiKeyIdVo;
 import com.wenqu.ai.vo.apikey.ApiKeyInsightsVo;
+import com.wenqu.ai.vo.apikey.ApiKeyQuotaVo;
 import com.wenqu.ai.vo.apikey.ApiKeyRevealVo;
 import com.wenqu.ai.vo.apikey.ApiKeyRotatedVo;
 import com.wenqu.ai.vo.apikey.ApiKeyRowVo;
@@ -41,6 +45,8 @@ public class ApiKeyWebService {
     private final ApiKeyService apiKeyService;
     private final OpenApiRegistry openApiRegistry;
     private final OpenApiFunnelService funnelService;
+    private final ConfigService configService;
+    private final OpenApiMeWebService openApiMeWebService;
 
     public ResultJson<List<ApiKeyRowVo>> list() {
         Map<String, Map<String, Object>> usage = new LinkedHashMap<>();
@@ -114,6 +120,14 @@ public class ApiKeyWebService {
     public ResultJson<ApiKeyIdVo> delete(String id) {
         apiKeyService.delete(id);
         return ResultJson.ok(new ApiKeyIdVo(id));
+    }
+
+    /** 单把 Key 的配额与用量只读视图（仅创建者可见；与 /v1/me 的 quotas[] 同口径）。 */
+    public ResultJson<ApiKeyQuotaVo> quota(String id) {
+        ApiKey key = apiKeyService.getOwned(id);
+        return ResultJson.ok(new ApiKeyQuotaVo(key.getId(), key.getName(), key.getKeyPrefix(),
+                configService.getBoolean("ratelimit.enabled", false),
+                openApiMeWebService.quotasFor(key.getId(), key)));
     }
 
     public ResultJson<ApiKeyInsightsVo> insights(int days) {

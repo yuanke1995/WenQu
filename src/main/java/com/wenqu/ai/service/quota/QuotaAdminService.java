@@ -30,6 +30,7 @@ public class QuotaAdminService {
 
     private final QuotaPolicyMapper policyMapper;
     private final QuotaPolicyResolver policyResolver;
+    private final QuotaSubjectLabelService labelService;
 
     public List<QuotaPolicyVo> list(String tenantId, String subjectType, String subjectId) {
         String effective = resolveTenant(tenantId);
@@ -168,8 +169,10 @@ public class QuotaAdminService {
         }
     }
 
-    private static QuotaPolicyVo toVo(QuotaPolicy p) {
+    private QuotaPolicyVo toVo(QuotaPolicy p) {
+        QuotaSubjectLabelService.SubjectLabel label = labelService.resolve(p.getSubjectType(), p.getSubjectId());
         return new QuotaPolicyVo(p.getId(), p.getTenantId(), p.getSubjectType(), p.getSubjectId(),
+                label == null ? null : label.name(), label == null ? null : label.prefix(),
                 p.getDimension(), p.getLimitValue(), p.getWindowSeconds(), p.getUpdatedBy(),
                 p.getUpdateTime() == null ? null : p.getUpdateTime().toString());
     }

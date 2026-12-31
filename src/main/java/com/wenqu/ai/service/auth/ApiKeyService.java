@@ -182,6 +182,16 @@ public class ApiKeyService {
         return plain;
     }
 
+    /** 按 ID 取可管理的 Key（不存在 404；非创建者 403），供只读配额视图使用。 */
+    public ApiKey getOwned(String id) {
+        ApiKey k = mapper.selectById(id);
+        if (k == null) {
+            throw new BizException(404, "API Key 不存在");
+        }
+        ensureManageable(k);
+        return k;
+    }
+
     /** 列表（不含哈希与密文，仅前缀等元信息），按创建时间倒序 */
     public List<ApiKeyRowVo> list() {
         return listForInsights().stream()
