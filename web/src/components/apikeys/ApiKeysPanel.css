@@ -160,3 +160,5 @@
 @media (max-width: 720px) { .kf-body { grid-template-columns: 1fr; } }
 
 .key-quota-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.key-quota-bar{display:inline-block;width:64px;height:6px;border-radius:3px;background:var(--app-border);overflow:hidden;vertical-align:middle;margin-right:6px}
+.key-quota-bar i{display:block;height:100%;background:var(--app-accent)}

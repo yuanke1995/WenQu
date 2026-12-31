@@ -15,6 +15,7 @@ import com.wenqu.ai.security.Permission;
 import com.wenqu.ai.service.quota.QuotaAdminService;
 import com.wenqu.ai.service.quota.QuotaOverviewService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.vo.quota.QuotaDenialOverviewVo;
 import com.wenqu.ai.vo.quota.QuotaDenialVo;
 import com.wenqu.ai.vo.quota.QuotaOverviewVo;
 import com.wenqu.ai.vo.quota.QuotaPolicyVo;
@@ -66,6 +67,15 @@ public class QuotaController {
     @GetMapping("/overview")
     public ResultJson<QuotaOverviewVo> overview(@RequestParam(value = "tenantId", required = false) String tenantId) {
         return ResultJson.ok(overviewService.overview(tenantId));
+    }
+
+    @Operation(summary = "429 拒绝详情汇总", description = "近 N 天（默认 7，最长 30）拒绝总数 / 今日拒绝与主维度 / 受影响主体 / 按日柱状序列")
+    @Permission("quota:read")
+    @GetMapping("/denials/overview")
+    public ResultJson<QuotaDenialOverviewVo> denialOverview(
+            @RequestParam(value = "tenantId", required = false) String tenantId,
+            @RequestParam(value = "days", required = false) Integer days) {
+        return ResultJson.ok(overviewService.denialOverview(tenantId, days == null ? 7 : days));
     }
 
     @Operation(summary = "429 拒绝明细", description = "近 N 天（默认 7，最长 30）按日 / Key / 端点 / 原因聚合的 429 拒绝记录")

@@ -21,3 +21,7 @@ export const getQuotaOverview = tenantId => request(withQuery('/quota/overview',
 /** 429 拒绝明细（近 days 天，默认 7）：按日 / Key / 端点 / 原因聚合 */
 export const getQuotaDenials = (tenantId, days = 7) =>
   request(withQuery('/quota/denials', { tenantId, days }))
+
+/** 429 拒绝详情汇总：总数 / 今日与主维度 / 受影响主体 / 按日柱状序列 */
+export const getQuotaDenialOverview = (tenantId, days = 7) =>
+  request(withQuery('/quota/denials/overview', { tenantId, days }))

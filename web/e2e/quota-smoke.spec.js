@@ -59,6 +59,19 @@ const ROUTES = [
   { match: (m, p) => p === '/quota/policies' && m === 'GET', reply: () => json(POLICIES) },
   { match: (m, p) => p === '/quota/denials', reply: () => json(DENIALS) },
   {
+    match: (m, p) => p === '/quota/denials/overview',
+    reply: () => json({
+      days: 7, total: 8, today: 8, todayTopDimension: 'rate.chat', affectedSubjects: 1,
+      topSubjectName: '知识库问答助手', topSubjectCalls: 8,
+      daily: [
+        { day: '2026-12-25', count: 0 }, { day: '2026-12-26', count: 0 },
+        { day: '2026-12-27', count: 0 }, { day: '2026-12-28', count: 0 },
+        { day: '2026-12-29', count: 0 }, { day: '2026-12-30', count: 0 },
+        { day: '2026-12-31', count: 8 }
+      ]
+    })
+  },
+  {
     match: (m, p) => p === '/api-key/list',
     reply: () => json([
       {
@@ -134,10 +147,23 @@ test('配额与限流页能开：KPI + 默认卡 + 429 归因 + 挂起表 + 弹�
   await expect(page.locator('.ant-table-row', { hasText: '42 次' }).first()).toContainText('知识库问答助手')
   // 挂起中的 Run：超过 24h 标记长期挂起
   await expect(page.locator('.quota-long')).toContainText('1 天')
-  // 429 明细：日期/次数列必须渲染（bodyCell 插槽里未处理的列会空白）
-  await expect(page.getByText('rate_limited:rate.chat').first()).toBeVisible()
-  await expect(page.locator('.ant-table-row', { hasText: 'rate_limited:rate.chat' }).first()).toContainText('2026-12-31')
-  await expect(page.locator('.ant-table-row', { hasText: 'rate_limited:rate.chat' }).first()).toContainText('8')
+  // 进入「429 拒绝详情」页：KPI3 + 明细表（日期/次数列必须渲染）+ 按日柱状图 + 调整额度直达弹窗
+  await page.getByRole('button', { name: '详情 →' }).click()
+  await expect(page.getByRole('heading', { name: '429 拒绝详情' })).toBeVisible()
+  await expect(page.locator('.quota-kpi', { hasText: '今日拒绝' })).toContainText('8')
+  await expect(page.locator('.quota-kpi', { hasText: '受影响主体' })).toContainText('知识库问答助手')
+  const denyRow = page.locator('.ant-table-row', { hasText: 'rate_limited:rate.chat' }).first()
+  await expect(denyRow).toContainText('2026-12-31')
+  await expect(denyRow).toContainText('对话请求')
+  await expect(denyRow).toContainText('8')
+  await expect(page.locator('.quota-daybar')).toHaveCount(7)
+  await expect(page.locator('.quota-daybar', { hasText: '12-31' })).toContainText('8')
+  await denyRow.getByRole('button', { name: '调整额度' }).click()
+  await expect(page.locator('.quota-preview')).toContainText('生效预览')
+  await page.locator('.ant-modal button').filter({ hasText: /取\s*消/ }).first().click()
+  await expect(page.locator('.ant-modal')).toBeHidden()
+  await page.getByRole('button', { name: /返回总览/ }).click()
+  await expect(page.getByRole('heading', { name: '配额与限流' })).toBeVisible()
 
   // 新建覆盖弹窗：生效预览可见（平台默认 → 覆盖）
   await page.getByRole('button', { name: /新建覆盖/ }).click()
@@ -158,6 +184,8 @@ test('API 密钥面板：配额按钮打开只读配额与用量弹窗', async (
   await expect(page.getByText('配额主体是这把 Key 自己')).toBeVisible()
   await expect(page.getByText('120', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('4 / 116').first()).toBeVisible()
+  await expect(page.locator('.key-quota-bar').first()).toBeVisible()
+  await expect(page.getByText('3%').first()).toBeVisible()
   await expect(page.getByText('主体覆盖').first()).toBeVisible()
 
   expect(pageErrors).toEqual([])

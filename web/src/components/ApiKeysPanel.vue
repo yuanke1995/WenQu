@@ -398,6 +398,10 @@
             <span v-if="record.windowSeconds" class="key-dim"> / {{ record.windowSeconds }}s</span>
           </template>
           <template v-else-if="column.key === 'used'">{{ record.used }} / {{ record.remaining }}</template>
+          <template v-else-if="column.key === 'usage'">
+            <span class="key-quota-bar" :title="quotaPct(record)"><i :style="{ width: quotaBarWidth(record) }"></i></span>
+            <span class="key-dim">{{ quotaPct(record) }}</span>
+          </template>
           <template v-else-if="column.key === 'reset'">{{ record.resetAt ? fmtTs(record.resetAt) : '—' }}</template>
           <template v-else-if="column.key === 'source'">{{ sourceLabel(record.source) }}</template>
         </template>
@@ -659,8 +663,9 @@ const quotaLoading = ref(false)
 const quotaData = ref({})
 const quotaCols = [
   { title: '维度', key: 'dimension', width: 170 },
-  { title: '上限', key: 'limit', width: 120 },
-  { title: '已用 / 剩余', key: 'used', width: 120 },
+  { title: '上限', key: 'limit', width: 110 },
+  { title: '已用 / 剩余', key: 'used', width: 110 },
+  { title: '用量', key: 'usage', width: 120 },
   { title: '重置时间', key: 'reset', width: 140 },
   { title: '来源', key: 'source', width: 90 }
 ]
@@ -670,6 +675,8 @@ const QUOTA_DIM_LABELS = {
   'concurrency.run': '并发运行', 'concurrency.workflow': '工作流并发', 'suspended.run': '挂起运行'
 }
 const dimLabel = d => QUOTA_DIM_LABELS[d] || d
+const quotaBarWidth = r => (r.limit > 0 ? Math.min(100, Math.round((r.used / r.limit) * 100)) + '%' : '0%')
+const quotaPct = r => (r.limit > 0 ? Math.round((r.used / r.limit) * 100) + '%' : '不限')
 const QUOTA_SOURCE_LABELS = { platform: '平台默认', tenant: '租户覆盖', subject: '主体覆盖', unavailable: '暂不可查' }
 const sourceLabel = s => (s ? QUOTA_SOURCE_LABELS[s] || s : '—')
 const openQuota = async rec => {

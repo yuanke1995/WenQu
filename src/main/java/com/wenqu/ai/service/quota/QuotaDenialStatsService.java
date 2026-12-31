@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import com.wenqu.ai.mapper.ApiKeyMapper;
 import com.wenqu.ai.mapper.OpenApiCallStatMapper;
 import com.wenqu.ai.model.ApiKey;
+import com.wenqu.ai.vo.quota.QuotaDenialDayVo;
+import com.wenqu.ai.vo.quota.QuotaDenialOverviewVo;
 import com.wenqu.ai.vo.quota.QuotaDenialSummaryVo;
 import com.wenqu.ai.vo.quota.QuotaDenialVo;
 import lombok.RequiredArgsConstructor;
@@ -65,6 +67,58 @@ public class QuotaDenialStatsService {
         }
     }
 
+    /** 429 拒绝详情页汇总：窗口总数 / 今日与主维度 / 受影响主体 / 按日柱状序列（含 0 值日）。 */
+    public QuotaDenialOverviewVo overview(int days) {
+        int span = Math.max(1, Math.min(30, days <= 0 ? 7 : days));
+        List<QuotaDenialVo> rows = denials(span);
+        String todayStr = LocalDate.now().toString();
+        Map<String, Long> byDay = new LinkedHashMap<>();
+        for (int i = span - 1; i >= 0; i--) {
+            byDay.put(LocalDate.now().minusDays(i).toString(), 0L);
+        }
+        Map<String, Long> todayByDim = new HashMap<>();
+        Map<String, Long> bySubject = new HashMap<>();
+        long total = 0L;
+        for (QuotaDenialVo r : rows) {
+            total += r.calls();
+            byDay.merge(r.day(), r.calls(), Long::sum);
+            if (todayStr.equals(r.day())) {
+                todayByDim.merge(dimensionOf(r.reason()), r.calls(), Long::sum);
+            }
+            if (r.apiKeyId() != null && !r.apiKeyId().isBlank()) {
+                bySubject.merge(r.apiKeyName(), r.calls(), Long::sum);
+            }
+        }
+        List<QuotaDenialDayVo> daily = new ArrayList<>();
+        for (Map.Entry<String, Long> e : byDay.entrySet()) {
+            daily.add(new QuotaDenialDayVo(e.getKey(), e.getValue()));
+        }
+        String todayTop = topKey(todayByDim);
+        String topSubject = topKey(bySubject);
+        return new QuotaDenialOverviewVo(span, total, byDay.getOrDefault(todayStr, 0L), todayTop,
+                bySubject.size(), topSubject, topSubject == null ? 0L : bySubject.get(topSubject), daily);
+    }
+
+    private static String dimensionOf(String reason) {
+        if (reason == null) {
+            return "other";
+        }
+        return reason.startsWith("rate_limited:") && reason.length() > "rate_limited:".length()
+                ? reason.substring("rate_limited:".length()) : "other";
+    }
+
+    private static String topKey(Map<String, Long> counts) {
+        String best = null;
+        long bestCount = -1L;
+        for (Map.Entry<String, Long> e : counts.entrySet()) {
+            if (e.getValue() > bestCount) {
+                best = e.getKey();
+                bestCount = e.getValue();
+            }
+        }
+        return best;
+    }
+
     /** 近 7 天 429 拒绝按维度归因。 */
     public List<QuotaDenialSummaryVo> deniedByDimension() {
         try {
@@ -74,10 +128,7 @@ public class QuotaDenialStatsService {
             }
             Map<String, Long> byDim = new LinkedHashMap<>();
             for (Map<String, Object> row : callStatMapper.denialReasons(keyIds, LocalDate.now().minusDays(7))) {
-                String reason = str(row.get("r"));
-                String dim = reason.startsWith("rate_limited:") && reason.length() > "rate_limited:".length()
-                        ? reason.substring("rate_limited:".length()) : "other";
-                byDim.merge(dim, (long) num(row.get("calls")), Long::sum);
+                byDim.merge(dimensionOf(str(row.get("r"))), (long) num(row.get("calls")), Long::sum);
             }
             List<QuotaDenialSummaryVo> out = new ArrayList<>();
             for (Map.Entry<String, Long> e : byDim.entrySet()) {

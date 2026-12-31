@@ -21,6 +21,7 @@ import com.wenqu.ai.quota.QuotaPolicyResolver;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.vo.quota.QuotaDefaultRowVo;
+import com.wenqu.ai.vo.quota.QuotaDenialOverviewVo;
 import com.wenqu.ai.vo.quota.QuotaDenialSummaryVo;
 import com.wenqu.ai.vo.quota.QuotaDenialVo;
 import com.wenqu.ai.vo.quota.QuotaWaitingRunVo;
@@ -78,6 +79,37 @@ class QuotaOverviewHelpersTest {
             assertThat(v.apiKeyName()).isEqualTo("知识库问答助手");
             assertThat(v.calls()).isEqualTo(7);
         });
+    }
+
+    @Test
+    void denialOverviewFillsZeroDaysAndPicksTopDimensionAndSubject() {
+        ApiKeyMapper keyMapper = mock(ApiKeyMapper.class);
+        OpenApiCallStatMapper statMapper = mock(OpenApiCallStatMapper.class);
+        ApiKey key = new ApiKey();
+        key.setId("k1");
+        key.setName("知识库问答助手");
+        when(keyMapper.selectList(any())).thenReturn(List.of(key));
+        String today = LocalDate.now().toString();
+        when(statMapper.denials(anyList(), any(LocalDate.class)))
+                .thenReturn(List.of(
+                        Map.of("d", today, "k", "k1", "e", "/v1/retrieval",
+                                "r", "rate_limited:rate.retrieval", "calls", 2),
+                        Map.of("d", today, "k", "k1", "e", "/v1/chat/completions",
+                                "r", "rate_limited:rate.chat", "calls", 5),
+                        Map.of("d", today, "k", "k1", "e", "/v1/embeddings",
+                                "r", "rate_limited:rate.embedding", "calls", 1)));
+        QuotaDenialOverviewVo ov = new QuotaDenialStatsService(keyMapper, statMapper).overview(7);
+        assertThat(ov.days()).isEqualTo(7);
+        assertThat(ov.total()).isEqualTo(8L);
+        assertThat(ov.today()).isEqualTo(8L);
+        assertThat(ov.todayTopDimension()).isEqualTo("rate.chat");
+        assertThat(ov.affectedSubjects()).isEqualTo(1);
+        assertThat(ov.topSubjectName()).isEqualTo("知识库问答助手");
+        assertThat(ov.topSubjectCalls()).isEqualTo(8L);
+        assertThat(ov.daily()).hasSize(7);
+        assertThat(ov.daily().get(6).day()).isEqualTo(today);
+        assertThat(ov.daily().get(6).count()).isEqualTo(8L);
+        assertThat(ov.daily().get(0).count()).isZero();
     }
 
     @Test

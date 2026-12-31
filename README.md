@@ -463,7 +463,7 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 
 ## API 参考
 
-> 完整接口文档见 **Swagger UI**（`SPRINGDOC_ENABLED=true` 时访问 `/ai/swagger-ui.html`，随代码自动更新）。当前共 **78 个控制器、638 个 REST 端点**（含 SCIM 入站与执行器端点），另有 MCP 两条非 MVC 路由（`/ai/mcp`、`/ai/mcp/{token}`）与 SAML ACS 等不进控制器统计的协议路由。下表按域给出核心端点速查；**对外集成方请看机器可读契约** `GET /ai/api/ai/v1/openapi.json`（OpenAPI 3.1，生产默认可读，只含 `/api/ai/v1/**`，由服务端注册表的路径/方法/scope 实时生成），内部全量端点以 Swagger 为准：
+> 完整接口文档见 **Swagger UI**（`SPRINGDOC_ENABLED=true` 时访问 `/ai/swagger-ui.html`，随代码自动更新）。当前共 **78 个控制器、639 个 REST 端点**（含 SCIM 入站与执行器端点），另有 MCP 两条非 MVC 路由（`/ai/mcp`、`/ai/mcp/{token}`）与 SAML ACS 等不进控制器统计的协议路由。下表按域给出核心端点速查；**对外集成方请看机器可读契约** `GET /ai/api/ai/v1/openapi.json`（OpenAPI 3.1，生产默认可读，只含 `/api/ai/v1/**`，由服务端注册表的路径/方法/scope 实时生成），内部全量端点以 Swagger 为准：
 
 | 端点 | 说明 |
 |------|------|
@@ -713,7 +713,7 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
 │   ├── config/                      # SecurityConfig（JWT + RBAC）· SchemaMigrator（存量库补列补索引）·
 │   │                                #   ApiEndpointScanner（启动扫描接口清单）· ConfigSchemaService ·
 │   │                                #   OpenApiConfig / OpenApiCorsConfig · GlobalExceptionHandler · McpEndpointConfig
-│   ├── controller/                  # 78 个控制器、638 个端点（完整契约以 Swagger 为准）
+│   ├── controller/                  # 78 个控制器、639 个端点（完整契约以 Swagger 为准）
 │   ├── agentx/                      # AgentScope 适配层：问答引擎、工具注入与挂载过滤、权限档位、步数预算、
 │   │                                #   框架工具中文名、流式刷新、事件日志归档与换代、目标控制工具
 │   ├── agent/                       # 工具族与注册中心 · 权限档位 · 目标模式（调度、提示装配、证据核验）

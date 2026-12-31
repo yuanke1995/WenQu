@@ -7,6 +7,7 @@ import com.wenqu.ai.quota.QuotaDimension;
 import com.wenqu.ai.quota.QuotaPolicyResolver;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TenantContext;
+import com.wenqu.ai.vo.quota.QuotaDenialOverviewVo;
 import com.wenqu.ai.vo.quota.QuotaDenialVo;
 import com.wenqu.ai.vo.quota.QuotaOverviewVo;
 import lombok.RequiredArgsConstructor;
@@ -46,6 +47,13 @@ public class QuotaOverviewService {
         String tenantId = resolveTenant(requestedTenant);
         int span = Math.max(1, Math.min(30, days <= 0 ? 7 : days));
         return TenantContext.as(tenantId, () -> denialStatsService.denials(span));
+    }
+
+    /** 429 拒绝详情汇总（近 N 天，默认 7；最长 30）。 */
+    public QuotaDenialOverviewVo denialOverview(String requestedTenant, int days) {
+        String tenantId = resolveTenant(requestedTenant);
+        int span = Math.max(1, Math.min(30, days <= 0 ? 7 : days));
+        return TenantContext.as(tenantId, () -> denialStatsService.overview(span));
     }
 
     private QuotaPolicyResolver.Effective effective(String dimension, String type, String id, String tenantId) {

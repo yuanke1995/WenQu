@@ -1,10 +1,13 @@
 <template>
   <div class="app-page">
     <div class="app-page-head">
-      <h1 class="app-page-title">配额与限流</h1>
+      <h1 class="app-page-title">{{ view === 'denials' ? '429 拒绝详情' : '配额与限流' }}</h1>
       <span class="head-count">当前租户：<b>{{ tenantId || '—' }}</b></span>
       <span v-if="!superadmin" class="app-pill info">租户管理员视角</span>
       <div class="quota-head-actions">
+        <button v-if="view === 'denials'" class="app-btn ghost" type="button" @click="view = 'overview'">
+          ← 返回总览
+        </button>
         <a-input v-if="superadmin" v-model:value="tenantInput" size="small" allow-clear
                  placeholder="租户 ID（留空=本租户）" class="quota-tenant-input" @press-enter="reload" />
         <button class="app-btn ghost" type="button" :disabled="loading" @click="reload">
@@ -17,6 +20,106 @@
     </div>
 
     <div class="app-page-body">
+      <!-- ==================== 429 拒绝详情页（效果稿 ⑤） ==================== -->
+      <template v-if="view === 'denials'">
+        <div v-if="denyError && !denyOverview" class="quota-error" role="alert">
+          <div class="quota-error-title">429 拒绝详情加载失败</div>
+          <div class="quota-error-msg">{{ denyError }}</div>
+          <button class="app-btn" type="button" @click="loadDenyDetail">重试</button>
+        </div>
+        <div v-else-if="denyLoading && !denyOverview" class="quota-skeleton" aria-busy="true">
+          <a-skeleton active :paragraph="{ rows: 4 }" />
+        </div>
+        <template v-else>
+          <div class="quota-kpis quota-kpis--3">
+            <div class="quota-kpi">
+              <span class="k">近 7 天拒绝</span>
+              <b>{{ denyOverview?.total ?? 0 }}</b>
+            </div>
+            <div class="quota-kpi">
+              <span class="k">今日拒绝</span>
+              <b>{{ denyOverview?.today ?? 0 }}</b>
+              <span class="quota-sub">
+                <template v-if="denyOverview?.todayTopDimension">其中 {{ dimLabel(denyOverview.todayTopDimension) }}</template>
+                <template v-else>今日暂无拒绝</template>
+              </span>
+            </div>
+            <div class="quota-kpi">
+              <span class="k">受影响主体</span>
+              <b>{{ denyOverview?.affectedSubjects ?? 0 }}</b>
+              <span class="quota-sub">
+                <template v-if="denyOverview?.topSubjectName">最多：{{ denyOverview.topSubjectName }} {{ denyOverview.topSubjectCalls }}</template>
+                <template v-else>暂无 Key 来源拒绝</template>
+              </span>
+            </div>
+          </div>
+
+          <div class="quota-role-banner" role="note">
+            拒绝记录来自 v1 调用台账（429 按维度归因）；内部端点 429 以结构化日志为准。点「调整额度」可带主体与维度直达覆盖弹窗。
+          </div>
+
+          <div class="quota-toolbar">
+            <div class="quota-chips" role="tablist" aria-label="按维度筛选 429 拒绝">
+              <button type="button" role="tab" :aria-selected="denyDimFilter === 'all'"
+                      :class="['quota-chip', { on: denyDimFilter === 'all' }]" @click="denyDimFilter = 'all'">全部</button>
+              <button v-for="d in denyDims" :key="d" type="button" role="tab"
+                      :aria-selected="denyDimFilter === d"
+                      :class="['quota-chip', { on: denyDimFilter === d }]" @click="denyDimFilter = d">
+                {{ dimLabel(d) }}
+              </button>
+            </div>
+            <a-input v-model:value="denyKeyword" size="small" allow-clear
+                     placeholder="搜索主体 / 端点" class="quota-search" />
+          </div>
+
+          <a-table :data-source="filteredDenials" :columns="denyDetailColumns" :pagination="false" size="small"
+                   :loading="denyLoading" row-key="rowKey" :scroll="{ x: 900 }">
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'day'">{{ record.day }}</template>
+              <template v-else-if="column.key === 'key'">
+                <b>{{ record.apiKeyName }}</b>
+                <div class="quota-sub">{{ record.apiKeyId || '非 Key 来源' }}</div>
+              </template>
+              <template v-else-if="column.key === 'dim'">
+                <b>{{ dimLabel(reasonDim(record.reason)) }}</b>
+                <div class="quota-sub"><code class="quota-mono">{{ reasonDim(record.reason) }}</code></div>
+              </template>
+              <template v-else-if="column.key === 'endpoint'">
+                <code class="quota-mono">{{ record.endpoint }}</code>
+              </template>
+              <template v-else-if="column.key === 'reason'">
+                <code class="quota-mono">{{ record.reason }}</code>
+              </template>
+              <template v-else-if="column.key === 'calls'">{{ record.calls }}</template>
+              <template v-else-if="column.key === 'act'">
+                <a-button v-if="record.apiKeyId" type="link" size="small" @click="openAdjust(record)">调整额度</a-button>
+                <span v-else class="quota-dim">—</span>
+              </template>
+            </template>
+            <template #emptyText>
+              <div class="quota-empty">近 7 天没有符合筛选条件的 429 拒绝记录。</div>
+            </template>
+          </a-table>
+
+          <div class="quota-card" style="margin-top:14px">
+            <div class="quota-card-head"><h3>近 7 天按日拒绝</h3></div>
+            <div class="quota-card-cap">
+              合计 {{ denyOverview?.total ?? 0 }}
+              <template v-if="dailyPeak"> · 峰值 {{ dailyPeak.day }}（{{ dailyPeak.count }} 次）</template>
+            </div>
+            <div class="quota-daybars" role="img" aria-label="近 7 天按日 429 拒绝柱状图">
+              <div v-for="d in dailySeries" :key="d.day" class="quota-daybar" :title="d.day + '：' + d.count + ' 次'">
+                <span class="vt">{{ d.count }}</span>
+                <i class="bar" :style="{ height: dayBarHeight(d.count) }"></i>
+                <span class="lb">{{ d.day.slice(5) }}</span>
+              </div>
+            </div>
+          </div>
+        </template>
+      </template>
+
+      <!-- ==================== 总览页 ==================== -->
+      <template v-else>
       <!-- 失败整块错误态：没有数据时不显示全 0 卡片 -->
       <div v-if="error && !overview" class="quota-error" role="alert">
         <div class="quota-error-title">配额数据加载失败</div>
@@ -151,7 +254,10 @@
 
           <!-- 429 按维度归因 -->
           <div class="quota-card">
-            <div class="quota-card-head"><h3>近 7 天 429 拒绝</h3></div>
+            <div class="quota-card-head">
+              <h3>近 7 天 429 拒绝</h3>
+              <button class="app-link-btn quota-link" type="button" @click="openDenyView">详情 →</button>
+            </div>
             <div class="quota-card-cap">按维度归因（总量 {{ overview.denied7d ?? 0 }}）</div>
             <div v-if="deniedByDimension.length" class="quota-deny-list">
               <div v-for="d in deniedByDimension" :key="d.dimension" class="quota-denyrow">
@@ -241,31 +347,7 @@
           </template>
         </a-table>
 
-        <!-- 429 拒绝详情 -->
-        <div class="quota-section-title" style="margin-top:18px">
-          429 拒绝详情（近 7 天）
-          <span class="quota-dim">按日 / Key / 端点 / 原因聚合；来源 v1 调用台账（429 归因）</span>
-        </div>
-        <a-table :data-source="denials" :columns="denialColumns" :pagination="false" size="small"
-                 :loading="loading" :scroll="{ x: 760 }">
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'day'">{{ record.day }}</template>
-            <template v-else-if="column.key === 'calls'">{{ record.calls }}</template>
-            <template v-else-if="column.key === 'key'">
-              <b>{{ record.apiKeyName }}</b>
-              <div class="quota-sub">{{ record.apiKeyId || '非 Key 来源' }}</div>
-            </template>
-            <template v-else-if="column.key === 'endpoint'">
-              <code class="quota-mono">{{ record.endpoint }}</code>
-            </template>
-            <template v-else-if="column.key === 'reason'">
-              <code class="quota-mono">{{ record.reason }}</code>
-            </template>
-          </template>
-          <template #emptyText>
-            <div class="quota-empty">近 7 天没有 429 拒绝记录。</div>
-          </template>
-        </a-table>
+      </template>
       </template>
     </div>
 
@@ -337,7 +419,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
 import {
-  deleteQuotaPolicy, getQuotaDenials, getQuotaOverview, listQuotaPolicies, saveQuotaPolicy
+  deleteQuotaPolicy, getQuotaDenials, getQuotaDenialOverview, getQuotaOverview, listQuotaPolicies,
+  saveQuotaPolicy
 } from '../api/quota'
 import { isSuperadminSync } from '../utils/auth'
 
@@ -362,6 +445,12 @@ const error = ref('')
 const policies = ref([])
 const overview = ref(null)
 const denials = ref([])
+const view = ref('overview')
+const denyOverview = ref(null)
+const denyLoading = ref(false)
+const denyError = ref('')
+const denyDimFilter = ref('all')
+const denyKeyword = ref('')
 const tenantInput = ref('')
 const tenantId = ref('')
 const modalOpen = ref(false)
@@ -420,13 +509,45 @@ const waitingColumns = [
   { title: '进入挂起', key: 'since', width: 140 },
   { title: '已等待', key: 'waited', width: 110 }
 ]
-const denialColumns = [
-  { title: '日期', key: 'day', width: 110 },
-  { title: 'API Key', key: 'key', width: 200 },
-  { title: '端点', key: 'endpoint', width: 230 },
-  { title: '归因', key: 'reason', width: 180 },
-  { title: '次数', key: 'calls', width: 80 }
+const denyDetailColumns = [
+  { title: '日期', key: 'day', width: 100 },
+  { title: '主体', key: 'key', width: 200 },
+  { title: '维度', key: 'dim', width: 150 },
+  { title: '端点', key: 'endpoint', width: 220 },
+  { title: '归因', key: 'reason', width: 190 },
+  { title: '次数', key: 'calls', width: 70 },
+  { title: '操作', key: 'act', width: 90 }
 ]
+const denyRows = computed(() => denials.value.map((r, i) => ({ ...r, rowKey: `${r.day}|${r.apiKeyId}|${r.endpoint}|${r.reason}|${i}` })))
+const denyDims = computed(() => [...new Set(denials.value.map(r => reasonDim(r.reason)))])
+const filteredDenials = computed(() => {
+  const q = String(denyKeyword.value || '').trim().toLowerCase()
+  return denyRows.value.filter(r => {
+    if (denyDimFilter.value !== 'all' && reasonDim(r.reason) !== denyDimFilter.value) return false
+    if (!q) return true
+    return String(r.apiKeyName || '').toLowerCase().includes(q) ||
+      String(r.apiKeyId || '').toLowerCase().includes(q) ||
+      String(r.endpoint || '').toLowerCase().includes(q)
+  })
+})
+const dailySeries = computed(() => (denyOverview.value && denyOverview.value.daily) || [])
+const dailyPeak = computed(() => {
+  let best = null
+  for (const d of dailySeries.value) {
+    if (d.count > 0 && (!best || d.count > best.count)) best = d
+  }
+  return best
+})
+function dayBarHeight(count) {
+  const max = Math.max(...dailySeries.value.map(d => d.count), 1)
+  if (!count) return '2px'
+  return Math.max(4, Math.round((count / max) * 60)) + 'px'
+}
+function reasonDim(reason) {
+  const s = String(reason || '')
+  return s.startsWith('rate_limited:') && s.length > 'rate_limited:'.length
+    ? s.slice('rate_limited:'.length) : 'other'
+}
 
 const subjectKey = record => `${record.subjectType}:${record.subjectId}`
 const fmt = value => (value ? String(value).replace('T', ' ').slice(0, 16) : '—')
@@ -510,7 +631,48 @@ async function load() {
 }
 
 function reload() {
+  if (view.value === 'denials') {
+    load()
+    loadDenyDetail()
+    return
+  }
   load()
+}
+
+async function loadDenyDetail() {
+  denyLoading.value = true
+  denyError.value = ''
+  try {
+    const tid = superadmin ? (tenantInput.value || '').trim() : ''
+    const r = await getQuotaDenialOverview(tid, 7)
+    if (r && r.success) denyOverview.value = r.data || null
+    else denyError.value = (r && r.msg) || '429 拒绝详情加载失败'
+  } catch (e) {
+    denyError.value = (e && e.message) || '429 拒绝详情加载失败'
+  } finally {
+    denyLoading.value = false
+  }
+}
+
+function openDenyView() {
+  view.value = 'denials'
+  denyDimFilter.value = 'all'
+  denyKeyword.value = ''
+  loadDenyDetail()
+}
+
+function openAdjust(record) {
+  const dim = reasonDim(record.reason)
+  editingId.value = ''
+  Object.assign(form, {
+    tenantId: tenantId.value,
+    subjectType: 'api_key',
+    subjectId: record.apiKeyId || '',
+    dimension: DIMENSIONS.includes(dim) ? dim : 'rate.chat',
+    limitValue: 60,
+    windowSeconds: defaultWindow.value
+  })
+  modalOpen.value = true
 }
 
 function openCreate() {
@@ -603,6 +765,12 @@ onMounted(load)
 .quota-error-msg{font-size:12px;color:var(--app-text3);max-width:520px}
 .quota-skeleton{display:flex;flex-direction:column;gap:14px}
 .quota-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.quota-kpis--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.quota-daybars{display:flex;align-items:flex-end;gap:14px;height:104px;padding:4px 2px 0}
+.quota-daybar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.quota-daybar .vt{font-size:11px;color:var(--app-text2)}
+.quota-daybar .bar{display:block;width:60%;max-width:36px;border-radius:4px 4px 0 0;background:var(--app-danger, #ff4d4f);opacity:.85}
+.quota-daybar .lb{font-size:11px;color:var(--app-text3)}
 .quota-kpi{border:1px solid var(--app-border);border-radius:10px;background:var(--app-panel);padding:12px 14px;display:flex;flex-direction:column;gap:4px}
 .quota-kpi .k{font-size:12px;color:var(--app-text3)}
 .quota-kpi b{font-size:20px;font-weight:650;color:var(--app-text)}
@@ -650,7 +818,8 @@ onMounted(load)
 .quota-preview-note{font-size:11px;color:var(--app-text3)}
 .quota-hint{font-size:11px;color:var(--app-text3);line-height:1.6}
 @media (max-width: 900px) {
-  .quota-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .quota-kpis,.quota-kpis--3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .quota-daybars{gap:6px}
   .quota-two-col{grid-template-columns:1fr}
   .quota-row{grid-template-columns:1fr}
   .quota-search{width:100%;margin-left:0}
