@@ -13,11 +13,13 @@ import com.wenqu.ai.mapper.RunMapper;
 import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.model.Run;
 import com.wenqu.ai.model.RunEvent;
+import com.wenqu.ai.quota.QuotaSubjectResolver;
 import com.wenqu.ai.run.RunChatService;
 import com.wenqu.ai.run.RunEventStore;
 import com.wenqu.ai.run.RunPrincipal;
 import com.wenqu.ai.run.RunStatus;
 import com.wenqu.ai.service.agents.AgentService;
+import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.chat.TurnSource;
 import com.wenqu.ai.util.TenantContext;
@@ -39,6 +41,7 @@ public class OpenRunService {
     private final OpenRunEventStream eventStream;
     private final AgentMapper agentMapper;
     private final SessionService sessionService;
+    private final RateLimitService rateLimitService;
 
     public record CreateCmd(String uid, String apiKeyId, String agentId, String question,
                             String sessionId, String idempotencyKey, String requestId) {
@@ -63,6 +66,8 @@ public class OpenRunService {
                 return detail(hit, cmd.requestId(), true);
             }
         }
+        // 幂等重放不扣限流令牌：命中已有 Run 的请求在上一分支已直接返回
+        rateLimitService.checkRateLimit("chat", QuotaSubjectResolver.rateIdentityOrUser(keyId, uid));
         String sid;
         if (cmd.sessionId() == null || cmd.sessionId().isBlank()) {
             sid = sessionService.createSession(uid);

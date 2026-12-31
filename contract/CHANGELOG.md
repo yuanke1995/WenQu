@@ -35,3 +35,16 @@
 > 与本仓文档写的都是对象。实测同步触发与补查都把出参回成了 `"{\"answer\":\"…\"}"`。
 > 对外端点改为解析后返回，内部管理端点 `/api/ai/workflow/**` 形状不变（前端那里按字符串 `JSON.parse`）。
 > 解析失败原样回字符串，不因形状问题把 run 变成 500。
+
+## 2026-12-31
+
+- 增量（不改端点、不改 scope）：`GET /api/ai/v1/me` 响应新增 `quotas[]`（每行 `{dimension, limit, windowSeconds, used, remaining, resetAt, source}`，
+  覆盖 `rate.chat` / `rate.embedding` / `rate.retrieval` / `concurrency.run` / `suspended.run`）；原有 `limits` 字段保留不变。
+- 增量（不改端点、不改 scope）：v1 429 错误体新增 `error.dimension`、`error.retry_after_seconds`；所有受配额约束的响应附
+  `X-Quota-Dimension` / `X-Quota-Limit` / `X-Quota-Remaining` / `X-Quota-Reset`，429 附 `Retry-After`；CORS 暴露上述头并放行
+  `Idempotency-Key` 与 `X-Wenqu-End-User` 请求头。
+- 行为变化（不改端点、不改 scope）：API Key 通道的请求限流主体由代表账号 `user:{uid}` 改为 `api_key:{keyId}`；
+  并发配额（活跃 Run）改成「挂起不计并发、子轮不占主体并发、内部轮走 `system:{source}`」；详见
+  `design/plans/配额与限流体系详细设计.md` 实施进度。
+
+> 为什么改：配额与限流体系 P1–P3——对外可自检可运营、429 可行动，并把 Key 通道限流/并发归属统一为 Key 主体。

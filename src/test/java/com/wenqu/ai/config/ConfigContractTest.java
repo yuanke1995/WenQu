@@ -43,6 +43,12 @@ class ConfigContractTest {
             // 限流、会话、分享配额：部署侧参数
             "ratelimit.chatPerMinute", "ratelimit.embeddingPerMinute",
             "ratelimit.uploadPerMinute", "ratelimit.windowSeconds",
+            "ratelimit.retrievalPerMinute", "ratelimit.kbWritePerMinute", "ratelimit.workflowRunPerMinute",
+            // 配额：分享/系统挂起桶与工作流并发、未绑定租户池（隐藏调参，设置页不暴露）
+            "quota.run.maxActive.share", "quota.suspended.maxActive.share",
+            "quota.suspended.maxActive.system", "quota.workflow.maxActive",
+            "quota.workflow.maxActiveTenant",
+            "quota.unboundTenantBucket",
             "session.expireMinutes", "session.maxHistory",
             "share.guestDailyTokens", "share.guestDailyTurns", "share.guestDailyTurnsPerVisitor",
             // 沙盒 / 检索连接项：随部署环境走（重排平台层已退役：rerank.baseUrl 直连回落一并下线）

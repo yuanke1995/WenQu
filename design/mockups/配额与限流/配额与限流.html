@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>问渠 · 配额与限流 管理界面效果图</title>
+<link rel="stylesheet" href="../问渠2.0/问渠2.0-base.css">
+<style>
+/* ===== 配额与限流 专属样式：只用 2.0 底座 token（--a-*），不改既有规则 ===== */
+.stagebar .hint{font-size:11.5px;color:var(--ink3);display:inline-flex;align-items:center;gap:6px}
+.stagebar .hint i{width:6px;height:6px;border-radius:50%;background:var(--teal);display:inline-block}
+
+/* 页面容器（每个 .pg 自带 ph） */
+.pg{flex-direction:column}
+.pg .body{flex:1;min-height:0;display:flex;overflow:hidden}
+
+/* 设置页 / 个人设置 左侧导航（与 B02 同一形态） */
+.snav{width:188px;flex:none;border-right:1px solid var(--a-line);background:var(--a-surface);padding:10px 8px;overflow:auto}
+.snav .lab{font-size:10.5px;font-weight:600;color:var(--a-ink3);padding:8px 9px 4px;letter-spacing:.05em}
+.snav .it{display:flex;align-items:center;gap:8px;height:31px;padding:0 9px;border-radius:8px;font-size:12.3px;color:var(--a-ink2);cursor:pointer}
+.snav .it:hover{background:var(--a-s3);color:var(--a-ink)}
+.snav .it.on{background:var(--a-brandw);color:var(--a-brand);font-weight:600}
+.snav .it .n{margin-left:auto;font:10px var(--mono);color:var(--a-ink3)}
+.sbody{flex:1;min-width:0;overflow:auto;padding:16px 20px 22px}
+
+/* KPI + 栅格 */
+.kpi4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.ovbelow{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;margin-top:12px;align-items:start}
+.defgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.side{display:flex;flex-direction:column;gap:12px}
+
+/* 用量条 */
+.meter{height:6px;border-radius:999px;background:var(--a-s4);overflow:hidden;margin-top:8px}
+.meter i{display:block;height:100%;border-radius:999px;background:var(--a-brand)}
+.meter i.warn{background:var(--a-amber)}
+.meter i.hot{background:var(--a-red)}
+.mrow{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--a-ink2);margin-top:10px}
+.mrow b{color:var(--a-ink);font-weight:600}
+
+/* 来源标签 */
+.src{display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:5px;font-size:10.5px;font-weight:600;border:1px solid}
+.src.ov{background:var(--a-brandw);color:var(--a-brand);border-color:var(--a-brandb)}
+.src.pl{background:var(--a-s3);color:var(--a-ink2);border-color:var(--a-line)}
+.src.sy{background:#fdf5e6;color:#96620f;border-color:#f0dfb6}
+
+/* 表格小件 */
+.dt td .sub{color:var(--a-ink3);font-size:11px}
+.dt th[scope="col"]{scroll-margin:0}
+.stage button:focus-visible,.stage .lnk:focus-visible,.stage .inp:focus-visible{outline:2px solid var(--a-brand);outline-offset:2px;border-radius:6px}
+.stage.dark .bd.ok{background:#12332a;color:#6bd9b4;border-color:#1f4d40}
+.stage.dark .bd.vi{background:#2a2246;color:#b7a4fb;border-color:#3d3264}
+.stage.dark .bd.mu{background:var(--a-s3);color:var(--a-ink2);border-color:var(--a-line)}
+.stage.dark .src.sy{background:#3a2c12;color:#e3b463;border-color:#5a4519}
+.tblwrap{overflow-x:auto}
+.dt .idmono{font:11px var(--mono);color:var(--a-ink3)}
+.dt td.acts{white-space:nowrap}
+.lnk{color:var(--a-brand);cursor:pointer;font-size:11.5px}
+.lnk:hover{text-decoration:underline}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block;background:var(--a-teal);margin-right:6px}
+
+/* 侧栏卡片 */
+.scard{padding:12px 13px}
+.scard h3{margin:0 0 2px;font-size:12.5px;font-weight:650;display:flex;align-items:center;gap:6px}
+.scard .cap{font-size:10.5px;color:var(--a-ink3);margin-bottom:8px}
+.defrow{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed var(--a-s3);font-size:11.6px;color:var(--a-ink2)}
+.defrow:last-child{border-bottom:0}
+.defrow .k{flex:1;font-family:var(--mono);font-size:10.8px;color:var(--a-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.defrow .v{font:600 11.4px var(--mono);color:var(--a-ink);white-space:nowrap}
+.denyrow{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--a-ink2);padding:4px 0}
+.denyrow .k{flex:1;font-family:var(--mono);font-size:10.8px}
+.denybar{width:66px;height:5px;border-radius:999px;background:var(--a-s4);overflow:hidden}
+.denybar i{display:block;height:100%;border-radius:999px;background:var(--a-red)}
+
+/* 提示条 */
+.callout{display:flex;gap:9px;align-items:flex-start;padding:9px 11px;border-radius:10px;font-size:11.5px;line-height:1.65;border:1px solid;margin-bottom:12px}
+.callout.info{background:var(--a-brandw);border-color:var(--a-brandb);color:#1f4bb8}
+.callout.warn{background:#fdf8ee;border-color:#f0dfb6;color:#8a5a12}
+.callout .ic{width:14px;height:14px;flex:none;margin-top:2px}
+
+/* 平台默认表单 */
+.fgroup{background:var(--a-surface);border:1px solid var(--a-line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.fgroup .gh{display:flex;align-items:center;gap:8px;padding:9px 13px;background:var(--a-s2);border-bottom:1px solid var(--a-line);font-size:12.3px;font-weight:600}
+.fgroup .gh .tag{margin-left:auto;font:10px var(--mono);color:var(--a-ink3);font-weight:400}
+.fgroup .gb{padding:12px 13px}
+.fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px 14px}
+.fcell label{display:block;font-size:11.8px;font-weight:600;margin-bottom:4px;color:var(--a-ink)}
+.fcell label small{font:400 10.5px var(--mono);color:var(--a-ink3);margin-left:4px}
+.fcell .inp{height:32px;border:1px solid var(--a-line2);border-radius:8px;background:var(--a-surface);display:flex;align-items:center;padding:0 9px;font-size:12.2px;color:var(--a-ink);justify-content:space-between}
+.fcell .inp .u{font-size:10.5px;color:var(--a-ink3)}
+.fcell .hint{font-size:10.5px;color:var(--a-ink3);margin-top:4px;line-height:1.55}
+.sw{width:36px;height:20px;border-radius:999px;background:var(--a-brand);position:relative;flex:none}
+.sw::after{content:'';position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.sw.off{background:var(--a-s4)}
+.sw.off::after{left:2px;right:auto}
+.swrow{display:flex;align-items:center;gap:10px;padding:2px 0}
+.swrow .tt{flex:1;font-size:12.2px}
+.swrow .tt b{display:block;font-size:12.3px;font-weight:600}
+.swrow .tt span{font-size:11px;color:var(--a-ink3)}
+.savbar{flex:none;display:flex;align-items:center;gap:10px;padding:10px 20px;border-top:1px solid var(--a-line);background:var(--a-surface)}
+.savbar .txt{font-size:11.5px;color:var(--a-ink3);margin-right:auto}
+
+/* 弹窗 */
+.modal-dim{position:absolute;inset:0;background:rgba(16,24,40,.44);display:none;align-items:center;justify-content:center;z-index:20}
+.stage[data-state="edit"] .modal-dim{display:flex}
+.modal{width:560px;background:var(--a-surface);border-radius:14px;box-shadow:var(--a-sh2);border:1px solid var(--a-line);overflow:hidden}
+.modal .mh{display:flex;align-items:center;gap:9px;padding:14px 18px 12px;border-bottom:1px solid var(--a-line)}
+.modal .mh h3{margin:0;font-size:14px;font-weight:650}
+.modal .mh .x{margin-left:auto;width:26px;height:26px;border:0;background:transparent;border-radius:7px;color:var(--a-ink3);cursor:pointer;display:grid;place-items:center}
+.modal .mb{padding:16px 18px 6px}
+.modal .mf{display:flex;align-items:center;gap:9px;padding:12px 18px 16px}
+.modal .mf .hint{font-size:10.8px;color:var(--a-ink3);margin-right:auto;line-height:1.5}
+.mfield{margin-bottom:13px}
+.mfield>label{display:block;font-size:11.8px;font-weight:600;margin-bottom:5px}
+.mfield .inp{height:34px;border:1px solid var(--a-line2);border-radius:8px;background:var(--a-surface);display:flex;align-items:center;padding:0 10px;font-size:12.3px;color:var(--a-ink);gap:8px;cursor:pointer}
+.mfield .inp .ph{color:var(--a-ink3)}
+.mfield .inp .val{flex:1}
+.mfield .inp .mono{font:11.5px var(--mono);color:var(--a-ink2)}
+.mfield .hint{font-size:10.6px;color:var(--a-ink3);margin-top:5px;line-height:1.6}
+.seg{display:inline-flex;padding:2px;border:1px solid var(--a-line);border-radius:9px;background:var(--a-s2);margin-bottom:12px}
+.seg button{height:27px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:var(--a-ink2);font-size:11.8px;cursor:pointer}
+.seg button.on{background:var(--a-surface);color:var(--a-brand);font-weight:600;box-shadow:var(--a-sh1)}
+.preview{border:1px solid var(--a-line);border-radius:10px;background:var(--a-s2);padding:10px 12px;font-size:11.8px;color:var(--a-ink2);line-height:1.7}
+.preview b{color:var(--a-ink);font-weight:600}
+.preview .to{font-family:var(--mono);font-size:11.4px;color:var(--a-brand);font-weight:600}
+.mrow2{display:flex;gap:10px}
+.mrow2>*{flex:1;min-width:0}
+
+/* API 密钥配额 */
+.kp-grid{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:14px;align-items:start}
+.qrow{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px dashed var(--a-s3);font-size:11.8px}
+.qrow:last-child{border-bottom:0}
+.qrow .qk{width:132px;flex:none;font-family:var(--mono);font-size:10.8px;color:var(--a-ink2)}
+.qrow .qv{flex:1;color:var(--a-ink)}
+.qrow .qv b{font-weight:650}
+.qrow .qu{font:10.5px var(--mono);color:var(--a-ink3);white-space:nowrap}
+.qn{width:56px;height:5px;border-radius:999px;background:var(--a-s4);overflow:hidden;flex:none}
+.qn i{display:block;height:100%;border-radius:999px;background:var(--a-brand)}
+.scope-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.scope-chip{font:10.5px var(--mono);color:var(--a-ink2);background:var(--a-s2);border:1px solid var(--a-line);border-radius:5px;padding:1px 6px}
+.kcard{padding:13px 14px}
+.kcard .kh{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.kcard .kh b{font-size:12.8px;font-weight:650}
+.kcard .sub{font-size:11px;color:var(--a-ink3);margin-bottom:8px}
+.kcard .kv2{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:11.8px;border-bottom:1px dashed var(--a-s3)}
+.kcard .kv2:last-child{border-bottom:0}
+
+/* 说明区 */
+
+/* ===== 新增状态：拒绝详情 / 空态三态 / 角色 / 删除确认 / 移动端 ===== */
+.kpi3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.daybars{display:flex;align-items:flex-end;gap:14px;height:112px;padding:6px 8px 0;margin-top:8px}
+.daybar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.daybar .bar{width:100%;max-width:40px;border-radius:4px 4px 0 0;background:var(--a-red);opacity:.72}
+.daybar .lb{font:10px var(--mono);color:var(--a-ink3)}
+.daybar .vt{font:10.5px var(--mono);color:var(--a-ink2)}
+.role-banner{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:10px;border:1px solid;font-size:11.5px;line-height:1.6;margin-bottom:12px}
+.role-banner.t{background:#f5f3ff;border-color:#ddd6fe;color:#5b3fbf}
+.role-banner.u{background:var(--a-brandw);border-color:var(--a-brandb);color:#1f4bb8}
+.lockrow{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--a-ink3);margin-top:8px}
+.for-user-only{display:none}
+.stage[data-state="user"] .for-user-only{display:inline-flex}
+.stage[data-state="user"] .callout.for-user-only{display:flex}
+.stage[data-state="user"] .role-banner.for-user-only{display:flex}
+.stage[data-state="user"] .for-admin-only{display:none}
+
+/* 空态 / 加载 / 失败 三态 gallery */
+.stategrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stcard{border:1px solid var(--a-line);border-radius:12px;background:var(--a-surface);padding:12px 13px}
+.sttitle{font-size:12.5px;font-weight:650;margin-bottom:9px;display:flex;align-items:center;gap:6px}
+.stbox{border:1px dashed var(--a-line2);border-radius:10px;background:var(--a-s2);padding:14px 12px;min-height:196px;display:flex;flex-direction:column;justify-content:center}
+.stcard p{font-size:11px;color:var(--a-ink3);line-height:1.7;margin:9px 0 0}
+.empty{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;color:var(--a-ink2);font-size:11.5px}
+.empty b{font-size:12.5px;color:var(--a-ink)}
+.sk-row{display:flex;gap:8px;margin-bottom:10px}
+.sk-row i{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--a-s3),var(--a-s4),var(--a-s3));background-size:200% 100%;animation:sk 1.3s linear infinite}
+@keyframes sk{from{background-position:200% 0}to{background-position:-200% 0}}
+.errbox{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;font-size:11.5px;color:var(--a-ink2);line-height:1.65}
+.errbox b{font-size:12.5px;color:var(--a-ink)}
+
+/* 删除确认 */
+.modal.sm{width:440px}
+.stage[data-state="delconf"] .modal-dim.del-dim{display:flex}
+.modal-dim.del-dim{display:none}
+
+/* 移动端舞台（沿用登录集成稿的 .phone 规格） */
+.mobilewrap{display:none;overflow:hidden;border:1px solid var(--line2);border-radius:16px;background:#e9edf4;padding:26px 0;box-shadow:0 30px 70px -42px rgba(16,24,40,.35)}
+.mobilewrap.on{display:block}
+.phone{width:390px;height:844px;margin:0 auto;border-radius:38px;overflow:hidden;border:8px solid #10151d;background:#f4f6fb;position:relative;
+  --a-canvas:#f4f6fb;--a-shell:#ffffff;--a-surface:#ffffff;--a-s2:#f7f9fd;--a-s3:#edf1f8;--a-s4:#e5ebf4;
+  --a-line:#e5e9f1;--a-line2:#d6dde8;--a-ink:#131922;--a-ink2:#4b5566;--a-ink3:#8a94a6;
+  --a-brand:#2e6be6;--a-brand2:#1f57cf;--a-brandw:#eaf1ff;--a-brandb:#cfdcfb;
+  --a-teal:#0f9d8f;--a-red:#d92d20;--a-sh2:0 12px 30px -16px rgba(16,24,40,.24)}
+.phone *{box-sizing:border-box}
+.m-top{height:52px;display:flex;align-items:center;gap:9px;padding:0 14px;border-bottom:1px solid var(--a-line);background:var(--a-shell)}
+.m-top .logo{width:28px;height:28px;border-radius:9px;font-size:13px;margin:0;box-shadow:none}
+.m-top b{font-size:14px;font-weight:650}
+.m-top .sp{flex:1}
+.m-body{height:calc(100% - 52px);overflow:auto;padding:12px 14px 74px}
+.m-kpi2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.m-stat{border:1px solid var(--a-line);border-radius:11px;background:var(--a-surface);padding:9px 11px}
+.m-stat .nm{font-size:10.5px;color:var(--a-ink3)}
+.m-stat .vl{font-size:18px;font-weight:680;letter-spacing:-.02em}
+.m-stat .vl small{font-size:10.5px;color:var(--a-ink3);font-weight:400}
+.m-chips{display:flex;gap:6px;margin:4px 0 10px;overflow-x:auto}
+.m-chips span{flex:none;height:26px;display:inline-flex;align-items:center;padding:0 10px;border-radius:999px;border:1px solid var(--a-line);background:var(--a-surface);font-size:11.5px;color:var(--a-ink2)}
+.m-chips span.on{background:var(--a-brand);border-color:var(--a-brand);color:#fff;font-weight:600}
+.m-card{border:1px solid var(--a-line);border-radius:12px;background:var(--a-surface);padding:10px 12px;margin-bottom:8px}
+.m-card .h{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650}
+.m-card .h .src{margin-left:auto}
+.m-card .s{font-size:10.5px;color:var(--a-ink3);margin-top:2px}
+.m-card .r{display:flex;align-items:center;gap:8px;font-size:11.5px;margin-top:7px;color:var(--a-ink2)}
+.m-card .r b{color:var(--a-ink)}
+.m-fab{position:absolute;left:14px;right:14px;bottom:16px;height:42px;border-radius:12px;background:var(--a-brand);color:#fff;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 12px 26px -12px rgba(46,107,230,.7);cursor:pointer}
+.blue-x{margin-left:auto;color:var(--a-ink3);font-size:11px}
+.notes{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:8px}
+.notec{border:1px solid var(--line);border-radius:12px;background:#fbfcfe;padding:12px 13px}
+.notec h4{margin:0 0 5px;font-size:12.5px;font-weight:650;color:var(--ink)}
+.notec p{margin:0;font-size:11.8px;line-height:1.75;color:var(--ink2)}
+.notec code{font:10.8px var(--mono);background:#fff;border:1px solid var(--line);border-radius:5px;padding:1px 4px}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="display:none">
+<defs>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01M9.5 16.5h5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h7M8 11h7"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/><path d="M9 20v-6h6v6"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10.5 20a2 2 0 0 0 3 0"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.5a3 3 0 0 1 0 5.8M17.5 20a6 6 0 0 0-2-4.5"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M17 17l2-2M14 14l2-2"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/></symbol>
+<symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-fold" viewBox="0 0 24 24"><path d="M3 5h18M3 19h18M10 9l-3 3 3 3"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4M4 5v4h4M4 13a8 8 0 0 0 14.5 4M20 19v-4h-4"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+</defs>
+</svg>
+
+<div class="report">
+<div class="sheet">
+
+<!-- ================= 封面 ================= -->
+<div class="cover">
+  <div class="eyebrow">WenQu Design System · 配额与限流 · 2026-12-31</div>
+  <h1>配额与限流 · 管理界面<em>效果稿</em></h1>
+  <p class="lede">把「<b>平台默认 → 租户覆盖 → 主体覆盖</b>」三层策略、当前生效限额、用量与拒绝统计，收进 <b>系统设置 → 配额与限流</b> 一张页面；
+  平台默认值沿用设置页自动表单，个人侧在 <b>个人设置 → API 密钥</b> 里展开 Key 配额。不新增一级导航，不引入第三套配置形态。</p>
+  <div class="meta-row">
+    <span class="meta-chip">基准 <b>1440 × 880</b></span>
+    <span class="meta-chip">画面 <b>10 个状态</b></span>
+    <span class="meta-chip">共用底座 <b>问渠2.0-base.css</b></span>
+    <span class="meta-chip">对应方案 <b>design/plans/配额与限流体系详细设计.md</b></span>
+  </div>
+</div>
+
+<!-- ================= 01 效果稿 ================= -->
+<section class="sec">
+  <div class="sec-head"><span class="sec-no">01</span><h2>效果稿与可交互状态</h2><p>点标签切换 · 点「新建覆盖」「在设置页调整」可跳状态 · 右上角切深色</p></div>
+  <p class="sec-lede">
+    一页管三件事：<b>看</b>（生效策略表 + 当前用量 + 近 7 天拒绝）、<b>改</b>（新建/编辑主体覆盖弹窗）、<b>溯源</b>（每个值都标平台默认还是覆盖）。
+    平台默认值在设置页的同一副壳层里改，属于 <b>热更</b>；个人侧只读展示 Key 自己的配额。
+  </p>
+
+  <div class="stagebar">
+    <button class="pg-tab on" data-state="overview">① 总览与覆盖</button>
+    <button class="pg-tab" data-state="edit">② 编辑覆盖</button>
+    <button class="pg-tab" data-state="defaults">③ 平台默认</button>
+    <button class="pg-tab" data-state="apikey">④ Key 配额</button>
+    <button class="pg-tab" data-state="deny">⑤ 429 详情</button>
+    <button class="pg-tab" data-state="states">⑥ 空态/加载/失败</button>
+    <button class="pg-tab" data-state="tenant">⑦ 租户管理员</button>
+    <button class="pg-tab" data-state="user">⑧ 普通用户</button>
+    <button class="pg-tab" data-state="delconf">⑨ 删除确认</button>
+    <button class="pg-tab" data-state="mobile">⑩ 移动端</button>
+    <span class="sp"></span>
+    <span class="hint"><i></i>可交互：点「＋ 新建覆盖」/「编辑」/「删除」/「在设置页调整 →」/「详情 →」均可跳转</span>
+    <button class="tglbtn" id="themeBtn"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg>切到深色</button>
+  </div>
+
+  <div class="stagewrap" id="stagewrap">
+  <div class="stage" id="stage" data-state="overview">
+
+    <!-- 左侧图标轨 -->
+    <div class="rail">
+      <div class="logo">渠</div>
+      <button class="rbtn" title="问答"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg></button>
+      <button class="rbtn" title="智能体"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg></button>
+      <button class="rbtn" title="知识库"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg></button>
+      <button class="rbtn" title="我的产物"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg></button>
+      <button class="rbtn" title="市场"><svg class="ic" aria-hidden="true"><use href="#i-store"/></svg></button>
+      <button class="rbtn" title="使用统计"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></button>
+      <div class="rsp"></div>
+      <button class="rbtn" title="通知"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg></button>
+      <div class="rsep"></div>
+      <button class="rbtn on" title="系统设置"><svg class="ic" aria-hidden="true"><use href="#i-set"/></svg></button>
+      <div class="ravatar" title="何嘉树">何</div>
+    </div>
+
+    <!-- 应用主导航 -->
+    <div class="navi">
+      <div class="nv-top">
+        <div class="nv-new"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>新建对话</div>
+        <div class="nv-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>搜索会话<kbd>⌘K</kbd></div>
+      </div>
+      <div class="nv-scroll">
+        <div class="nv-grp">
+          <div class="nv-lab">工作台</div>
+          <div class="nv"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>问答</div>
+          <div class="nv"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg>智能体</div>
+          <div class="nv"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>知识库</div>
+          <div class="nv"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>我的产物</div>
+          <div class="nv"><svg class="ic" aria-hidden="true"><use href="#i-store"/></svg>市场</div>
+          <div class="nv"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>使用统计</div>
+        </div>
+        <div class="nv-grp">
+          <div class="nv-lab">最近会话</div>
+          <div class="nv">知识库问答助手接入</div>
+          <div class="nv">季度报表口径对齐</div>
+          <div class="nv">合同审核要点整理</div>
+        </div>
+      </div>
+      <div class="nv-foot">
+        <div class="me"><span class="av">何</span><b>何嘉树</b></div>
+        <button class="ibtn" title="折叠"><svg class="ic" aria-hidden="true"><use href="#i-fold"/></svg></button>
+      </div>
+    </div>
+
+    <!-- 主区域 -->
+    <div class="main">
+
+      <!-- ============ ① 总览（② 编辑态复用） ============ -->
+      <div class="pg on" data-pg="overview">
+        <div class="ph">
+          <h1>配额与限流</h1>
+          <span class="sub">系统设置 · 平台默认与覆盖策略</span>
+          <span class="sp"></span>
+          <button class="hbtn"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>刷新</button>
+          <button class="hbtn pri" id="newPolicyBtn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>新建覆盖</button>
+        </div>
+        <div class="body">
+          <div class="snav">
+            <div class="lab">访问与治理</div>
+            <div class="it on"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg>配额与限流<span class="n">12</span></div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>安全与运维</div>
+            <div class="lab">模型与能力</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>对话模型</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>检索设置</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>工具调用</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-store"/></svg>MCP 服务（双向）</div>
+            <div class="lab">系统</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>定时任务</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>通知外发（邮件）</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-set"/></svg>沙盒</div>
+          </div>
+          <div class="sbody">
+            <div class="kpi4">
+              <div class="stat">
+                <div class="ico"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg></div>
+                <div><div class="nm">生效策略</div><div class="vl">12</div><div class="dl">平台默认 7 · 覆盖 5</div></div>
+              </div>
+              <div class="stat">
+                <div class="ico"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg></div>
+                <div style="flex:1"><div class="nm">活跃顶层 Run</div><div class="vl">37 <span style="font-size:11px;color:var(--a-ink3);font-weight:400">/ 512</span></div>
+                  <div class="meter"><i style="width:7%"></i></div></div>
+              </div>
+              <div class="stat">
+                <div class="ico" style="background:#fdf5e6;color:#96620f"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></div>
+                <div style="flex:1"><div class="nm">挂起中</div><div class="vl">4 <span style="font-size:11px;color:var(--a-ink3);font-weight:400">/ 256</span></div>
+                  <div class="meter"><i style="width:2%"></i></div></div>
+              </div>
+              <div class="stat">
+                <div class="ico" style="background:#fdeceb;color:#b3261e"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg></div>
+                <div><div class="nm">近 7 天 429 拒绝</div><div class="vl">128</div><div class="dl" style="color:var(--a-teal)">较上周 −18%</div></div>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <div class="chipr">
+                <button class="on">全部</button><button>租户</button><button>API Key</button><button>用户</button><button>分享</button>
+              </div>
+              <div class="search" style="margin-left:auto"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>搜索主体名称 / ID</div>
+            </div>
+            <div class="tblwrap">
+              <table class="dt">
+                <thead><tr>
+                  <th scope="col">主体</th><th scope="col">类型</th><th scope="col">维度</th><th scope="col">覆盖值</th><th scope="col">来源</th><th scope="col">操作</th>
+                </tr></thead>
+                <tbody>
+                  <tr>
+                    <td><b>知识库问答助手</b><div class="sub idmono">wk_7f3a… · 12-31 14:20 · 何嘉树</div></td>
+                    <td><span class="bd in">API Key</span></td>
+                    <td><span class="mono" style="font:11.5px var(--mono);color:var(--a-ink)">rate.chat</span></td>
+                    <td><b>120</b> / 60s<div class="sub">平台默认 10 / 60s</div></td>
+                    <td><span class="src ov">覆盖</span></td>
+                    <td class="acts"><button class="ibtn" title="编辑" aria-label="编辑覆盖策略" data-open-edit><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="ibtn" title="删除" aria-label="删除覆盖策略" data-del><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></td>
+                  </tr>
+                  <tr>
+                    <td><b>知识库问答助手</b><div class="sub idmono">wk_7f3a… · 12-31 14:20 · 何嘉树</div></td>
+                    <td><span class="bd in">API Key</span></td>
+                    <td><span class="mono" style="font:11.5px var(--mono);color:var(--a-ink)">rate.retrieval</span></td>
+                    <td><b>120</b> / 60s<div class="sub">平台默认 60 / 60s</div></td>
+                    <td><span class="src ov">覆盖</span></td>
+                    <td class="acts"><button class="ibtn" title="编辑" aria-label="编辑覆盖策略" data-open-edit><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="ibtn" title="删除" aria-label="删除覆盖策略" data-del><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></td>
+                  </tr>
+                  <tr>
+                    <td><b>华辰科技</b><div class="sub idmono">t_east · 12-30 10:05 · 何嘉树</div></td>
+                    <td><span class="bd vi">租户</span></td>
+                    <td><span class="mono" style="font:11.5px var(--mono);color:var(--a-ink)">concurrency.run</span></td>
+                    <td><b>256</b><div class="sub">平台默认 512</div></td>
+                    <td><span class="src ov">覆盖</span></td>
+                    <td class="acts"><button class="ibtn" title="编辑" aria-label="编辑覆盖策略" data-open-edit><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="ibtn" title="删除" aria-label="删除覆盖策略" data-del><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></td>
+                  </tr>
+                  <tr>
+                    <td><b>刘敏</b><div class="sub idmono">u_1290 · 12-29 18:42 · 何嘉树</div></td>
+                    <td><span class="bd mu">用户</span></td>
+                    <td><span class="mono" style="font:11.5px var(--mono);color:var(--a-ink)">rate.chat</span></td>
+                    <td><b>30</b> / 60s<div class="sub">平台默认 10 / 60s</div></td>
+                    <td><span class="src ov">覆盖</span></td>
+                    <td class="acts"><button class="ibtn" title="编辑" aria-label="编辑覆盖策略" data-open-edit><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="ibtn" title="删除" aria-label="删除覆盖策略" data-del><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></td>
+                  </tr>
+                  <tr>
+                    <td><b>企业微信客服</b><div class="sub idmono">wk_2b91… · 12-28 09:31 · 何嘉树</div></td>
+                    <td><span class="bd in">API Key</span></td>
+                    <td><span class="mono" style="font:11.5px var(--mono);color:var(--a-ink)">concurrency.run</span></td>
+                    <td><b>16</b><div class="sub">平台默认 64</div></td>
+                    <td><span class="src ov">覆盖</span></td>
+                    <td class="acts"><button class="ibtn" title="编辑" aria-label="编辑覆盖策略" data-open-edit><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="ibtn" title="删除" aria-label="删除覆盖策略" data-del><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p style="margin:9px 2px 0;font-size:11px;color:var(--a-ink3);line-height:1.7">
+              未列出的主体一律走平台默认。主体级覆盖只收紧/放宽该主体自身额度，<b>租户聚合闸始终生效</b>（租户池满时主体仍有额度也会 429）。
+            </p>
+
+            <div class="ovbelow">
+              <div class="card scard">
+                <h3><svg class="ic" aria-hidden="true" style="color:var(--a-brand)"><use href="#i-set"/></svg>平台默认（热更）<span class="lnk" id="toDefaults" style="margin-left:auto;font-weight:400">在设置页调整 →</span></h3>
+                <div class="cap">对全部租户与主体生效；覆盖优先于这里</div>
+                <div class="defgrid">
+                  <div class="defrow"><span class="k">rate.chat</span><span class="v">10 / 60s</span></div>
+                  <div class="defrow"><span class="k">rate.embedding</span><span class="v">60 / 60s</span></div>
+                  <div class="defrow"><span class="k">rate.retrieval</span><span class="v">60 / 60s</span></div>
+                  <div class="defrow"><span class="k">rate.kbWrite</span><span class="v">10 / 60s</span></div>
+                  <div class="defrow"><span class="k">rate.workflowRun</span><span class="v">10 / 60s</span></div>
+                  <div class="defrow"><span class="k">rate.upload</span><span class="v">10 / 60s</span></div>
+                  <div class="defrow"><span class="k">concurrency.run</span><span class="v">8 / 64 / 512</span></div>
+                  <div class="defrow"><span class="k">concurrency.child</span><span class="v">8 / 父轮</span></div>
+                  <div class="defrow"><span class="k">suspended.run</span><span class="v">8 / 32 / 256</span></div>
+                  <div class="defrow"><span class="k">allowance.share</span><span class="v">关</span></div>
+                </div>
+              </div>
+
+              <div class="card scard">
+                <h3><svg class="ic" aria-hidden="true" style="color:var(--a-red)"><use href="#i-warn"/></svg>近 7 天 429 拒绝</h3>
+                <div class="cap">按维度归因（总量 128）</div>
+                <div class="denyrow"><span class="k">rate.chat</span><span class="denybar"><i style="width:100%"></i></span><span class="v">96</span></div>
+                <div class="denyrow"><span class="k">concurrency.run</span><span class="denybar"><i style="width:25%"></i></span><span class="v">24</span></div>
+                <div class="denyrow"><span class="k">rate.embedding</span><span class="denybar"><i style="width:8%"></i></span><span class="v">8</span></div>
+                <div style="margin-top:8px;text-align:right"><span class="lnk">详情 →</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ ③ 平台默认（设置页） ============ -->
+      <div class="pg" data-pg="defaults">
+        <div class="ph">
+          <h1>配额与限流</h1>
+          <span class="sub">平台默认值 · 对全部租户与主体生效</span>
+          <span class="sp"></span>
+          <button class="hbtn">恢复默认</button>
+          <button class="hbtn pri"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>保存并生效</button>
+        </div>
+        <div class="body">
+          <div class="snav">
+            <div class="lab">访问与治理</div>
+            <div class="it on"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg>配额与限流</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>安全与运维</div>
+            <div class="lab">模型与能力</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>对话模型</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>检索设置</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>工具调用</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-store"/></svg>MCP 服务（双向）</div>
+            <div class="lab">系统</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>定时任务</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>通知外发（邮件）</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-set"/></svg>沙盒</div>
+          </div>
+          <div class="sbody">
+            <div class="callout info">
+              <svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>
+              <span>修改后立即生效（配置热更，无需重启）。调整上限不影响已在运行的 Run，只影响后续新建；<code>0</code> 表示不限。</span>
+            </div>
+
+            <div class="fgroup">
+              <div class="gh"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg>接口限流总闸<span class="tag">ratelimit.enabled</span></div>
+              <div class="gb">
+                <div class="swrow">
+                  <div class="tt"><b>启用请求限流</b><span>关闭时速率维不拦（并发 / 挂起 / 额度仍生效）；Redis 不可用时降级本进程令牌桶，超额照拒</span></div>
+                  <div class="sw"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="fgroup">
+              <div class="gh"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>速率（rate.*，窗口 60 秒）<span class="tag">次 / 分钟</span></div>
+              <div class="gb">
+                <div class="fgrid">
+                  <div class="fcell"><label>对话 <small>rate.chat</small></label><div class="inp"><span>10</span><span class="u">次 / 60s</span></div></div>
+                  <div class="fcell"><label>向量 <small>rate.embedding</small></label><div class="inp"><span>60</span><span class="u">次 / 60s</span></div></div>
+                  <div class="fcell"><label>知识检索 <small>rate.retrieval</small></label><div class="inp"><span>60</span><span class="u">次 / 60s</span></div></div>
+                  <div class="fcell"><label>知识库写 <small>rate.kbWrite</small></label><div class="inp"><span>10</span><span class="u">次 / 60s</span></div></div>
+                  <div class="fcell"><label>工作流触发 <small>rate.workflowRun</small></label><div class="inp"><span>10</span><span class="u">次 / 60s</span></div></div>
+                  <div class="fcell"><label>上传 <small>rate.upload</small></label><div class="inp"><span>10</span><span class="u">次 / 60s</span></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="fgroup">
+              <div class="gh"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg>并发（concurrency.*）<span class="tag">活跃顶层 Run 数</span></div>
+              <div class="gb">
+                <div class="fgrid">
+                  <div class="fcell"><label>用户 <small>concurrency.run.user</small></label><div class="inp"><span>8</span><span class="u">个</span></div></div>
+                  <div class="fcell"><label>API Key <small>concurrency.run.apiKey</small></label><div class="inp"><span>64</span><span class="u">个</span></div></div>
+                  <div class="fcell"><label>系统任务 <small>concurrency.run.system</small></label><div class="inp"><span>16</span><span class="u">个</span></div></div>
+                  <div class="fcell"><label>租户合计 <small>concurrency.run.tenant</small></label><div class="inp"><span>512</span><span class="u">个</span></div></div>
+                  <div class="fcell"><label>单父轮子轮 <small>concurrency.child</small></label><div class="inp"><span>8</span><span class="u">个</span></div></div>
+                </div>
+                <div class="hint" style="font-size:10.8px;color:var(--a-ink3);margin-top:8px">子智能体分支不占主体并发，只受「单父轮子轮」与租户合计约束。</div>
+              </div>
+            </div>
+
+            <div class="fgroup">
+              <div class="gh"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>挂起（suspended.run）<span class="tag">WAITING_HUMAN 同时存在数</span></div>
+              <div class="gb">
+                <div class="fgrid">
+                  <div class="fcell"><label>用户 <small>suspended.run.user</small></label><div class="inp"><span>8</span><span class="u">个</span></div></div>
+                  <div class="fcell"><label>API Key <small>suspended.run.apiKey</small></label><div class="inp"><span>32</span><span class="u">个</span></div></div>
+                  <div class="fcell"><label>租户合计 <small>suspended.run.tenant</small></label><div class="inp"><span>256</span><span class="u">个</span></div></div>
+                </div>
+                <div class="hint" style="font-size:10.8px;color:var(--a-ink3);margin-top:8px">挂起不计入并发；挂起满时新的等待请求 fail-closed 拒绝（审批卡按拒绝处理）。</div>
+              </div>
+            </div>
+
+            <div class="fgroup">
+              <div class="gh"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>分享游客额度（allowance.share.*）<span class="tag">0 = 关</span></div>
+              <div class="gb">
+                <div class="fgrid">
+                  <div class="fcell"><label>分享每日轮次<small>guestDailyTurns</small></label><div class="inp"><span>0</span><span class="u">轮 / 日</span></div></div>
+                  <div class="fcell"><label>访客每日轮次<small>guestDailyTurnsPerVisitor</small></label><div class="inp"><span>0</span><span class="u">轮 / 日</span></div></div>
+                  <div class="fcell"><label>分享每日 token<small>guestDailyTokens</small></label><div class="inp"><span>0</span><span class="u">tokens / 日</span></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="savbar">
+          <span class="txt">修改将立即对全站生效；租户/主体级覆盖不受影响。</span>
+          <button class="hbtn">取消</button>
+          <button class="hbtn pri">保存</button>
+        </div>
+      </div>
+
+      <!-- ============ ④ API 密钥配额（个人侧） ============ -->
+      <div class="pg" data-pg="apikey">
+        <div class="ph">
+          <h1>API 密钥</h1>
+          <span class="sub">个人设置 · 外部系统以这把 Key 的身份调用 v1 能力</span>
+          <span class="sp"></span>
+          <button class="hbtn"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>搜索</button>
+          <button class="hbtn pri"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>创建 API Key</button>
+        </div>
+        <div class="body">
+          <div class="snav">
+            <div class="lab">个人设置</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>个人资料</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>通知</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>对话偏好</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>安全</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>长期记忆</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>归档管理</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-store"/></svg>分享管理</div>
+            <div class="it on"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg>API 密钥<span class="n">3</span></div>
+          </div>
+          <div class="sbody">
+            <div class="role-banner u for-user-only">
+              <svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>
+              <span><b>普通用户视角</b>：只能查看自己的 Key 配额与用量；额度由管理员在「配额与限流」调整，用户不能改。</span>
+            </div>
+            <div class="kp-grid">
+              <div>
+                <div class="toolbar">
+                  <div class="search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>搜索名称 / Key 前缀</div>
+                  <span style="font-size:11.5px;color:var(--a-ink3)">共 <b style="color:var(--a-ink)">3</b> 个 Key · 生效中 <b style="color:var(--a-ink)">2</b></span>
+                </div>
+                <div class="tblwrap">
+                  <table class="dt">
+                    <thead><tr><th scope="col">名称 / 最近使用</th><th scope="col">Key 前缀</th><th scope="col">状态</th><th scope="col">配额来源</th></tr></thead>
+                    <tbody>
+                      <tr style="background:var(--a-brandw)">
+                        <td><b>知识库问答助手</b><div class="sub">3 分钟前</div></td>
+                        <td><span class="idmono">sk-7f3a••••••••</span></td>
+                        <td><span class="bd ok"><span class="d"></span>生效中</span></td>
+                        <td><span class="src ov">覆盖 · rate.chat 120/60s</span></td>
+                      </tr>
+                      <tr>
+                        <td><b>报表机器人</b><div class="sub">昨天 17:05</div></td>
+                        <td><span class="idmono">sk-2b91••••••••</span></td>
+                        <td><span class="bd ok"><span class="d"></span>生效中</span></td>
+                        <td><span class="src pl">平台默认</span></td>
+                      </tr>
+                      <tr>
+                        <td><b>临时测试</b><div class="sub">12-24 10:12</div></td>
+                        <td><span class="idmono">sk-51c0••••••••</span></td>
+                        <td><span class="bd mu">已停用</span></td>
+                        <td><span class="src pl">平台默认</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="card kcard" style="margin-top:12px">
+                  <div class="kh"><svg class="ic" aria-hidden="true" style="color:var(--a-brand)"><use href="#i-gauge"/></svg><b>配额与用量</b><span class="src ov" style="margin-left:auto">知识库问答助手</span></div>
+                  <div class="sub">配额主体是这把 Key 自己（<code style="font:10.5px var(--mono);background:var(--a-s2);border:1px solid var(--a-line);border-radius:4px;padding:0 4px">api_key:{keyId}</code>），不与你的网页问答或其他 Key 共用额度</div>
+                  <div class="qrow"><span class="qk">rate.chat</span><span class="qv"><b>120</b> / 60s</span><span class="qn"><i style="width:31%"></i></span><span class="qu">已用 37 · 剩 83 · 重置 42s</span><span class="src ov">覆盖</span></div>
+                  <div class="qrow"><span class="qk">rate.retrieval</span><span class="qv"><b>120</b> / 60s</span><span class="qn"><i style="width:4%"></i></span><span class="qu">已用 5 · 剩 115 · 重置 18s</span><span class="src ov">覆盖</span></div>
+                  <div class="qrow"><span class="qk">rate.embedding</span><span class="qv"><b>60</b> / 60s</span><span class="qn"><i style="width:0%"></i></span><span class="qu">已用 0 · 剩 60</span><span class="src pl">平台默认</span></div>
+                  <div class="qrow"><span class="qk">concurrency.run</span><span class="qv"><b>64</b> 活跃</span><span class="qn"><i style="width:3%"></i></span><span class="qu">活跃 2 · 剩 62</span><span class="src pl">平台默认</span></div>
+                  <div class="qrow"><span class="qk">suspended.run</span><span class="qv"><b>32</b> 挂起</span><span class="qn"><i style="width:0%"></i></span><span class="qu">挂起 0 · 剩 32</span><span class="src pl">平台默认</span></div>
+                  <div style="margin-top:9px;display:flex;align-items:center;gap:10px;font-size:11px;color:var(--a-ink3)">
+                    <span>近 30 天：1,284 次调用 · 2.4M tokens</span>
+                    <span class="sp" style="flex:1"></span>
+                    <span class="lnk">查看 /v1/me 示例 →</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="side">
+                <div class="card kcard">
+                  <div class="kh"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg><b>知识库问答助手</b></div>
+                  <div class="sub">wk_7f3a… · 签发于 12-18</div>
+                  <div class="kv2"><span style="color:var(--a-ink3)">代表账号</span><b>何嘉树</b></div>
+                  <div class="kv2"><span style="color:var(--a-ink3)">过期时间</span><b>长期有效</b></div>
+                  <div class="kv2"><span style="color:var(--a-ink3)">能力范围（scopes）</span><b>6 项</b></div>
+                  <div class="scope-chips">
+                    <span class="scope-chip">chat</span><span class="scope-chip">embedding</span><span class="scope-chip">kb.read</span>
+                    <span class="scope-chip">workflow.run</span><span class="scope-chip">runs.read</span><span class="scope-chip">runs.write</span>
+                  </div>
+                  <div class="kv2" style="margin-top:8px"><span style="color:var(--a-ink3)">配额调整</span><span class="lnk for-admin-only">由管理员在「配额与限流」调整 →</span><span class="for-user-only" style="font-size:11px;color:var(--a-ink3)">只读 · 如需调整请联系管理员</span></div>
+                </div>
+                <div class="card kcard">
+                  <div class="kh"><svg class="ic" aria-hidden="true" style="color:var(--a-teal)"><use href="#i-check"/></svg><b>自检</b></div>
+                  <div class="sub">把这个 Key 的额度给集成方看</div>
+                  <div style="font:11px var(--mono);background:var(--a-s2);border:1px solid var(--a-line);border-radius:8px;padding:8px 10px;color:var(--a-ink2);line-height:1.8">
+                    GET /api/ai/v1/me<br>
+                    <span style="color:var(--a-ink3)">→ quotas: [ rate.chat 120,<br>&nbsp;&nbsp;concurrency.run 64, ... ]</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- ============ ⑤ 429 拒绝详情 ============ -->
+      <div class="pg" data-pg="deny">
+        <div class="ph">
+          <h1>429 拒绝详情</h1>
+          <span class="sub">系统设置 · 配额与限流 · 近 7 天</span>
+          <span class="sp"></span>
+          <button class="hbtn" id="backOverview"><svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg>返回总览</button>
+        </div>
+        <div class="body">
+          <div class="snav">
+            <div class="lab">访问与治理</div>
+            <div class="it on"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg>配额与限流<span class="n">12</span></div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>安全与运维</div>
+            <div class="lab">模型与能力</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>对话模型</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>检索设置</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>工具调用</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-store"/></svg>MCP 服务（双向）</div>
+            <div class="lab">系统</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>定时任务</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>通知外发（邮件）</div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-set"/></svg>沙盒</div>
+          </div>
+          <div class="sbody">
+            <div class="kpi3">
+              <div class="stat">
+                <div class="ico" style="background:#fdeceb;color:#b3261e"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg></div>
+                <div><div class="nm">近 7 天拒绝</div><div class="vl">128</div><div class="dl" style="color:var(--a-teal)">较上周 −18%</div></div>
+              </div>
+              <div class="stat">
+                <div class="ico"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></div>
+                <div><div class="nm">今日拒绝</div><div class="vl">29</div><div class="dl">其中 rate.chat 21</div></div>
+              </div>
+              <div class="stat">
+                <div class="ico" style="background:#fdf5e6;color:#96620f"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></div>
+                <div><div class="nm">受影响主体</div><div class="vl">4</div><div class="dl" style="color:var(--a-ink3)">最多：知识库问答助手 71</div></div>
+              </div>
+            </div>
+            <div class="callout info">
+              <svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>
+              <span>拒绝记录来自 v1 调用台账（429 按维度归因）；内部端点 429 以结构化日志为准。点「调整额度」可带主体与维度直达覆盖弹窗。</span>
+            </div>
+            <div class="toolbar">
+              <div class="chipr">
+                <button class="on">全部</button><button>rate.chat</button><button>concurrency.run</button><button>rate.retrieval</button>
+              </div>
+              <div class="search" style="margin-left:auto"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>搜索主体 / 端点</div>
+            </div>
+            <div class="tblwrap">
+              <table class="dt">
+                <thead><tr>
+                  <th scope="col">时间</th><th scope="col">主体</th><th scope="col">维度</th><th scope="col">端点</th><th scope="col">原因</th><th scope="col">重试</th><th scope="col"></th>
+                </tr></thead>
+                <tbody>
+                  <tr>
+                    <td class="idmono">14:32:05</td>
+                    <td><b>知识库问答助手</b><div class="sub idmono">wk_7f3a… · API Key</div></td>
+                    <td><span style="font:11.5px var(--mono);color:var(--a-ink)">rate.chat</span></td>
+                    <td class="idmono">POST /v1/chat/completions</td>
+                    <td>已用 120 / 120（覆盖）</td>
+                    <td class="idmono">18s</td>
+                    <td class="acts"><span class="lnk" data-open-edit>调整额度</span></td>
+                  </tr>
+                  <tr>
+                    <td class="idmono">14:30:44</td>
+                    <td><b>华辰科技</b><div class="sub idmono">t_east · 租户</div></td>
+                    <td><span style="font:11.5px var(--mono);color:var(--a-ink)">concurrency.run</span></td>
+                    <td class="idmono">POST /v1/agents/{id}/runs</td>
+                    <td>活跃 512 / 512（租户聚合）</td>
+                    <td class="idmono">5s</td>
+                    <td class="acts"><span class="lnk">查看主体</span></td>
+                  </tr>
+                  <tr>
+                    <td class="idmono">14:29:12</td>
+                    <td><b>刘敏</b><div class="sub idmono">u_1290 · 用户</div></td>
+                    <td><span style="font:11.5px var(--mono);color:var(--a-ink)">rate.chat</span></td>
+                    <td class="idmono">POST /chat</td>
+                    <td>已用 30 / 30（覆盖）</td>
+                    <td class="idmono">42s</td>
+                    <td class="acts"><span class="lnk" data-open-edit>调整额度</span></td>
+                  </tr>
+                  <tr>
+                    <td class="idmono">14:26:31</td>
+                    <td><b>知识库问答助手</b><div class="sub idmono">wk_7f3a… · API Key</div></td>
+                    <td><span style="font:11.5px var(--mono);color:var(--a-ink)">rate.retrieval</span></td>
+                    <td class="idmono">POST /v1/retrieval</td>
+                    <td>已用 120 / 120（覆盖）</td>
+                    <td class="idmono">9s</td>
+                    <td class="acts"><span class="lnk" data-open-edit>调整额度</span></td>
+                  </tr>
+                  <tr>
+                    <td class="idmono">14:21:08</td>
+                    <td><b>知识库问答助手</b><div class="sub idmono">wk_7f3a… · API Key</div></td>
+                    <td><span style="font:11.5px var(--mono);color:var(--a-ink)">rate.chat</span></td>
+                    <td class="idmono">POST /v1/chat/completions</td>
+                    <td>已用 120 / 120（覆盖）</td>
+                    <td class="idmono">51s</td>
+                    <td class="acts"><span class="lnk" data-open-edit>调整额度</span></td>
+                  </tr>
+                  <tr>
+                    <td class="idmono">14:18:02</td>
+                    <td><b>企业微信客服</b><div class="sub idmono">wk_2b91… · API Key</div></td>
+                    <td><span style="font:11.5px var(--mono);color:var(--a-ink)">concurrency.run</span></td>
+                    <td class="idmono">POST /v1/agents/{id}/runs</td>
+                    <td>活跃 16 / 16（覆盖）</td>
+                    <td class="idmono">5s</td>
+                    <td class="acts"><span class="lnk">查看主体</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card scard" style="margin-top:12px">
+              <h3><svg class="ic" aria-hidden="true" style="color:var(--a-red)"><use href="#i-chart"/></svg>近 7 天按日拒绝</h3>
+              <div class="cap">合计 128 · 峰值 12-30（30 次）</div>
+              <div class="daybars">
+                <div class="daybar"><span class="vt">12</span><i class="bar" style="height:24px"></i><span class="lb">12-25</span></div>
+                <div class="daybar"><span class="vt">8</span><i class="bar" style="height:16px"></i><span class="lb">12-26</span></div>
+                <div class="daybar"><span class="vt">24</span><i class="bar" style="height:48px"></i><span class="lb">12-27</span></div>
+                <div class="daybar"><span class="vt">18</span><i class="bar" style="height:36px"></i><span class="lb">12-28</span></div>
+                <div class="daybar"><span class="vt">10</span><i class="bar" style="height:20px"></i><span class="lb">12-29</span></div>
+                <div class="daybar"><span class="vt">30</span><i class="bar" style="height:60px"></i><span class="lb">12-30</span></div>
+                <div class="daybar"><span class="vt">26</span><i class="bar" style="height:52px"></i><span class="lb">12-31</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ ⑥ 空态 / 加载 / 失败 ============ -->
+      <div class="pg" data-pg="states">
+        <div class="ph">
+          <h1>状态：空态 / 加载 / 失败</h1>
+          <span class="sub">覆盖策略表与总览的三种非正常态</span>
+        </div>
+        <div class="body">
+          <div class="sbody" style="padding:18px 20px">
+            <div class="callout info">
+              <svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>
+              <span>统一口径：空态给下一步动作；加载用骨架不闪数字；失败给整块错误条 + 重试，<b>不显示全 0 假数据</b>。</span>
+            </div>
+            <div class="stategrid">
+              <div class="stcard">
+                <div class="sttitle"><span class="src pl">空态</span>还没有覆盖策略</div>
+                <div class="stbox">
+                  <div class="empty">
+                    <svg class="ic" aria-hidden="true" style="width:26px;height:26px;color:var(--a-ink3)"><use href="#i-gauge"/></svg>
+                    <b>暂无覆盖策略</b>
+                    <span>全部租户与主体当前都使用平台默认值。</span>
+                    <button class="hbtn pri" style="margin-top:4px"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>新建覆盖</button>
+                  </div>
+                </div>
+                <p>列表 0 行时展示；不隐藏「平台默认」卡片，不做全屏空页。</p>
+              </div>
+              <div class="stcard">
+                <div class="sttitle"><span class="src pl">加载</span>覆盖策略加载中</div>
+                <div class="stbox">
+                  <div style="width:100%">
+                    <div class="sk-row"><i style="width:24%"></i><i style="width:12%"></i><i style="width:24%"></i><i style="width:16%"></i></div>
+                    <div class="sk-row"><i style="width:20%"></i><i style="width:12%"></i><i style="width:22%"></i><i style="width:18%"></i></div>
+                    <div class="sk-row"><i style="width:26%"></i><i style="width:12%"></i><i style="width:20%"></i><i style="width:14%"></i></div>
+                    <div class="sk-row" style="margin-bottom:0"><i style="width:18%"></i><i style="width:12%"></i><i style="width:25%"></i><i style="width:16%"></i></div>
+                  </div>
+                </div>
+                <p>骨架列宽与表格一致；KPI 用占位块；不使用 0 占位，不闪屏。</p>
+              </div>
+              <div class="stcard">
+                <div class="sttitle"><span class="src pl">失败</span>覆盖策略加载失败</div>
+                <div class="stbox">
+                  <div class="errbox">
+                    <svg class="ic" aria-hidden="true" style="width:26px;height:26px;color:var(--a-red)"><use href="#i-warn"/></svg>
+                    <b>加载失败：覆盖策略暂时无法读取</b>
+                    <span>接口返回 503（服务繁忙）。<br>当前显示的用量数字不代表真实值。</span>
+                    <button class="hbtn" style="margin-top:4px"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>重试</button>
+                  </div>
+                </div>
+                <p>整块错误条 + 重试；保留旧数据时标「数据可能过期」，失败原因带状态码。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ ⑦ 租户管理员视角 ============ -->
+      <div class="pg" data-pg="tenant">
+        <div class="ph">
+          <h1>配额与限流</h1>
+          <span class="sub">租户管理员 · 华辰科技（t_east）</span>
+          <span class="sp"></span>
+          <span class="bd vi">仅本租户</span>
+          <button class="hbtn pri" id="newPolicyBtn2"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>新建覆盖</button>
+        </div>
+        <div class="body">
+          <div class="snav">
+            <div class="lab">访问与治理</div>
+            <div class="it on"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg>配额与限流<span class="n">2</span></div>
+            <div class="it"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>安全与运维</div>
+            <div class="lab">提示</div>
+            <div class="it" style="height:auto;padding:6px 9px;display:block;color:var(--a-ink3);font-size:10.8px;line-height:1.6;cursor:default">其它设置分组由平台管理员维护，本租户不可见。</div>
+          </div>
+          <div class="sbody">
+            <div class="role-banner t">
+              <svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>
+              <span><b>租户管理员视角</b>：只能查看/调整本租户（华辰科技）及下属主体的覆盖；平台默认只读，由平台管理员维护。</span>
+            </div>
+            <div class="kpi4">
+              <div class="stat">
+                <div class="ico"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg></div>
+                <div><div class="nm">本租户覆盖</div><div class="vl">2</div><div class="dl">平台默认 7（只读）</div></div>
+              </div>
+              <div class="stat">
+                <div class="ico"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg></div>
+                <div style="flex:1"><div class="nm">活跃顶层 Run</div><div class="vl">12 <span style="font-size:11px;color:var(--a-ink3);font-weight:400">/ 256</span></div>
+                  <div class="meter"><i style="width:5%"></i></div></div>
+              </div>
+              <div class="stat">
+                <div class="ico" style="background:#fdf5e6;color:#96620f"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></div>
+                <div style="flex:1"><div class="nm">挂起中</div><div class="vl">1 <span style="font-size:11px;color:var(--a-ink3);font-weight:400">/ 64</span></div>
+                  <div class="meter"><i style="width:2%"></i></div></div>
+              </div>
+              <div class="stat">
+                <div class="ico" style="background:#fdeceb;color:#b3261e"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg></div>
+                <div><div class="nm">近 7 天拒绝</div><div class="vl">21</div><div class="dl" style="color:var(--a-teal)">较上周 −8%</div></div>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <div class="chipr"><button class="on">全部</button><button>API Key</button><button>用户</button></div>
+              <div class="search" style="margin-left:auto"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>搜索本租户主体</div>
+            </div>
+            <div class="tblwrap">
+              <table class="dt">
+                <thead><tr>
+                  <th scope="col">主体</th><th scope="col">类型</th><th scope="col">维度</th><th scope="col">覆盖值</th><th scope="col">租户上限</th><th scope="col">来源</th><th scope="col">操作</th>
+                </tr></thead>
+                <tbody>
+                  <tr>
+                    <td><b>华辰科技</b><div class="sub idmono">t_east · 12-30 10:05 · 何嘉树</div></td>
+                    <td><span class="bd vi">租户</span></td>
+                    <td><span style="font:11.5px var(--mono);color:var(--a-ink)">concurrency.run</span></td>
+                    <td><b>256</b><div class="sub">平台默认 512</div></td>
+                    <td>256</td>
+                    <td><span class="src ov">覆盖</span></td>
+                    <td class="acts"><button class="ibtn" title="编辑" aria-label="编辑覆盖策略" data-open-edit><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="ibtn" title="删除" aria-label="删除覆盖策略" data-del><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></td>
+                  </tr>
+                  <tr>
+                    <td><b>知识库问答助手</b><div class="sub idmono">wk_7f3a… · 12-31 14:20 · 何嘉树</div></td>
+                    <td><span class="bd in">API Key</span></td>
+                    <td><span style="font:11.5px var(--mono);color:var(--a-ink)">rate.chat</span></td>
+                    <td><b>120</b> / 60s<div class="sub">平台默认 10 / 60s</div></td>
+                    <td>—</td>
+                    <td><span class="src ov">覆盖</span></td>
+                    <td class="acts"><button class="ibtn" title="编辑" aria-label="编辑覆盖策略" data-open-edit><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="ibtn" title="删除" aria-label="删除覆盖策略" data-del><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p style="margin:9px 2px 0;font-size:11px;color:var(--a-ink3);line-height:1.7">
+              本租户内新建的覆盖只对 「华辰科技」 及其下属主体生效；租户聚合闸由本租户的租户级覆盖决定。
+            </p>
+
+            <div class="ovbelow">
+              <div class="card scard">
+                <h3><svg class="ic" aria-hidden="true" style="color:var(--a-ink3)"><use href="#i-shield"/></svg>平台默认（只读）<span class="lockrow" style="margin-left:auto;margin-top:0"><svg class="ic" aria-hidden="true" style="width:12px;height:12px"><use href="#i-lock"/></svg>由平台管理员维护</span></h3>
+                <div class="cap">租户管理员不可修改；覆盖优先于这里</div>
+                <div class="defgrid">
+                  <div class="defrow"><span class="k">rate.chat</span><span class="v">10 / 60s</span></div>
+                  <div class="defrow"><span class="k">rate.embedding</span><span class="v">60 / 60s</span></div>
+                  <div class="defrow"><span class="k">rate.retrieval</span><span class="v">60 / 60s</span></div>
+                  <div class="defrow"><span class="k">concurrency.run</span><span class="v">8 / 64 / 512</span></div>
+                  <div class="defrow"><span class="k">concurrency.child</span><span class="v">8 / 父轮</span></div>
+                  <div class="defrow"><span class="k">suspended.run</span><span class="v">8 / 32 / 256</span></div>
+                </div>
+              </div>
+              <div class="card scard">
+                <h3><svg class="ic" aria-hidden="true" style="color:var(--a-red)"><use href="#i-warn"/></svg>近 7 天拒绝</h3>
+                <div class="cap">本租户（总量 21）</div>
+                <div class="denyrow"><span class="k">rate.chat</span><span class="denybar"><i style="width:100%"></i></span><span class="v">16</span></div>
+                <div class="denyrow"><span class="k">concurrency.run</span><span class="denybar"><i style="width:31%"></i></span><span class="v">5</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 弹窗（state=edit 时显示） ============ -->
+      <div class="modal-dim">
+        <div class="modal" role="dialog" aria-modal="true" aria-label="新建覆盖策略">
+          <div class="mh">
+            <svg class="ic" aria-hidden="true" style="color:var(--a-brand)"><use href="#i-gauge"/></svg>
+            <h3>新建覆盖策略</h3>
+            <button class="x" data-close-edit title="关闭"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="mb">
+            <div class="mfield">
+              <label>主体类型</label>
+              <div class="seg">
+                <button>租户</button><button class="on">API Key</button><button>用户</button><button>分享</button>
+              </div>
+              <div class="inp">
+                <svg class="ic" aria-hidden="true" style="color:var(--a-ink3)"><use href="#i-key"/></svg>
+                <span class="val">知识库问答助手</span>
+                <span class="mono">wk_7f3a…</span>
+                <svg class="ic" aria-hidden="true" style="color:var(--a-ink3)"><use href="#i-chev"/></svg>
+              </div>
+              <div class="hint">覆盖只对这一个主体生效；同一主体的其它维度不受影响。</div>
+            </div>
+
+            <div class="mfield">
+              <label>维度</label>
+              <div class="inp">
+                <span class="val">rate.chat · 速率（对话）</span>
+                <svg class="ic" aria-hidden="true" style="color:var(--a-ink3)"><use href="#i-chev"/></svg>
+              </div>
+              <div class="hint">可选维度：速率（对话 / 向量 / 检索 / 知识库写 / 工作流触发 / 上传）、并发、挂起、分享游客额度。</div>
+            </div>
+
+            <div class="mrow2">
+              <div class="mfield">
+                <label>覆盖额度</label>
+                <div class="inp"><span class="val">120</span><span class="mono">次</span></div>
+                <div class="hint"><code>0</code> = 不限；留空 = 继承平台默认。</div>
+              </div>
+              <div class="mfield">
+                <label>窗口</label>
+                <div class="inp"><span class="val">跟随平台默认（60 秒）</span><svg class="ic" aria-hidden="true" style="color:var(--a-ink3)"><use href="#i-chev"/></svg></div>
+                <div class="hint">仅速率维度可改窗口。</div>
+              </div>
+            </div>
+
+            <div class="preview">
+              <div>生效预览</div>
+              <div style="margin-top:3px">平台默认 <b>10 次 / 60 秒</b> <span style="color:var(--a-ink3)">→</span> 主体覆盖 <span class="to">120 次 / 60 秒</span></div>
+              <div style="margin-top:3px;color:var(--a-ink3);font-size:11px">该主体仍受租户聚合闸约束：华辰科技当前 29 / 512 并发。</div>
+            </div>
+          </div>
+          <div class="mf">
+            <span class="hint">保存后本节点立即生效，其它节点最多 30 秒收敛。</span>
+            <button class="hbtn" data-close-edit>取消</button>
+            <button class="hbtn pri" data-close-edit>保存策略</button>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- ============ 删除确认弹窗（state=delconf 时显示） ============ -->
+      <div class="modal-dim del-dim">
+        <div class="modal sm" role="alertdialog" aria-modal="true" aria-labelledby="delTitle">
+          <div class="mh">
+            <svg class="ic" aria-hidden="true" style="color:var(--a-red)"><use href="#i-warn"/></svg>
+            <h3 id="delTitle">删除覆盖策略</h3>
+            <button class="x" data-close-edit title="关闭" aria-label="关闭"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="mb">
+            <div style="font-size:12.5px">确定删除「知识库问答助手 · <code style="font:11px var(--mono);background:var(--a-s2);border:1px solid var(--a-line);border-radius:4px;padding:1px 5px">rate.chat</code>」的覆盖？</div>
+            <div class="preview" style="margin-top:10px">
+              <div>删除后回落平台默认：<b>10 次 / 60 秒</b>（当前覆盖 120 次 / 60 秒）</div>
+              <div style="margin-top:3px;color:var(--a-ink3);font-size:11px">已有活跃 Run 不受影响；其它节点最多 30 秒收敛。</div>
+            </div>
+          </div>
+          <div class="mf">
+            <span class="hint">删除后可在平台默认页重新核对默认值。</span>
+            <button class="hbtn" data-close-edit>取消</button>
+            <button class="hbtn danger" data-close-edit>删除</button>
+          </div>
+        </div>
+      </div>
+    </div><!-- /main -->
+  </div><!-- /stage -->
+  </div><!-- /stagewrap -->
+
+  <!-- 移动端舞台（⑩ 移动端） -->
+  <div class="mobilewrap" id="mobilewrap">
+    <div class="phone">
+      <div class="m-top">
+        <div class="logo">渠</div>
+        <b>配额与限流</b>
+        <span class="sp"></span>
+        <span class="bd in">平台管理员</span>
+      </div>
+      <div class="m-body">
+        <div class="m-kpi2">
+          <div class="m-stat"><div class="nm">生效策略</div><div class="vl">12</div></div>
+          <div class="m-stat"><div class="nm">活跃顶层 Run</div><div class="vl">37 <small>/ 512</small></div></div>
+          <div class="m-stat"><div class="nm">挂起中</div><div class="vl">4 <small>/ 256</small></div></div>
+          <div class="m-stat"><div class="nm">近 7 天拒绝</div><div class="vl">128</div></div>
+        </div>
+        <div class="m-chips">
+          <span class="on">全部</span><span>租户</span><span>API Key</span><span>用户</span>
+        </div>
+        <div class="m-card">
+          <div class="h"><svg class="ic" aria-hidden="true" style="color:var(--a-brand)"><use href="#i-key"/></svg>知识库问答助手<span class="src ov">覆盖</span></div>
+          <div class="s">API Key · wk_7f3a…</div>
+          <div class="r"><span style="font:11px var(--mono)">rate.chat</span><b>120 / 60s</b><span class="blue-x">平台默认 10 / 60s</span></div>
+        </div>
+        <div class="m-card">
+          <div class="h"><svg class="ic" aria-hidden="true" style="color:var(--a-violet)"><use href="#i-users"/></svg>华辰科技<span class="src ov">覆盖</span></div>
+          <div class="s">租户 · t_east</div>
+          <div class="r"><span style="font:11px var(--mono)">concurrency.run</span><b>256</b><span class="blue-x">平台默认 512</span></div>
+        </div>
+        <div class="m-card">
+          <div class="h"><svg class="ic" aria-hidden="true" style="color:var(--a-ink2)"><use href="#i-user"/></svg>刘敏<span class="src ov">覆盖</span></div>
+          <div class="s">用户 · u_1290</div>
+          <div class="r"><span style="font:11px var(--mono)">rate.chat</span><b>30 / 60s</b><span class="blue-x">平台默认 10 / 60s</span></div>
+        </div>
+        <div class="m-card">
+          <div class="h"><svg class="ic" aria-hidden="true" style="color:var(--a-brand)"><use href="#i-key"/></svg>企业微信客服<span class="src ov">覆盖</span></div>
+          <div class="s">API Key · wk_2b91…</div>
+          <div class="r"><span style="font:11px var(--mono)">concurrency.run</span><b>16</b><span class="blue-x">平台默认 64</span></div>
+        </div>
+      </div>
+      <div class="m-fab"><svg class="ic" aria-hidden="true" style="width:15px;height:15px"><use href="#i-plus"/></svg>新建覆盖</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 02 说明 ================= -->
+<section class="sec">
+  <div class="sec-head"><span class="sec-no">02</span><h2>设计说明与落点</h2><p>为什么这样排 · 不新增什么</p></div>
+  <div class="notes">
+    <div class="notec">
+      <h4>入口沿用现有信息架构</h4>
+      <p>不新增一级导航：<b>系统设置 → 配额与限流</b> 替换原「接口限流」面板（同一位置、同一副壳层）；个人侧入口放在 <b>个人设置 → API 密钥</b> 的 Key 明细里。</p>
+    </div>
+    <div class="notec">
+      <h4>三层策略一眼看全</h4>
+      <p>列表只列「覆盖」的行，未列出的主体走平台默认；<b>来源列</b>用 `覆盖 / 平台默认` 标签溯源。侧栏「平台默认（热更）」把当前默认值并排展示，避免翻页对照。</p>
+    </div>
+    <div class="notec">
+      <h4>弹窗里给「生效预览」</h4>
+      <p>改额度的风险在「改完到底是多少」：弹窗底部固定展示 <code>平台默认 → 覆盖值</code> 与租户聚合闸提示；<code>0=不限</code>、<code>留空=继承</code> 写在字段下。</p>
+    </div>
+    <div class="notec">
+      <h4>与 /v1/me 同一口径</h4>
+      <p>Key 面板里的每行配额（limit / used / remaining / resetAt / source）就是 <code>GET /api/ai/v1/me</code> 的 <code>quotas[]</code> 渲染，前端不另算。</p>
+    </div>
+  </div>
+  <div class="notes" style="margin-top:12px">
+    <div class="notec">
+      <h4>状态与空态</h4>
+      <p>列表为空 → 显示「暂无覆盖，全部主体走平台默认」；平台默认被改 → 侧栏对应行高亮 + 「热更」提示；429 拒绝卡为 0 时显示「近 7 天无拒绝」。</p>
+    </div>
+    <div class="notec">
+      <h4>响应式（沿用 2.0）</h4>
+      <p>1440 基准；≤1180 隐藏设置左导航，侧栏卡片压到内容下方；≤900 列表卡片化、弹窗全屏抽屉（见 <b>⑩ 移动端</b> 稿）。</p>
+    </div>
+    <div class="notec">
+      <h4>无障碍</h4>
+      <p>弹窗 role=dialog + 焦点首字段；来源标签不单靠颜色（文字「覆盖 / 平台默认」）；用量条带数值文本，不依赖色觉；按钮 ≥32px 热区。</p>
+    </div>
+    <div class="notec">
+      <h4>不在本稿</h4>
+      <p>不做 end-user 二级桶配置页（可选增强、默认关）；不做「用量/费用配额」页（已退役）；<code>/v1/me</code> 与 429 契约是接口文档内容。</p>
+    </div>
+  </div>
+  <div class="notes" style="margin-top:12px">
+    <div class="notec">
+      <h4>权限视角（角色态）</h4>
+      <p>平台管理员：改平台默认 + 全租户覆盖（①–④）；<b>租户管理员</b>（⑦）：只看/改本租户及下属主体，平台默认只读；<b>普通用户</b>（⑧）：Key 面板只读，不能改额度。</p>
+    </div>
+    <div class="notec">
+      <h4>危险操作与审计</h4>
+      <p>删除覆盖二次确认见 <b>⑨ 删除确认</b>（写明回落平台默认值）；「恢复默认」同样确认。表内已带 <b>操作人</b>（何嘉树），接口侧由 <code>updated_by</code> 落库。</p>
+    </div>
+    <div class="notec">
+      <h4>键盘与焦点</h4>
+      <p>弹窗：打开时焦点进首字段、Tab 困在框内、Esc 关闭、关闭后焦点回到触发按钮（<code>role="dialog"</code> + <code>aria-modal</code> 已有；本稿演示了 Esc）。全部按钮/链接有 <code>:focus-visible</code> 描边。</p>
+    </div>
+    <div class="notec">
+      <h4>加载 / 错误 / 空态</h4>
+      <p>见 <b>⑥ 空态/加载/失败</b>：空态给「新建覆盖」动作；加载 4 行骨架；失败整块错误条 + 重试，不显示全 0。近 7 天无拒绝时显示「近 7 天无拒绝」。</p>
+    </div>
+  </div>
+</section>
+
+<div class="foot">问渠 · 配额与限流管理界面效果稿 · 2026-12-31 · 基于 问渠2.0-base.css；未改代码。</div>
+
+</div><!-- /sheet -->
+</div><!-- /report -->
+
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  var wrap = document.getElementById('stagewrap');
+  var mobileWrap = document.getElementById('mobilewrap');
+  var W = 1440, H = 880;
+
+  function fit() {
+    var s = wrap.clientWidth / W;
+    stage.style.transform = 'scale(' + s + ')';
+    wrap.style.height = Math.round(H * s) + 'px';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  var tabs = document.querySelectorAll('.stagebar .pg-tab');
+  var PG_OF = { edit: 'overview', delconf: 'overview', user: 'apikey' };
+  function setState(s) {
+    var isMobile = (s === 'mobile');
+    if (isMobile) {
+      mobileWrap.classList.add('on');
+      wrap.style.display = 'none';
+    } else {
+      mobileWrap.classList.remove('on');
+      wrap.style.display = 'block';
+      fit();
+    }
+    stage.setAttribute('data-state', s);
+    tabs.forEach(function (t) { t.classList.toggle('on', t.dataset.state === s); });
+    var pgKey = PG_OF[s] || s;
+    document.querySelectorAll('.pg').forEach(function (p) { p.classList.toggle('on', p.dataset.pg === pgKey); });
+    if (!isMobile) fit();
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () { setState(t.dataset.state); });
+  });
+
+  document.querySelectorAll('#newPolicyBtn, #newPolicyBtn2, [data-open-edit]').forEach(function (b) {
+    b.addEventListener('click', function () { setState('edit'); });
+  });
+  document.querySelectorAll('[data-close-edit]').forEach(function (b) {
+    b.addEventListener('click', function () { setState('overview'); });
+  });
+  document.addEventListener('keydown', function (e) {
+    var st = stage.getAttribute('data-state');
+    if (e.key === 'Escape' && (st === 'edit' || st === 'delconf')) { setState('overview'); }
+  });
+  var backOverview = document.getElementById('backOverview');
+  if (backOverview) { backOverview.addEventListener('click', function () { setState('overview'); }); }
+  document.querySelectorAll('[data-del]').forEach(function (b) {
+    b.addEventListener('click', function () { setState('delconf'); });
+  });
+  document.getElementById('toDefaults').addEventListener('click', function () { setState('defaults'); });
+
+  var themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', function () {
+    var dark = stage.classList.toggle('dark');
+    themeBtn.innerHTML = dark
+      ? '<svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg>切到浅色'
+      : '<svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg>切到深色';
+  });
+})();
+</script>
+</body>
+</html>

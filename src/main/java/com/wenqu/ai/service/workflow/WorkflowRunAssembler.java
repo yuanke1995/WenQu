@@ -14,6 +14,7 @@ import com.wenqu.ai.model.WorkflowRun;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.user.UserConfigService;
 import com.wenqu.ai.util.RequestUser;
+import com.wenqu.ai.util.TenantContext;
 import com.wenqu.ai.vo.workflow.WorkflowConfigDefaultsVo;
 
 /**
@@ -105,6 +106,8 @@ final class WorkflowRunAssembler {
         String dslSource = cmd.dslSource();
         Map<String, Object> inputs = cmd.inputs();
         WorkflowRun run = new WorkflowRun();
+        String tenant = TenantContext.current();
+        run.setTenantId(tenant == null || tenant.isBlank() ? TenantContext.DEFAULT_TENANT : tenant);
         run.setId(UUID.randomUUID().toString());
         run.setWorkflowId(row.getId());
         run.setWorkspaceId(row.getWorkspaceId());

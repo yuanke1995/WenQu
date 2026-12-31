@@ -9,6 +9,7 @@ import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.Run;
 import com.wenqu.ai.model.RunCommand;
 import com.wenqu.ai.model.ToolApproval;
+import com.wenqu.ai.quota.QuotaCounterService;
 import lombok.RequiredArgsConstructor;
 
 /** 人与运行交互的动作口：答复、停止与 lease 过期收敛（卡片 CAS + 命令 + Run 状态同事务）。 */
@@ -20,6 +21,7 @@ public class RunInteractionService {
     private final RunEventStore eventStore;
     private final RunCommandStore commandStore;
     private final ToolApprovalMapper approvalMapper;
+    private final QuotaCounterService quotaCounters;
 
     /** 答复：CAS 卡片终态 + 写 answer 命令 + Run 回 QUEUED（同事务）。 */
     @Transactional
@@ -55,6 +57,9 @@ public class RunInteractionService {
         boolean requeued = false;
         if (RunStatus.WAITING_HUMAN.name().equals(run.getStatus())
                 && runMapper.requeueWaitingHuman(spec.runId(), now) > 0) {
+            RunPrincipal principal = principalOf(run);
+            quotaCounters.releaseSuspended(run.getTenantId(), principal);
+            quotaCounters.reacquireRun(run.getTenantId(), principal, run.getParentRunId());
             run.setStatus(RunStatus.QUEUED.name());
             run.setWaitingKind(null);
             run.setWaitingRef(null);
@@ -99,6 +104,7 @@ public class RunInteractionService {
         }
         approvalMapper.markPendingByOwner(RunStateService.OWNER_RUN, spec.runId(), "STOPPED", now);
         commandStore.cancelPending(RunStateService.OWNER_RUN, spec.runId());
+        releaseForInactiveStop(run);
         run.setStatus(RunStatus.STOPPED.name());
         eventStore.appendLocked(run, "run.stopped", spec.payloadJson(), now);
         return StopOutcome.STOPPED;
@@ -119,6 +125,7 @@ public class RunInteractionService {
         approvalMapper.markPendingByOwner(RunStateService.OWNER_RUN, runId, "STOPPED", now);
         commandStore.cancelPending(RunStateService.OWNER_RUN, runId);
         run.setStatus(RunStatus.STOPPED.name());
+        quotaCounters.releaseRun(run.getTenantId(), principalOf(run), run.getParentRunId());
         eventStore.appendLocked(run, "run.stopped", payloadJson, now);
         return true;
     }
@@ -139,6 +146,20 @@ public class RunInteractionService {
         return convergeExpired(run, now);
     }
 
+    private static RunPrincipal principalOf(Run run) {
+        return new RunPrincipal(run.getPrincipalType(), run.getPrincipalId());
+    }
+
+    /** 停止 QUEUED/WAITING_HUMAN：按停前状态释放对应计数（挂起释放 suspended，排队释放 concurrency）。 */
+    private void releaseForInactiveStop(Run run) {
+        RunPrincipal principal = principalOf(run);
+        if (RunStatus.WAITING_HUMAN.name().equals(run.getStatus())) {
+            quotaCounters.releaseSuspended(run.getTenantId(), principal);
+        } else {
+            quotaCounters.releaseRun(run.getTenantId(), principal, run.getParentRunId());
+        }
+    }
+
     private boolean convergeExpired(Run run, LocalDateTime now) {
         String runId = run.getRunId();
         if (run.getStopRequestedAt() != null) {
@@ -148,6 +169,7 @@ public class RunInteractionService {
             approvalMapper.markPendingByOwner(RunStateService.OWNER_RUN, runId, "STOPPED", now);
             commandStore.cancelPending(RunStateService.OWNER_RUN, runId);
             run.setStatus(RunStatus.STOPPED.name());
+            quotaCounters.releaseRun(run.getTenantId(), principalOf(run), run.getParentRunId());
             eventStore.appendLocked(run, "run.stopped", null, now);
             return true;
         }
@@ -158,6 +180,7 @@ public class RunInteractionService {
         approvalMapper.markPendingByOwner(RunStateService.OWNER_RUN, runId, "INTERRUPTED", now);
         commandStore.cancelPending(RunStateService.OWNER_RUN, runId);
         run.setStatus(RunStatus.INTERRUPTED.name());
+        quotaCounters.releaseRun(run.getTenantId(), principalOf(run), run.getParentRunId());
         eventStore.appendLocked(run, "run.error", RunEventStore.kv(
                 "code", RunStateService.ERROR_INTERRUPTED, "status", RunStatus.INTERRUPTED.name()), now);
         return true;

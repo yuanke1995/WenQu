@@ -156,6 +156,28 @@ public class ConfigDefaultsSeeder {
         d.put("ratelimit.uploadPerMinute", String.valueOf(properties.getRatelimit().getUploadPerMinute()));
         // 嵌入桶由 RateLimitService 按 bucket=embedding 动态读取；/v1/me 自检回显同一键
         d.put("ratelimit.embeddingPerMinute", "60");
+        // 并发配额（活跃顶层 Run；QuotaPolicyResolver 每次热读，0=该层不限）
+        d.put("quota.run.maxActive.user", "8");        // 单用户并发 Run 上限
+        d.put("quota.run.maxActive.apiKey", "64");     // 单 API Key 并发 Run 上限（与代表账号独立）
+        d.put("quota.run.maxActive.system", "16");     // 系统任务并发 Run 上限
+        d.put("quota.run.maxActive.share", "64");      // 单分享并发 Run 上限（游客轮）
+        d.put("quota.run.maxActive.tenant", "512");    // 租户内活跃 Run 合计上限
+        d.put("quota.run.maxChildrenPerParent", "8");  // 单父轮子智能体分支并发上限
+        // 挂起配额（WAITING_HUMAN 同时存在数；不计入并发；挂起满时新挂起 fail-closed）
+        d.put("quota.suspended.maxActive.user", "8");
+        d.put("quota.suspended.maxActive.apiKey", "32");
+        d.put("quota.suspended.maxActive.system", "16");
+        d.put("quota.suspended.maxActive.share", "32");
+        d.put("quota.suspended.maxActive.tenant", "256");
+        // 工作流运行并发上限（concurrency.workflow）：主体层 + 租户聚合层；0=不限
+        d.put("quota.workflow.maxActive", "32");
+        d.put("quota.workflow.maxActiveTenant", "512");
+        // 未绑定租户的运行/配额独立池（不再兜底 default）
+        d.put("quota.unboundTenantBucket", "_unbound");
+        // 新增速率桶默认（retrieval / kbWrite / workflowRun；数值与 RateLimitService 默认一致）
+        d.put("ratelimit.retrievalPerMinute", "60");
+        d.put("ratelimit.kbWritePerMinute", "10");
+        d.put("ratelimit.workflowRunPerMinute", "10");
         // 自动体检 LLM 评判（默认关，评估集大时耗时/成本明显）
         // 评判用独立模型（留空=跳过 LLM 自动评判）
         // 自动体检周期(ms，≤0=暂停)

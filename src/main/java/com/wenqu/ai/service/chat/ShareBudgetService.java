@@ -5,8 +5,11 @@ import java.util.List;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
+import com.wenqu.ai.quota.QuotaDimension;
+import com.wenqu.ai.quota.QuotaPolicyResolver;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.util.RedisUtil;
+import com.wenqu.ai.util.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -44,6 +47,7 @@ public class ShareBudgetService {
 
     private final RedisUtil redisUtil;
     private final ConfigService configService;
+    private final QuotaPolicyResolver quotaPolicyResolver;
 
     /**
      * 发起一轮游客对话前计数并校验：分享级与访客级任一超限即 429。
@@ -53,9 +57,17 @@ public class ShareBudgetService {
      */
     public void checkGuestTurn(String shareId, String visitorUid) {
         if (shareId == null || shareId.isBlank()){ return; }
-        int shareLimit = configService.getInt("share.guestDailyTurns", DEFAULT_DAILY_TURNS);
+        // allowance 维度统一走 QuotaPolicyResolver：主体（share）覆盖 → 租户覆盖 → 平台默认（share.*，0=关）
+        int shareLimit = quotaPolicyResolver.effectiveAllowance(QuotaDimension.ALLOWANCE_SHARE_TURNS,
+                shareId, TenantContext.current(),
+                configService.getInt("share.guestDailyTurns", DEFAULT_DAILY_TURNS)).limit();
         int visitorLimit = configService.getInt("share.guestDailyTurnsPerVisitor", DEFAULT_DAILY_TURNS_PER_VISITOR);
-        if (shareLimit <= 0 && visitorLimit <= 0){ return; }// 0/负=关闭该层（与限流桶同口径）// 0/负=关闭该层（与限流桶同口径）
+        long tokenLimit = quotaPolicyResolver.effectiveAllowance(QuotaDimension.ALLOWANCE_SHARE_TOKENS,
+                shareId, TenantContext.current(),
+                (int) Math.min(Integer.MAX_VALUE,
+                        configService.getLong("share.guestDailyTokens", DEFAULT_DAILY_TOKENS)))
+                .limit();
+        if (shareLimit <= 0 && visitorLimit <= 0 && tokenLimit <= 0){ return; }// 0/负=关闭该层（与限流桶同口径）
 
         String day = LocalDate.now().toString();
         if (shareLimit > 0) {
@@ -65,7 +77,6 @@ public class ShareBudgetService {
             incr("visitor:" + shareId + ":" + visitorUid + ":" + day, visitorLimit, "你今日的体验次数已用完，请明天再试");
         }
         // 第二层：token 用量（由台账在每笔模型调用后累加），下一轮前在这里拦
-        long tokenLimit = configService.getLong("share.guestDailyTokens", DEFAULT_DAILY_TOKENS);
         if (tokenLimit > 0) {
             Long used = readTokenUsed(shareId, day);
             if (used != null && used >= tokenLimit) {
@@ -78,7 +89,11 @@ public class ShareBudgetService {
     /** 台账在每笔模型调用后回调：把 token 累加到分享的当日计数（best-effort，不影响问答主链路） */
     public void addTokens(String shareId, long tokens) {
         if (shareId == null || shareId.isBlank() || tokens <= 0){ return; }
-        long tokenLimit = configService.getLong("share.guestDailyTokens", DEFAULT_DAILY_TOKENS);
+        long tokenLimit = quotaPolicyResolver.effectiveAllowance(QuotaDimension.ALLOWANCE_SHARE_TOKENS,
+                shareId, TenantContext.current(),
+                (int) Math.min(Integer.MAX_VALUE,
+                        configService.getLong("share.guestDailyTokens", DEFAULT_DAILY_TOKENS)))
+                .limit();
         if (tokenLimit <= 0){ return; }
         String key = tokenKey(shareId, LocalDate.now().toString());
         try {

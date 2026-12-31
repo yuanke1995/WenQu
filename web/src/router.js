@@ -69,6 +69,8 @@ const routes = [
   { path: '/tenants', component: page(() => import('./views/AppLayout.vue')), children: [{ path: '', component: page(() => import('./views/TenantsPage.vue')) }], meta: { requiresAdmin: true, title: '租户与开通' } },
   // 安全与运维（管理员面）：系统巡检（运行状态体检）/ 会话治理（强制下线）/ 平台公告（停机/升级通知）
   { path: '/security', component: page(() => import('./views/AppLayout.vue')), children: [{ path: '', component: page(() => import('./views/SecurityOpsPage.vue')) }], meta: { requiresAdmin: true, title: '安全与运维' } },
+  // 配额与限流：覆盖策略（平台默认 → 租户 → 主体）+ 租户配额总览；租户管理员限本租户，服务端同判据兜底
+  { path: '/quota', component: page(() => import('./views/AppLayout.vue')), children: [{ path: '', component: page(() => import('./views/QuotaPage.vue')) }], meta: { requiresAdmin: true, title: '配额与限流' } },
   { path: '/permissions', component: page(() => import('./views/AppLayout.vue')), children: [{ path: '', component: page(() => import('./views/PermissionsPage.vue')) }], meta: { requiresAdmin: true, title: '权限管理' } },
   { path: '/quality', component: page(() => import('./views/AppLayout.vue')), children: [{ path: '', component: page(() => import('./views/QualityPage.vue')) }], meta: { title: '质量' } },
   { path: '/settings', component: page(() => import('./views/AppLayout.vue')), children: [{ path: '', component: page(() => import('./views/SettingsPage.vue')) }], meta: { requiresAdmin: true, title: '系统设置' } },

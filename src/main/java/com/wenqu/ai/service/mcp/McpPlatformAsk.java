@@ -123,6 +123,7 @@ final class McpPlatformAsk {
                 .sessionId(sessionId).question(ask.question()).userId(key.getCreatedBy())
                 .userImages(List.of()).attachments(List.of()).skills(List.of())
                 .agentId(ask.agentId().isEmpty() ? null : ask.agentId()).modelOverride("")
+                .quotaSubjectType("api_key").quotaSubjectId(key.getId())
                 .build(), sink);
         if (!sink.awaitDone(timeoutMs)) {
             // 外部客户端的耐心比这里短（MCP TypeScript 客户端默认 60s，且进度通知不延长它），

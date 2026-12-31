@@ -189,7 +189,7 @@ export AI_VAPID_PRIVATE_KEY=              # VAPID 私钥；多副本必须同一
 export AI_VAPID_SUBJECT=mailto:admin@wenqu.local  # 推送服务要求的联系标识
 ```
 
-> **行为参数与模型配置不走环境变量**：`config-schema.json` 共 **94 个字段**（15 项 `personalOnly` 在**个人设置**维护，79 项管理端字段中 **74 项**在**系统设置页**可见、5 项为隐藏字段）；个人专属项含知识块填充上限、浏览器执行位置、问答推荐追问开关与联网搜索整套。内部与部署键由 `ConfigDefaults` / `ConfigService.defaults()` 定义，不进设置页（`config-schema.json` → `c_ai_config`，保存即生效）；聊天 / 视觉 / 向量 / 重排 / OCR 等模型走**模型供应商**登记 + 引用绑定（API Key RSA 加密入库，无全局兜底）。`application.yml` 不存任何模型网关与密钥；Web Push 的 VAPID 私钥只从环境变量读取，SMTP 口令走设置页（RSA 加密入库、不回显明文）。
+> **行为参数与模型配置不走环境变量**：`config-schema.json` 共 **102 个字段**（15 项 `personalOnly` 在**个人设置**维护，87 项管理端字段中 **82 项**在**系统设置页**可见、5 项为隐藏字段）；个人专属项含知识块填充上限、浏览器执行位置、问答推荐追问开关与联网搜索整套。内部与部署键由 `ConfigDefaults` / `ConfigService.defaults()` 定义，不进设置页（`config-schema.json` → `c_ai_config`，保存即生效）；聊天 / 视觉 / 向量 / 重排 / OCR 等模型走**模型供应商**登记 + 引用绑定（API Key RSA 加密入库，无全局兜底）。`application.yml` 不存任何模型网关与密钥；Web Push 的 VAPID 私钥只从环境变量读取，SMTP 口令走设置页（RSA 加密入库、不回显明文）。
 
 **本机执行器（工作区文件）**：工作区的文件在用户电脑上，需要在**那台电脑**上跑执行器：
 ```bash
@@ -389,7 +389,7 @@ Vite 将 `/proxy/**` 代理到 `http://localhost:8090/ai`。环境配置见 `web
 - **认证**：本地账号（PBKDF2 密码哈希 + 失败锁定）+ OIDC 授权码单点登录 + SAML 2.0 + SCIM 2.0 入站 + LDAP 目录同步；各 IdP 独立维护 issuer / clientId / clientSecret（RSA 加密，不回显明文，编辑时留空即沿用）/ 重定向 / 前端基址 / scopes / 身份映射与建号规则；`(provider, sub)` 复合唯一；成员管理可按账号解绑
 - **会话治理**：管理员可对单个账号或批量（单次 ≤100）执行强制下线——会话代数 +1，已签发的全部令牌当场失效；本人改密 / 管理员重置密码自动做同一件事；所有运维动作落审计
 - **密钥安全**：模型 API Key、MCP 请求头、HTTP 工具凭据、认证源密钥 RSA 加密入库、不回显明文（编辑时留空即沿用已存值）；对外 API Key 与服务账号令牌只存 SHA-256 哈希 + 前 8 位前缀（明文仅签发时返回一次），权限固定为问答链路——即便持有 Key 也访问不了管理端点；图片、产物与工作区文件走 HMAC 签名 URL；RSA 密钥文件不入库、不打进构建产物
-- **运行防护**：问答 / 上传按用户（无身份按 IP）Redis 固定窗口限频，超限返回 429，Redis 不可用自动放行；上传魔数校验、产物文件名白名单净化、隐藏名称拒绝写入；路径逐段校验并按真实路径比对前缀；工作区有轮次正在执行时拒绝改名 / 移动 / 删除该目录内文件；管理操作 `[AUDIT]` 审计
+- **运行防护**：问答 / 上传等按配额主体（API Key → `api_key:{keyId}`、登录用户 → `user:{uid}`、游客/无身份按 IP）Redis 令牌桶限频，超限返回 429（带 `Retry-After` 与 `X-Quota-*`），Redis 不可用降级本进程令牌桶（fail-closed）；上传魔数校验、产物文件名白名单净化、隐藏名称拒绝写入；路径逐段校验并按真实路径比对前缀；工作区有轮次正在执行时拒绝改名 / 移动 / 删除该目录内文件；管理操作 `[AUDIT]` 审计
 - **审计事件**：统一记录登录、配置、租户、成员、密钥与运维动作；支持按时间 / 操作人 / 动作 / 关键字分页查询、跨租户审阅（仅平台级）、CSV 合规导出（最多 10 万行，头部带留存期与链校验结论）与哈希链校验；队列满导致的未入库条数会显式暴露，不静默丢审计
 - **侧栏可编辑**：菜单顺序与显隐由数据驱动，管理员可拖拽排序、逐条显示 / 隐藏并恢复默认；隐藏只影响入口显示，不改变权限判定
 
@@ -457,7 +457,7 @@ docker compose up -d          # 自包含：redis-stack + meilisearch + 内置 M
 2. SSE 接口（`/chat`、`/chat/resume`、`/share/{token}/chat`、工作流运行流、`/api/ai/v1/chat/completions`（`stream=true`）、`/api/ai/v1/responses`（`stream=true`））网关需关闭响应缓冲
 3. **登录态透传**：用户身份只认 `Authorization: Bearer <JWT>`，**反向代理必须原样转发该头**；会话严格按登录用户隔离。OpenAI 兼容端点与对外工作流接口另走 API Key（`Authorization: Bearer sk-…` 或 `X-Api-Key`），网关需同样透传
 4. **不接受自报身份**：不读取任何客户端自报的用户标识请求头
-5. **接口限流**：问答 / 上传按「用户（无身份则按 IP）」Redis 固定窗口限频，Redis 不可用自动放行
+5. **接口限流**：问答 / 上传 / 向量等按「配额主体」分桶（API Key → `api_key:{keyId}`、登录用户 → `user:{uid}`、无身份按 IP）Redis 令牌桶（Lua：容量=limit、匀速回填）限频，Redis 不可用降级本进程令牌桶；并发 Run 上限按用户 / API Key / 系统任务 / 租户四层在设置页「配额与限流」热更（另支持租户/主体覆盖策略）
 6. **权限模型**：普通用户开放对话 / 知识库 / 智能体工作台 / 市场 / 我的产物 / 使用统计等日常链路；管理端点仅管理员可访问（403 fail-closed）
 7. **普通用户 UI 收敛**：管理路由带守卫，非管理员侧边栏不展示、直达 URL 自动跳回对话页并给出提示
 
@@ -606,7 +606,7 @@ ai-app:
     base-url: ${AI_MEILI_BASE_URL:http://localhost:7700}
     api-key: ${AI_MEILI_KEY:}
     index: ${AI_MEILI_INDEX:wenqu-chunks}  # 只从 env/yml 读，永不入库
-  ratelimit:                               # 接口限流（Redis 固定窗口）
+  ratelimit:                               # 接口限流（Redis 令牌桶）
     enabled: ${AI_RATELIMIT_ENABLED:false}
     chat-per-minute: ${AI_RATELIMIT_CHAT:10}
     upload-per-minute: ${AI_RATELIMIT_UPLOAD:10}
@@ -640,9 +640,9 @@ spring:
 
 > **模型配置无兜底**：`spring.ai.openai.*` 不配置；聊天 / 视觉 / 向量 / 重排 / OCR 模型引用解析不出时显式报错并引导到可修改的位置，不静默回落任何全局默认。记忆提炼复用本轮会话模型，不单独配置引用。
 
-### 系统设置（98 个 schema 字段 / 74 项设置页可见）
+### 系统设置（102 个 schema 字段 / 82 项设置页可见）
 
-设置项 schema 唯一定义源是 `src/main/resources/config-schema.json`（缺失即启动失败），共 **94 个字段**：必需 1 / 调优 32 / 工程参数 61。其中 **15 项 `personalOnly`** 在个人设置维护，管理端可见 **79 项**（5 项为 `hidden`，设置页可见 **74 项**）。不进 schema 的内部与部署键由 `ConfigDefaults` / `ConfigService.defaults()` 定义，另有 50 项内部键；个人归档偏好 `session.autoArchiveEnabled` / `autoArchiveDays` 存于 `c_ai_user`，经 `/user/preference` 读写。
+设置项 schema 唯一定义源是 `src/main/resources/config-schema.json`（缺失即启动失败），共 **102 个字段**：必需 1 / 调优 40 / 工程参数 61。其中 **15 项 `personalOnly`** 在个人设置维护，管理端可见 **87 项**（5 项为 `hidden`，设置页可见 **82 项**）。不进 schema 的内部与部署键由 `ConfigDefaults` / `ConfigService.defaults()` 定义，另有 59 项内部键；个人归档偏好 `session.autoArchiveEnabled` / `autoArchiveDays` 存于 `c_ai_user`，经 `/user/preference` 读写。
 
 **归属分层**：
 
@@ -667,9 +667,9 @@ spring:
 | `scheduled.*` / `workflow.*` / `sandbox.*` / `ops.*` / `dashboard.*` / `notification.*` | `scheduled.maxPerUser`(0=不限)、`workflow.maxSteps`(1000)、`workflow.runTimeoutSeconds`(0=不限)、`sandbox.commandTimeoutSeconds`(900)、`sandbox.idleReleaseMinutes`(60)、`ops.checkupIntervalMs`(1h)、`notification.dedupWindow`(1440 分钟) | 保存即生效；`workflow.maxConcurrentRuns` 与 `runQueueCapacity` 需重启 |
 | 内部键 | 图片、视觉、GraphRAG、分享游客额度、记忆提炼、`chat.goal.*` 等由 `ConfigDefaults` / `ConfigService.defaults()` 定义 | 不进设置页；默认值以代码为准 |
 
-### 设置页导航（10 个配置面板 / 9 个导航项 / 74 项可见参数）
+### 设置页导航（10 个配置面板 / 9 个导航项 / 82 项可见参数）
 
-**对话模型**（2）· **检索设置**（3，关键词引擎连接；双路权重 / 召回量 / 阈值 / 保底已下沉知识库检索设置）· **工具调用**（2 页签：总开关 2；联网搜索 3 与服务商连接并入此页，底部附只读工具名册；沙盒相关设置归「沙盒」面板）· **接口限流**（1）· **定时任务**（40，4 页签：参数配置 / 运行状态 / 执行日志 / 索引与健康）· **通知外发（邮件）**（10）· **沙盒**（9，首节「能力开关」）· **MCP 服务（双向）**（3）· **调试设置**（1）。自动推进轮数上限恒为代码常量 20，轮终回调重试固定 4 次 / 每次 60s。
+**对话模型**（2）· **检索设置**（3，关键词引擎连接；双路权重 / 召回量 / 阈值 / 保底已下沉知识库检索设置）· **工具调用**（2 页签：总开关 2；联网搜索 3 与服务商连接并入此页，底部附只读工具名册；沙盒相关设置归「沙盒」面板）· **配额与限流**（9，限流总开关 + 并发 / 挂起 / 子轮上限）· **定时任务**（40，4 页签：参数配置 / 运行状态 / 执行日志 / 索引与健康）· **通知外发（邮件）**（10）· **沙盒**（9，首节「能力开关」）· **MCP 服务（双向）**（3）· **调试设置**（1）。自动推进轮数上限恒为代码常量 20，轮终回调重试固定 4 次 / 每次 60s。
 
 `webSearch` 并入「工具调用」页签，导航不单列；页头「保存配置」一次性提交全部改动，支持参数搜索与「恢复本组默认」（定时任务、调试设置两组不提供整组恢复）。模型不在设置页登记——统一走「智能体 → 模型供应商」；深度思考也不设全局面板，思考强度在对话页按模型选择。企业认证源与服务账号在「权限管理」各页签维护；智能体评测在「质量」页维护；审计事件与系统巡检在「安全与运维」。
 
@@ -737,7 +737,7 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
 │   └── application-local.yml        # 本地开发私有配置（含密钥与数据目录，.gitignore 忽略，不打进构建产物）
 ├── src/main/resources/
 │   ├── application.yml              # 配置（关键密钥无默认值：DB_PASSWORD 缺失 fail-fast）
-│   ├── config-schema.json           # 设置项 schema 唯一定义源（10 面板 / 94 字段，缺失即启动失败）
+│   ├── config-schema.json           # 设置项 schema 唯一定义源（10 面板 / 102 字段，缺失即启动失败）
 │   ├── db/migration/                # Flyway V1 单一基线（空库首次启动一次建全 96 表）+ V2 会话归档 + V3 webhook 幂等
 │   ├── manual/*.md                  # 《问渠使用手册》16 篇（随包分发，同步后成为官方内置知识库）
 │   └── skills/*/SKILL.md            # 内置技能

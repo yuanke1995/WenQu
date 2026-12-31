@@ -17,6 +17,7 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.common.TenantResolutionException;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.openapi.OpenApiRegistry;
+import com.wenqu.ai.quota.QuotaErrorSupport;
 import com.wenqu.ai.openapi.RequestIdFilter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -129,9 +130,28 @@ public class GlobalExceptionHandler {
         err.put("code", type);
         String rid = RequestIdFilter.current();
         err.put("request_id", rid == null ? "" : rid);
+        long retryAfter = 0L;
+        String dimension = null;
+        if (status == 429) {
+            dimension = QuotaErrorSupport.dimension(request);
+            retryAfter = QuotaErrorSupport.retryAfter(request);
+            if (dimension != null && !dimension.isBlank()) {
+                err.put("dimension", dimension);
+            }
+            if (retryAfter > 0) {
+                err.put("retry_after_seconds", retryAfter);
+            }
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("error", err);
-        return ResponseEntity.status(status).body(out);
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(status);
+        if (retryAfter > 0) {
+            builder.header("Retry-After", String.valueOf(retryAfter));
+        }
+        if (dimension != null && !dimension.isBlank()) {
+            builder.header("X-Quota-Dimension", dimension);
+        }
+        return builder.body(out);
     }
 
     private static String typeOf(int status) {

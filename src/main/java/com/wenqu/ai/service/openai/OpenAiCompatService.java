@@ -19,6 +19,7 @@ import com.wenqu.ai.service.chat.ChatService;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import com.wenqu.ai.service.chat.MessageWrite;
 import com.wenqu.ai.service.ops.RateLimitService;
+import com.wenqu.ai.quota.QuotaSubjectResolver;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
@@ -71,7 +72,7 @@ public class OpenAiCompatService {
         String apiKeyId = OpenAiCompatProtocol.requestApiKeyId();
         // scope 闸（Key 通道）：问答能力需 chat scope；登录态不受 scope 约束
         apiKeyService.requireScope(apiKeyId, ApiKeyService.SCOPE_CHAT);
-        rateLimitService.checkRateLimit("chat", uid);
+        rateLimitService.checkRateLimit("chat", QuotaSubjectResolver.rateIdentityOrUser(apiKeyId, uid));
         // 智能体可见性：与 agent/available 同一口径，不可见一律 404（不泄露存在性）
         if (agentService.resolveForTurn(agentId, null) == null) {
             return errorResponse(404, "not_found", "model 不存在或不可用");
@@ -125,7 +126,7 @@ public class OpenAiCompatService {
         String apiKeyId = OpenAiCompatProtocol.requestApiKeyId();
         // scope 闸（Key 通道）：Responses 与 chat/completions 同属问答能力
         apiKeyService.requireScope(apiKeyId, ApiKeyService.SCOPE_CHAT);
-        rateLimitService.checkRateLimit("chat", uid);
+        rateLimitService.checkRateLimit("chat", QuotaSubjectResolver.rateIdentityOrUser(apiKeyId, uid));
         if (agentService.resolveForTurn(agentId, null) == null) {
             return errorResponse(404, "not_found", "model 不存在或不可用");
         }

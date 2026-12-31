@@ -2,6 +2,8 @@ package com.wenqu.ai.run;
 
 import java.time.LocalDateTime;
 import org.mybatis.spring.SqlSessionTemplate;
+import com.wenqu.ai.mapper.QuotaCounterMapper;
+import com.wenqu.ai.mapper.QuotaPolicyMapper;
 import com.wenqu.ai.mapper.RunCommandMapper;
 import com.wenqu.ai.mapper.RunEventMapper;
 import com.wenqu.ai.mapper.RunMapper;
@@ -10,6 +12,9 @@ import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.Run;
 import com.wenqu.ai.model.RunCommand;
 import com.wenqu.ai.model.ToolApproval;
+import com.wenqu.ai.quota.QuotaCounterService;
+import com.wenqu.ai.quota.QuotaPolicyResolver;
+import com.wenqu.ai.service.config.ConfigService;
 
 /** Run 内核测试装配包：mappers + services + 常用行构造。 */
 final class RunLocalFixture {
@@ -20,7 +25,7 @@ final class RunLocalFixture {
     final RunCommandStore commandStore;
     final RunStateService states;
     final RunInteractionService interactions;
-    final RunQuotaService quota;
+    final QuotaCounterService quota;
 
     RunLocalFixture(SqlSessionTemplate template, int userQuota, int apiKeyQuota, int tenantQuota) {
         this.runMapper = template.getMapper(RunMapper.class);
@@ -30,9 +35,30 @@ final class RunLocalFixture {
         this.approvalMapper = template.getMapper(ToolApprovalMapper.class);
         this.eventStore = new RunEventStore(runMapper, eventMapper, snapshotMapper);
         this.commandStore = new RunCommandStore(commandMapper);
-        this.states = new RunStateService(runMapper, eventStore, approvalMapper);
-        this.interactions = new RunInteractionService(runMapper, eventStore, commandStore, approvalMapper);
-        this.quota = new RunQuotaService(states, userQuota, apiKeyQuota, tenantQuota);
+        QuotaPolicyResolver policyResolver = new QuotaPolicyResolver(
+                template.getMapper(QuotaPolicyMapper.class), quotaConfig(userQuota, apiKeyQuota, tenantQuota));
+        this.quota = new QuotaCounterService(template.getMapper(QuotaCounterMapper.class), policyResolver);
+        this.states = new RunStateService(runMapper, eventStore, approvalMapper, quota);
+        this.interactions = new RunInteractionService(runMapper, eventStore, commandStore, approvalMapper, quota);
+    }
+
+    /** 配额上限走 ConfigService：本地集成测试用桩固定三层上限（system 层未覆盖，按默认）。 */
+    private static ConfigService quotaConfig(int userQuota, int apiKeyQuota, int tenantQuota) {
+        return new ConfigService(null, null, null, null, null, null, null, null, null) {
+            @Override
+            public int getInt(String key, int def) {
+                if ("quota.run.maxActive.user".equals(key)) {
+                    return userQuota;
+                }
+                if ("quota.run.maxActive.apiKey".equals(key)) {
+                    return apiKeyQuota;
+                }
+                if ("quota.run.maxActive.tenant".equals(key)) {
+                    return tenantQuota;
+                }
+                return def;
+            }
+        };
     }
 
     static Run draft(String runId, String sessionId, String uid) {

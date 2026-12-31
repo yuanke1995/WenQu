@@ -120,7 +120,9 @@ final class McpAgentAsk {
                 .sessionId(sessionId).question(ask.question()).userId(r.owner().getUid())
                 .userImages(List.of()).attachments(List.of()).skills(List.of())
                 .agentId(r.agent().getId()).modelOverride(r.modelRef()).guestMode(true)
+                .shareId(r.share().getId())
                 .guestMcpServers(AgentShareService.guestMcpServersOf(r.share()))
+                .quotaSubjectType("share").quotaSubjectId(r.share().getId())
                 .build(), sink);
         if (!sink.awaitDone(timeoutMs)) {
             // 同上：客户端先判死，这一轮不能留给它自己跑完烧完（口径见 askPlatformBody）

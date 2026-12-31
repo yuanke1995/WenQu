@@ -11,6 +11,7 @@ import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.model.WorkflowRun;
+import com.wenqu.ai.quota.QuotaCounterService;
 import com.wenqu.ai.service.config.ConfigService;
 
 /**
@@ -24,15 +25,18 @@ final class WorkflowDispatchService {
     private final WorkflowRunStreamService stream;
     private final ConfigService configService;
     private final WorkflowRunExecutor executor;
+    private final QuotaCounterService quotaCounters;
     private final WorkflowDispatchPool poolHolder = new WorkflowDispatchPool();
     private final WorkflowDispatchPool.Host dispatchHost;
 
     WorkflowDispatchService(WorkflowRunMapper runMapper, WorkflowRunStreamService stream,
-                            ConfigService configService, WorkflowRunExecutor executor) {
+                            ConfigService configService, WorkflowRunExecutor executor,
+                            QuotaCounterService quotaCounters) {
         this.runMapper = runMapper;
         this.stream = stream;
         this.configService = configService;
         this.executor = executor;
+        this.quotaCounters = quotaCounters;
         this.dispatchHost = new WorkflowDispatchPool.Host() {
             @Override
             public int maxConcurrentRuns() {
@@ -92,6 +96,7 @@ final class WorkflowDispatchService {
             run.setFinishedAt(LocalDateTime.now());
             run.setDurationMs(0L);
             runMapper.updateById(run);
+            quotaCounters.releaseWorkflow(run.getTenantId(), run.getTriggeredBy(), run.getApiKeyId());
             stream.publishDone(run.getId(), run);
             throw new BizException("运行队列已满，请稍后重试");
         }

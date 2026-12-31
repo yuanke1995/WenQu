@@ -8,6 +8,7 @@ import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.model.WorkflowRun;
+import com.wenqu.ai.quota.QuotaCounterService;
 
 /**
  * 审批挂起的状态兜底与运行记录的清理（从 {@link WorkflowService} 抽出）。
@@ -24,10 +25,13 @@ final class WorkflowApprovalReaper {
 
     private final WorkflowRunMapper runMapper;
     private final ToolApprovalMapper toolApprovalMapper;
+    private final QuotaCounterService quotaCounters;
 
-    WorkflowApprovalReaper(WorkflowRunMapper runMapper, ToolApprovalMapper toolApprovalMapper) {
+    WorkflowApprovalReaper(WorkflowRunMapper runMapper, ToolApprovalMapper toolApprovalMapper,
+                           QuotaCounterService quotaCounters) {
         this.runMapper = runMapper;
         this.toolApprovalMapper = toolApprovalMapper;
+        this.quotaCounters = quotaCounters;
     }
 
     /**
@@ -75,5 +79,6 @@ final class WorkflowApprovalReaper {
         run.setFinishedAt(end);
         run.setDurationMs(Duration.between(run.getStartedAt() == null ? anchor : run.getStartedAt(), end).toMillis());
         runMapper.updateById(run);
+        quotaCounters.releaseWorkflow(run.getTenantId(), run.getTriggeredBy(), run.getApiKeyId());
     }
 }

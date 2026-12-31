@@ -22,6 +22,9 @@ public class WorkflowRun {
     @TableId(type = IdType.INPUT)
     private String id;
 
+    /** 租户 ID（行级归属；新建时由装配器显式落值，保证配额计数与行归属同一租户） */
+    private String tenantId;
+
     /** 工作流 ID */
     private String workflowId;
 

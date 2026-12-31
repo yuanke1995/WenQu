@@ -11,6 +11,7 @@ import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.Workspace;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.model.WorkflowRun;
+import com.wenqu.ai.quota.QuotaCounterService;
 import com.wenqu.ai.service.ops.ScheduledJobService;
 import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.thread.ThreadPoolManager;
@@ -81,12 +82,14 @@ final class WorkflowTriggerService {
     private final WorkflowMapper workflowMapper;
     private final WorkflowRunMapper runMapper;
     private final WorkspaceService projectService;
+    private final QuotaCounterService quotaCounters;
 
     WorkflowTriggerService(WorkflowMapper workflowMapper, WorkflowRunMapper runMapper,
-                           WorkspaceService projectService) {
+                           WorkspaceService projectService, QuotaCounterService quotaCounters) {
         this.workflowMapper = workflowMapper;
         this.runMapper = runMapper;
         this.projectService = projectService;
+        this.quotaCounters = quotaCounters;
     }
 
     /**
@@ -214,7 +217,15 @@ final class WorkflowTriggerService {
         run.setStatus("queued");
         WorkflowRunCtx ctx = host.newCtx(run, p, inputs);
         host.installStreamSinks(run.getId(), ctx);
-        runMapper.insert(run);
+        if (!quotaCounters.acquireWorkflow(run.getTenantId(), run.getTriggeredBy(), run.getApiKeyId())) {
+            throw new BizException(429, "工作流并发运行数已达上限，请稍后再试");
+        }
+        try {
+            runMapper.insert(run);
+        } catch (RuntimeException e) {
+            quotaCounters.releaseWorkflow(run.getTenantId(), run.getTriggeredBy(), run.getApiKeyId());
+            throw e;
+        }
         host.submitAsync(run, ctx, row, dsl);
         return run;
     }

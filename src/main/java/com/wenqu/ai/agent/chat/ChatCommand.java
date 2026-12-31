@@ -95,6 +95,14 @@ public final class ChatCommand {
      */
     final String apiKeyId;
     /**
+     * 配额主体显式指定（可选）：{@code api_key}/{@code share} 等，供 MCP 平台入口（api_key:{keyId}）
+     * 与 MCP 智能体分享入口（share:{shareId}）使用；为空时由 RunChatService 按 apiKey / shareId /
+     * source / userId 推导。只管配额归属，不改变权限与数据归属。
+     */
+    final String quotaSubjectType;
+    /** 配额主体 ID（与 {@link #quotaSubjectType} 成对使用） */
+    final String quotaSubjectId;
+    /**
      * 这一轮的<b>访客身份</b>（{@code share-visitor:{客户端随机}}，仅 guestMode 有值）。
      * <p>接流总线按它认归属，不能用 {@link #userId}——后者是<b>发布者</b>（免登录问答要按发布者的
      * 资料可见性检索）。少了这一个，要么分享页接不上流，要么任何人都能接走别人会话的流。

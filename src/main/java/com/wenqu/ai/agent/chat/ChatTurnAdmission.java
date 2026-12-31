@@ -10,6 +10,7 @@ import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.ops.RateLimitService;
+import com.wenqu.ai.quota.QuotaSubjectResolver;
 import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.ClientIp;
@@ -45,9 +46,8 @@ public class ChatTurnAdmission {
      * @return trim 之后的提问正文
      */
     public String admit(String question, HttpServletRequest httpRequest) {
-        String userId = RequestUser.uid();
-        rateLimitService.checkRateLimit("chat", RequestUser.SYSTEM.equals(userId)
-                ? "ip:" + ClientIp.of(httpRequest) : "user:" + userId);
+        String identity = QuotaSubjectResolver.rateIdentity();
+        rateLimitService.checkRateLimit("chat", identity != null ? identity : "ip:" + ClientIp.of(httpRequest));
 
         String text = question.trim();
         // 单条字数上限固定 20 万字：集成方每轮要把当前画布 schema 带上，一张大表就到数万至十万字量级，

@@ -15,11 +15,12 @@ class RunKernelLocalTest {
             assumeTrue(db.available(), "本机 MySQL 不可达，跳过本地集成测试");
             RunLocalFixture f = new RunLocalFixture(db.template(), 1, 2, 10);
             var first = RunLocalFixture.draft("r1", "s1", "u1");
+            assertThat(f.quota.acquireRun("default", RunPrincipal.user("u1"), null)).as("建轮占位成功").isTrue();
             f.states.create(first, "run.created", "{}");
             assertThat(first.getStatus()).isEqualTo("QUEUED");
             assertThat(first.getNextSeq()).isEqualTo(1L);
-            assertThat(f.quota.allow("default", RunPrincipal.user("u1"))).as("用户活跃配额=1 已满").isFalse();
-            assertThat(f.quota.allow("default", RunPrincipal.apiKey("k1"))).as("API Key 独立配额桶").isTrue();
+            assertThat(f.quota.acquireRun("default", RunPrincipal.user("u1"), null)).as("用户活跃配额=1 已满").isFalse();
+            assertThat(f.quota.acquireRun("default", RunPrincipal.apiKey("k1"), null)).as("API Key 独立配额桶").isTrue();
             assertThatThrownBy(() -> f.states.create(RunLocalFixture.draft("r2", "s1", "u1"), null, null))
                     .isInstanceOf(RuntimeException.class);
 

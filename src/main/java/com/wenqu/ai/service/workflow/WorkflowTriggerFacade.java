@@ -8,6 +8,7 @@ import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.mapper.WorkflowMapper;
 import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.WorkflowRun;
+import com.wenqu.ai.quota.QuotaCounterService;
 import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.vo.workflow.WorkflowAutomationVo;
 import com.wenqu.ai.vo.workflow.WorkflowEventTriggerVo;
@@ -30,11 +31,11 @@ final class WorkflowTriggerFacade {
 
     WorkflowTriggerFacade(WorkflowMapper workflowMapper, WorkflowRunMapper runMapper,
                           WorkspaceService projectService, ToolApprovalMapper toolApprovalMapper,
-                          WorkflowTriggerHost triggerHost) {
-        this.triggerService = new WorkflowTriggerService(workflowMapper, runMapper, projectService);
+                          WorkflowTriggerHost triggerHost, QuotaCounterService quotaCounters) {
+        this.triggerService = new WorkflowTriggerService(workflowMapper, runMapper, projectService, quotaCounters);
         this.triggerHost = triggerHost;
         this.automationService = new WorkflowAutomationService(workflowMapper);
-        this.reaper = new WorkflowApprovalReaper(runMapper, toolApprovalMapper);
+        this.reaper = new WorkflowApprovalReaper(runMapper, toolApprovalMapper, quotaCounters);
     }
 
     /** 保存自动化配置（定时 + 回调 + webhook + 事件），仅管理权可改。 */

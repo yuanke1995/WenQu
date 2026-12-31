@@ -14,6 +14,7 @@ import com.wenqu.ai.service.document.DocumentService;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
 import com.wenqu.ai.service.ops.RateLimitService;
+import com.wenqu.ai.quota.QuotaSubjectResolver;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
 
@@ -37,7 +38,8 @@ public class KbApiQueryService {
 
     public ResultJson retrieval(KbRetrievalRequest body) {
         guard.requireScope(ApiKeyService.SCOPE_KB_READ);
-        rateLimitService.checkRateLimit("chat", RequestUser.uid());
+        String rateIdentity = QuotaSubjectResolver.rateIdentity();
+        rateLimitService.checkRateLimit("retrieval", rateIdentity != null ? rateIdentity : RequestUser.uid());
         String query = requireQuery(body == null ? null : body.getQuery());
         List<String> kbIds = requestedKbIds(body == null ? null : body.getKnowledgeBaseIds());
         List<String> visibleKbIds = filterVisible(kbIds);

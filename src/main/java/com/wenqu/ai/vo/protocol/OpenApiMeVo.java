@@ -25,6 +25,8 @@ public record OpenApiMeVo(
         @Schema(description = "近 30 天用量")
         OpenApiMeUsageVo usage30d,
         @Schema(description = "契约地址")
-        String contract
+        String contract,
+        @Schema(description = "各配额维度的上限、已用、剩余、重置时间与来源")
+        List<OpenApiMeQuotaVo> quotas
 ) {
 }

@@ -282,7 +282,7 @@ public class ApiEndpointScanner implements ApplicationRunner {
             Map.entry("Trace", List.of("menu-dashboard")),
             Map.entry("Audit", List.of("menu-audit-events")),
             Map.entry("Tenant", List.of("menu-members")),
-            Map.entry("Quota", List.of("menu-dashboard")),
+            Map.entry("Quota", List.of("menu-quota")),
             Map.entry("UsageStats", List.of("menu-stats")),
             Map.entry("User", List.of("menu-members")),
             // 工作流 Tab：管理端 CRUD（Workflow）与开放接口（WorkflowApi，API Key 触发）同属该 Tab。

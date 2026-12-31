@@ -10,6 +10,7 @@ import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.model.WorkflowRun;
+import com.wenqu.ai.quota.QuotaCounterService;
 import com.wenqu.ai.service.org.NotificationService;
 
 /**
@@ -23,14 +24,17 @@ final class WorkflowRunSettler {
     private final WorkflowRunStreamService stream;
     private final NotificationService notificationService;
     private final WorkflowCallbackNotifier callbackNotifier;
+    private final QuotaCounterService quotaCounters;
 
     WorkflowRunSettler(WorkflowMapper workflowMapper, WorkflowRunMapper runMapper,
-                       WorkflowRunStreamService stream, NotificationService notificationService) {
+                       WorkflowRunStreamService stream, NotificationService notificationService,
+                       QuotaCounterService quotaCounters) {
         this.workflowMapper = workflowMapper;
         this.runMapper = runMapper;
         this.stream = stream;
         this.notificationService = notificationService;
         this.callbackNotifier = new WorkflowCallbackNotifier(workflowMapper);
+        this.quotaCounters = quotaCounters;
     }
 
     /** 收口：写终态 + trace + 耗时（error 非空时仅在 run 还在 running 才置 failed——timeout 等终态由调用方先行设定） */
@@ -43,6 +47,10 @@ final class WorkflowRunSettler {
         run.setFinishedAt(LocalDateTime.now());
         run.setDurationMs(System.currentTimeMillis() - ctx.t0);
         runMapper.updateById(run);
+        if (WorkflowRunStreamService.isTerminal(run.getStatus())) {
+            // 终态释放 concurrency.workflow（挂起 waiting_approval 仍占并发，等终态收口释放）
+            quotaCounters.releaseWorkflow(run.getTenantId(), run.getTriggeredBy(), run.getApiKeyId());
+        }
         callbackNotifier.fire(run);   // 终态回调（配置了才发；异步、失败不影响收口）
         notifyRunOutcome(run);           // 站内通知（旁路，失败不影响收口）
         // 进度流收口：终态关流；挂起（非终态）只推状态、保持流打开（等审批/超时回收再关）

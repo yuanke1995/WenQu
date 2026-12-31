@@ -51,11 +51,14 @@ public class OpenApiCorsConfig {
                 if (origin != null && !origin.isBlank() && origins.contains(origin)) {
                     response.setHeader("Access-Control-Allow-Origin", origin);
                     response.setHeader("Vary", "Origin");
-                    response.setHeader("Access-Control-Expose-Headers", RequestIdFilter.HEADER);
+                    response.setHeader("Access-Control-Expose-Headers", RequestIdFilter.HEADER
+                            + ", X-Quota-Dimension, X-Quota-Limit, X-Quota-Remaining,"
+                            + " X-Quota-Reset, Retry-After");
                     if ("OPTIONS".equals(request.getMethod())) {
                         response.setHeader("Access-Control-Allow-Methods", allowedMethodsFor(path));
                         response.setHeader("Access-Control-Allow-Headers",
-                                "Authorization, X-Api-Key, Content-Type, " + RequestIdFilter.HEADER);
+                                "Authorization, X-Api-Key, Content-Type, Idempotency-Key, "
+                                        + "X-Wenqu-End-User, " + RequestIdFilter.HEADER);
                         response.setHeader("Access-Control-Max-Age", "3600");
                         response.setStatus(HttpServletResponse.SC_NO_CONTENT);
                         return;   // 预检到此为止，不进业务链

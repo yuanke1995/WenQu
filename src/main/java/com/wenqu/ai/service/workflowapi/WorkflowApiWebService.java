@@ -8,7 +8,9 @@ import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.dto.WorkflowRunApiRequest;
 import com.wenqu.ai.dto.WorkflowWebhookRequest;
 import com.wenqu.ai.model.WorkflowRun;
+import com.wenqu.ai.quota.QuotaSubjectResolver;
 import com.wenqu.ai.service.auth.ApiKeyService;
+import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.service.workflow.WorkflowService;
 import com.wenqu.ai.vo.workflow.WorkflowApiRunVo;
 import com.wenqu.ai.vo.workflow.WorkflowWebhookVo;
@@ -21,12 +23,14 @@ public class WorkflowApiWebService {
 
     private final WorkflowService workflowService;
     private final ApiKeyService apiKeyService;
+    private final RateLimitService rateLimitService;
 
     public ResultJson<WorkflowApiRunVo> run(String id, WorkflowRunApiRequest body, HttpServletRequest request) {
         Map<String, Object> inputs = inputsOf(body == null ? null : body.getInputs());
         Object keyId = request.getAttribute(SecurityConfig.ATTR_API_KEY_ID);
         String apiKeyId = keyId == null ? null : String.valueOf(keyId);
         apiKeyService.requireScope(apiKeyId, ApiKeyService.SCOPE_WORKFLOW_RUN);
+        rateLimitService.checkRateLimit("workflowRun", QuotaSubjectResolver.rateIdentityOrUser(apiKeyId, null));
         WorkflowRun run = workflowService.runByApi(id, inputs, apiKeyId);
         return ResultJson.ok(publicView(run));
     }
@@ -39,6 +43,9 @@ public class WorkflowApiWebService {
     }
 
     public ResultJson<WorkflowWebhookVo> webhook(String token, WorkflowWebhookRequest body) {
+        String identity = QuotaSubjectResolver.rateIdentity();
+        rateLimitService.checkRateLimit("workflowRun",
+                identity != null ? identity : "webhook:" + token);
         WorkflowRun run = workflowService.runByWebhook(token, body == null ? Map.of() : body.toMap());
         return ResultJson.ok(new WorkflowWebhookVo(run.getId(), run.getStatus()));
     }

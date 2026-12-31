@@ -10,7 +10,6 @@ import com.wenqu.ai.dto.OpenRunSteerRequest;
 import com.wenqu.ai.openapi.OpenApiScopes;
 import com.wenqu.ai.openapi.RequestIdFilter;
 import com.wenqu.ai.service.auth.ApiKeyService;
-import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.service.openrun.OpenRunService;
 import com.wenqu.ai.service.openrun.RunControlService;
 import com.wenqu.ai.vo.protocol.OpenRunApprovalVo;
@@ -28,14 +27,12 @@ public class OpenRunWebService {
 
     private final OpenRunService openRunService;
     private final ApiKeyService apiKeyService;
-    private final RateLimitService rateLimitService;
     private final RunControlService runControlService;
 
     public OpenRunView create(String agentId, OpenRunCreateRequest body, HttpServletRequest request) {
         String uid = RequestUser.uid();
         String keyId = (String) request.getAttribute(SecurityConfig.ATTR_API_KEY_ID);
         apiKeyService.requireScope(keyId, OpenApiScopes.RUNS_WRITE);
-        rateLimitService.checkRateLimit("chat", uid);
         String question = body == null || body.getQuestion() == null ? null : String.valueOf(body.getQuestion());
         String sessionId = body == null || body.getSessionId() == null ? null : String.valueOf(body.getSessionId());
         String requestId = RequestIdFilter.current();

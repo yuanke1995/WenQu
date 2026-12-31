@@ -9,7 +9,7 @@
 export const NAV_LABELS = {
   chat: '对话模型', retrieval: '检索设置',
   tool: '工具调用', webSearch: '联网搜索',
-  ratelimit: '接口限流', maintenance: '定时任务',
+  ratelimit: '配额与限流', maintenance: '定时任务',
   sandbox: '沙盒', debug: '调试设置'
 }
 

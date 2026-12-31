@@ -10,6 +10,7 @@ import com.wenqu.ai.mapper.WorkflowMapper;
 import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.model.WorkflowRun;
+import com.wenqu.ai.quota.QuotaCounterService;
 import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import com.wenqu.ai.service.user.UserRoleService;
 import com.wenqu.ai.service.workflowtool.WorkflowToolService;
@@ -32,6 +33,12 @@ import com.wenqu.ai.service.workflowtool.WorkflowToolService;
  * <p>拆出来的理由：这是「谁、跑哪份、按什么身份」的入口判定，与执行内核/发布/查询无关。
  */
 final class WorkflowRunEntryService {
+
+    private final QuotaCounterService quotaCounters;
+
+    WorkflowRunEntryService(QuotaCounterService quotaCounters) {
+        this.quotaCounters = quotaCounters;
+    }
 
     /** 宿主出口：可见性、执行、派发与上下文装配。 */
     interface Host {
@@ -207,7 +214,15 @@ final class WorkflowRunEntryService {
         WorkflowRunCtx ctx = host.newCtx(run.getId(), p, inputs, null, null);
         host.beginStream(run.getId(), p.uid());   // 排队期就能订阅，中途刷新也接得回时间线
         host.installStreamSinks(run.getId(), ctx);
-        host.runMapper().insert(run);
+        if (!quotaCounters.acquireWorkflow(run.getTenantId(), run.getTriggeredBy(), run.getApiKeyId())) {
+            throw new BizException(429, "工作流并发运行数已达上限，请稍后再试");
+        }
+        try {
+            host.runMapper().insert(run);
+        } catch (RuntimeException e) {
+            quotaCounters.releaseWorkflow(run.getTenantId(), run.getTriggeredBy(), run.getApiKeyId());
+            throw e;
+        }
         host.submitAsync(run, ctx, row, dsl);
         return run;
     }
@@ -238,6 +253,7 @@ final class WorkflowRunEntryService {
         run.setError(reason);
         run.setFinishedAt(java.time.LocalDateTime.now());
         run.setDurationMs(0L);
+        quotaCounters.releaseWorkflow(run.getTenantId(), run.getTriggeredBy(), run.getApiKeyId());
         host.publishDone(runId, run);
         return run;
     }

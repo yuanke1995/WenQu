@@ -10,6 +10,7 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ChatSessionCompactRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.service.ops.RateLimitService;
+import com.wenqu.ai.quota.QuotaSubjectResolver;
 import com.wenqu.ai.service.session.SessionEventService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.agents.TodoBridge;
@@ -59,8 +60,8 @@ public class ChatSessionStateWebService {
                                                        HttpServletRequest httpRequest) {
         String userId = RequestUser.uid();
         sessionService.assertOwned(sessionId, userId);
-        rateLimitService.checkRateLimit("chat", RequestUser.SYSTEM.equals(userId)
-                ? "ip:" + ClientIp.of(httpRequest) : "user:" + userId);
+        String identity = QuotaSubjectResolver.rateIdentity();
+        rateLimitService.checkRateLimit("chat", identity != null ? identity : "ip:" + ClientIp.of(httpRequest));
         String instruction = body == null || body.getInstruction() == null ? "" : body.getInstruction().trim();
         if (instruction.length() > 200) {
             throw new BizException("摘要要求最长 200 字");

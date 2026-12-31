@@ -9,9 +9,11 @@ import com.wenqu.ai.dto.KbCreateRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.model.AiDocument;
 import com.wenqu.ai.model.KnowledgeBase;
+import com.wenqu.ai.quota.QuotaSubjectResolver;
 import com.wenqu.ai.service.auth.ApiKeyService;
 import com.wenqu.ai.service.document.DocumentService;
 import com.wenqu.ai.service.knowledge.KnowledgeBaseService;
+import com.wenqu.ai.service.ops.RateLimitService;
 import com.wenqu.ai.util.RequestUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,9 +31,11 @@ public class KbApiWriteService {
     private final KbApiAccessGuard guard;
     private final KnowledgeBaseService kbService;
     private final DocumentService documentService;
+    private final RateLimitService rateLimitService;
 
     public ResultJson createKb(KbCreateRequest body) {
         guard.requireScope(ApiKeyService.SCOPE_KB_WRITE);
+        checkWriteRate();
         String name = body == null ? null : body.getName();
         if (name == null || name.isBlank()) {
             throw new BizException("知识库名称不能为空");
@@ -53,6 +57,7 @@ public class KbApiWriteService {
 
     public ResultJson uploadDoc(String id, MultipartFile file, String description) throws Exception {
         guard.requireScope(ApiKeyService.SCOPE_KB_WRITE);
+        checkWriteRate();
         KnowledgeBase kb = kbService.get(id);
         if (kb == null || (kb.getBuiltin() != null && kb.getBuiltin() == 1) || !guard.canManageKb(kb)) {
             // 不可见与不可管同一文案：不泄露存在性，也不误导成「库不存在」
@@ -65,5 +70,10 @@ public class KbApiWriteService {
         log.info("[KB-API] 上传文档 kb={} doc={} file={} by={} key={}", id, doc.getId(),
                 file.getOriginalFilename(), RequestUser.uid(), guard.apiKeyId());
         return ResultJson.ok(KbApiViews.docBrief(doc));
+    }
+
+    private void checkWriteRate() {
+        String identity = QuotaSubjectResolver.rateIdentity();
+        rateLimitService.checkRateLimit("kbWrite", identity != null ? identity : RequestUser.uid());
     }
 }

@@ -71,6 +71,15 @@ public interface OpenApiCallStatMapper {
     List<Map<String, Object>> endpoints(@Param("keyIds") List<String> keyIds,
                                         @Param("since") LocalDate since);
 
+    /** 429 拒绝明细（按日 / Key / 端点 / 原因聚合）：拒绝详情页用 */
+    @Select("<script>SELECT stat_date AS d, api_key_id AS k, endpoint AS e, reason AS r, SUM(calls) AS calls"
+            + " FROM c_ai_openapi_call_stat"
+            + " WHERE status = 429 AND stat_date &gt;= #{since} AND api_key_id IN"
+            + " <foreach collection='keyIds' item='kid' open='(' separator=',' close=')'>#{kid}</foreach>"
+            + " GROUP BY stat_date, api_key_id, endpoint, reason ORDER BY stat_date DESC, calls DESC</script>")
+    List<Map<String, Object>> denials(@Param("keyIds") List<String> keyIds,
+                                      @Param("since") LocalDate since);
+
     /**
      * 按 Key × 日明细：首调率与 7 日留存要在 Java 里跟 Key 的签发日对齐，
      * 放 SQL 里做就要 join c_ai_api_key（那张表带租户谓词），联动一多判定口径就藏进 SQL 了。

@@ -9,6 +9,7 @@ import com.wenqu.ai.mapper.UserMapper;
 import com.wenqu.ai.mapper.WorkflowMapper;
 import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.WorkflowRun;
+import com.wenqu.ai.quota.QuotaCounterService;
 import com.wenqu.ai.service.knowledge.ResourceVisibilityService;
 import com.wenqu.ai.service.user.UserRoleService;
 
@@ -19,14 +20,16 @@ import com.wenqu.ai.service.user.UserRoleService;
 @Component
 final class WorkflowRunEntryFacade {
 
-    private final WorkflowRunEntryService service = new WorkflowRunEntryService();
+    private final WorkflowRunEntryService service;
     private final WorkflowRunEntryService.Host host;
 
     WorkflowRunEntryFacade(WorkflowMapper workflowMapper, WorkflowRunMapper runMapper,
                            ApiKeyMapper apiKeyMapper, UserMapper userMapper,
                            UserRoleService userRoleService, ResourceVisibilityService visibility,
                            WorkflowRunAssembler assembler, WorkflowRunExecutor executor,
-                           WorkflowDispatchService dispatchService, WorkflowRunStreamService stream) {
+                           WorkflowDispatchService dispatchService, WorkflowRunStreamService stream,
+                           QuotaCounterService quotaCounters) {
+        this.service = new WorkflowRunEntryService(quotaCounters);
         this.host = new WorkflowRunEntryHost(workflowMapper, runMapper, apiKeyMapper, userMapper,
                 userRoleService, visibility, assembler, executor, dispatchService, stream);
     }

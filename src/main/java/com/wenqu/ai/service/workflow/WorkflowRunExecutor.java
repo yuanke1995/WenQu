@@ -13,6 +13,7 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.Workflow;
 import com.wenqu.ai.model.WorkflowRun;
+import com.wenqu.ai.quota.QuotaCounterService;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -31,14 +32,17 @@ final class WorkflowRunExecutor {
     private final WorkflowGraphRunner graphRunner;
     private final WorkflowRunAssembler assembler;
     private final WorkflowRunSettler settler;
+    private final QuotaCounterService quotaCounters;
 
     WorkflowRunExecutor(WorkflowRunMapper runMapper, WorkflowEngine engine, WorkflowGraphRunner graphRunner,
-                        WorkflowRunAssembler assembler, WorkflowRunSettler settler) {
+                        WorkflowRunAssembler assembler, WorkflowRunSettler settler,
+                        QuotaCounterService quotaCounters) {
         this.runMapper = runMapper;
         this.engine = engine;
         this.graphRunner = graphRunner;
         this.assembler = assembler;
         this.settler = settler;
+        this.quotaCounters = quotaCounters;
     }
 
     /** 同步执行内核的参数包（wfDepth 为本次运行所处的嵌套层，0=顶层；防环链深随 ctx 贯穿到子智能体节点） */
@@ -62,7 +66,15 @@ final class WorkflowRunExecutor {
                 cmd.dslSource(), inputs));
         WorkflowRunCtx ctx = assembler.newCtx(new WorkflowRunAssembler.NewCtxCmd(
                 run.getId(), cmd.p(), inputs, cmd.tokenSink(), cmd.imageSink(), cmd.wfDepth()));
-        runMapper.insert(run);
+        if (!quotaCounters.acquireWorkflow(run.getTenantId(), run.getTriggeredBy(), run.getApiKeyId())) {
+            throw new BizException(429, "工作流并发运行数已达上限，请稍后再试");
+        }
+        try {
+            runMapper.insert(run);
+        } catch (RuntimeException e) {
+            quotaCounters.releaseWorkflow(run.getTenantId(), run.getTriggeredBy(), run.getApiKeyId());
+            throw e;
+        }
         return runGraph(run, ctx, row, dsl);
     }
 

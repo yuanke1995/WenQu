@@ -9,6 +9,8 @@ import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.wenqu.ai.mapper.QuotaCounterMapper;
+import com.wenqu.ai.mapper.QuotaPolicyMapper;
 import com.wenqu.ai.mapper.RunCommandMapper;
 import com.wenqu.ai.mapper.RunEventMapper;
 import com.wenqu.ai.mapper.RunMapper;
@@ -82,6 +84,8 @@ final class RunLocalDb implements AutoCloseable {
         configuration.addMapper(RunSnapshotMapper.class);
         configuration.addMapper(RunCommandMapper.class);
         configuration.addMapper(ToolApprovalMapper.class);
+        configuration.addMapper(QuotaPolicyMapper.class);
+        configuration.addMapper(QuotaCounterMapper.class);
         MybatisSqlSessionFactoryBean bean = new MybatisSqlSessionFactoryBean();
         bean.setDataSource(ds);
         bean.setConfiguration(configuration);

@@ -73,6 +73,7 @@ public class RbacSeedRunner implements ApplicationRunner {
             new String[]{"menu-members", "成员管理", "TeamOutlined", "/members", "40", "1"},
             new String[]{"menu-tenants", "租户与开通", "ApartmentOutlined", "/tenants", "45", "1"},
             new String[]{"menu-security", "安全与运维", "SafetyCertificateOutlined", "/security", "46", "1"},
+            new String[]{"menu-quota", "配额与限流", "DashboardOutlined", "/quota", "47", "1"},
             new String[]{"menu-evaluation", "质量", "ExperimentOutlined", "/quality", "50", "1"},
             new String[]{"menu-permissions", "权限管理", "SafetyOutlined", "/permissions", "70", "1"},
             new String[]{"menu-settings", "系统设置", "SettingOutlined", "/settings", "80", "1"}

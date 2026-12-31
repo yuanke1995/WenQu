@@ -10,6 +10,7 @@ import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.RunMapper;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.Run;
+import com.wenqu.ai.quota.QuotaCounterService;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -27,6 +28,7 @@ public class RunStateService {
     private final RunMapper runMapper;
     private final RunEventStore eventStore;
     private final ToolApprovalMapper approvalMapper;
+    private final QuotaCounterService quotaCounters;
 
     @Transactional
     public Run create(Run run, String eventType, String payloadJson) {
@@ -95,6 +97,7 @@ public class RunStateService {
             return false;
         }
         run.setStatus(RunStatus.FAILED.name());
+        quotaCounters.releaseRun(run.getTenantId(), principalOf(run), run.getParentRunId());
         eventStore.appendLocked(run, "error", errorMessage, now);
         eventStore.appendLocked(run, "run.error",
                 RunEventStore.kv("code", errorCode, "message", errorMessage), now);
@@ -121,9 +124,25 @@ public class RunStateService {
             return false;
         }
         LocalDateTime now = LocalDateTime.now();
-        if (runMapper.markWaitingHuman(runId, token, spec.waitingKind(), spec.waitingRef(), now) == 0) {
+        RunPrincipal principal = principalOf(run);
+        if (!quotaCounters.acquireSuspended(run.getTenantId(), principal)) {
+            // 挂起配额已满：fail-closed，本轮直接失败收口（不挂死，也不占并发）
+            if (runMapper.markFailed(runId, token, "suspended_limit", "挂起配额已满，请先处理已有挂起卡片", now) == 0) {
+                return false;
+            }
+            run.setStatus(RunStatus.FAILED.name());
+            eventStore.appendLocked(run, "error", "挂起配额已满，请先处理已有挂起卡片", now);
+            eventStore.appendLocked(run, "run.error",
+                    RunEventStore.kv("code", "suspended_limit", "message", "挂起配额已满"), now);
+            quotaCounters.releaseRun(run.getTenantId(), principal, run.getParentRunId());
             return false;
         }
+        if (runMapper.markWaitingHuman(runId, token, spec.waitingKind(), spec.waitingRef(), now) == 0) {
+            quotaCounters.releaseSuspended(run.getTenantId(), principal);
+            return false;
+        }
+        // 等待人工不计入并发：释放并发占位，改占挂起配额
+        quotaCounters.releaseRun(run.getTenantId(), principal, run.getParentRunId());
         run.setStatus(RunStatus.WAITING_HUMAN.name());
         run.setWaitingKind(spec.waitingKind());
         run.setWaitingRef(spec.waitingRef());
@@ -142,6 +161,10 @@ public class RunStateService {
         if (runMapper.requeueWaitingHuman(runId, now) == 0) {
             return false;
         }
+        RunPrincipal principal = principalOf(run);
+        quotaCounters.releaseSuspended(run.getTenantId(), principal);
+        // 复活不再过并发闸，但补记并发占位（与终态释放口径一致；最坏并发由挂起上限封顶）
+        quotaCounters.reacquireRun(run.getTenantId(), principal, run.getParentRunId());
         run.setStatus(RunStatus.QUEUED.name());
         run.setWaitingKind(null);
         run.setWaitingRef(null);
@@ -160,6 +183,7 @@ public class RunStateService {
             return false;
         }
         run.setStatus(RunStatus.SUCCEEDED.name());
+        quotaCounters.releaseRun(run.getTenantId(), principalOf(run), run.getParentRunId());
         eventStore.appendLocked(run, eventType == null ? "run.done" : eventType, payloadJson, now);
         return true;
     }
@@ -176,9 +200,14 @@ public class RunStateService {
             return false;
         }
         run.setStatus(RunStatus.FAILED.name());
+        quotaCounters.releaseRun(run.getTenantId(), principalOf(run), run.getParentRunId());
         eventStore.appendLocked(run, spec.eventType() == null ? "run.error" : spec.eventType(),
                 spec.payloadJson(), now);
         return true;
+    }
+
+    private static RunPrincipal principalOf(Run run) {
+        return new RunPrincipal(run.getPrincipalType(), run.getPrincipalId());
     }
 
     private static boolean ownsRunning(Run run, long token) {

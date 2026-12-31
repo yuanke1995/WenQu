@@ -18,6 +18,7 @@ import com.wenqu.ai.service.auth.ApiKeyService;
 import com.wenqu.ai.service.agents.DynamicEmbeddingModel;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.service.ops.RateLimitService;
+import com.wenqu.ai.quota.QuotaSubjectResolver;
 import com.wenqu.ai.service.ops.UsageLedgerService;
 import com.wenqu.ai.util.RequestUser;
 import com.wenqu.ai.util.TokenCounter;
@@ -76,7 +77,7 @@ public class OpenAiEmbeddingService {
             return errorResponse(e.getCode(), "permission_error", e.getMessage());
         }
         try {
-            rateLimitService.checkRateLimit("embedding", uid);
+            rateLimitService.checkRateLimit("embedding", QuotaSubjectResolver.rateIdentityOrUser(apiKeyId, uid));
         } catch (BizException e) {
             return errorResponse(429, "rate_limit_error", e.getMessage());
         }
