@@ -15,7 +15,7 @@
 /* ---------------- 概览条 ---------------- */
 /* 卡片内纵向排：图标与数字一行，文案另起一行。
    横排（图标+数字+文案+跳转挤一行）在窄栏下会把文案压成省略号——数字看得见、文案看不见，等于白做。 */
-.mem-overview { flex: none; display: flex; gap: 9px; padding: 0 20px 12px; }
+.mem-overview { flex: none; display: flex; gap: 9px; padding: 12px 20px; }
 .mem-stat { flex: 1 1 0; min-width: 0; background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 8px;
   padding: 8px 11px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
   text-align: left; cursor: pointer; font-family: inherit; transition: border-color .15s; position: relative; }
