@@ -3,7 +3,7 @@
 > 状态：**R01–R19a 全部完成**（R18 协议层内部 VO 于 2026-12-23 完成，OpenAI 兼容构造器按建议保留 Map/JsonNode）。
 > 基线扫描日期 2026-12-20；各项落地记录见下文逐项勾选与 commit hash。
 > 范围：后端 77 个 Controller / 628 个 HTTP 端点 + `service/**` 返回面
-> 关联账本：`skills/wenqu-dev/references/roadmap.md`；`design/plans/Controller治理清单.md`
+> 关联账本：`design/roadmap.md`；`design/plans/Controller治理清单.md`
 > 边界：本清单只管**返回体**（包装类与响应类型）。请求体 Map/DTO、Controller 逻辑下沉、错误契约（`ResultJson.error` 200 包络 vs `BizException` 4xx）属 `Controller治理清单.md`，不在此重复立项。
 
 ---

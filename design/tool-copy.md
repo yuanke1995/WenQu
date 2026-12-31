@@ -48,7 +48,7 @@ DSH 每把工具可注册一段 system prompt section，工具本轮不在表里
 - [ ] 全文 ≤ 400 字（`ToolCopyDisciplineTest` 会拦；上限是护栏不是目标，当前最长 363）
 - [ ] 没有「必须调用本工具 / 务必调用 / 凭记忆回答」这类元指令（同上单测会拦）
 - [ ] 跨工具路由没写进来（要换工具，是 `ToolDiscipline` 或提示词的事）
-- [ ] 改完回写账本 `references/roadmap.md`
+- [ ] 改完回写账本 `design/roadmap.md`
 
 ## 相关落点
 

@@ -11,7 +11,7 @@ import org.springframework.ai.tool.annotation.Tool;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 工具说明的机械护栏（口径见 {@code skills/wenqu-dev/references/tool-copy.md}）。
+ * 工具说明的机械护栏（口径见 {@code design/tool-copy.md}）。
  *
  * <p>查三件机器能查的事：<b>必须有说明</b>、<b>不能太长</b>、<b>不许写「必须调用本工具／别凭记忆」</b>这类
  * 元指令——它们会把只读工具写成「本机能力探针」。

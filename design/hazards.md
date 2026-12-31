@@ -1,6 +1,6 @@
 # 已知雷区清单（真实回归史提炼）
 
-> 全部条目来自本仓及兄弟仓的真实踩雷/回归史，不是理论风险。**修过 ≠ 模式绝迹**——同型坑反复踩过的不止一处（如 GLOBAL_TABLES 三踩）。
+> 全部条目来自本仓的真实踩雷/回归史，不是理论风险。**修过 ≠ 模式绝迹**——同型坑反复踩过的不止一处（如 GLOBAL_TABLES 三踩）。
 > 用法：改到对应域的代码前，先扫一遍对应节；命中条目就把「回归验证」加进完工清单。
 
 ## 后端（wenqu）
@@ -31,15 +31,6 @@
 12. **子页内改路由 query 必须带宿主参数（整包覆盖）**：页面被并入宿主 Tab（如数据看板并入 `/quality?view=dashboard`）后，`router.replace({ query: { tab } })` 会把 `view` 冲掉，宿主的 watch 立刻回落到首 Tab——表现为「页内 Tab 切不动 / 整页消失」。所有改写写 `{ ...route.query, tab }`；「复制链接」同样要显式带上宿主定位参数，否则分享出去落在别的页。2026-12-08 看板后三个 Tab 踩中，drill/clearDrill/复制链接三处均有。
 13. **子组件里的模板 `ref="xxx"` 要么本地声明、要么由父页经 ctx 交下来，且必须在那份键清单里**：`buildDashCtx` 这类「按白名单挑键」的装配层会把没登记的键**静默丢掉**，子组件 `ref="trendEl"` 于是解析不到任何变量、父页 `ref` 永远 null，`renderTrend` 首行 `if (!el) return` 直接吞掉——图表整块空白但零报错、零失败请求。2026-12-08 实机查数据看板发现（总览趋势/命中构成两图空白；执行记录/费用三图正常，差别只在键清单里有没有那条 ref）。守卫：`test/dashboardChartRefs.test.mjs`（模板 ref ∈ 本地声明 ∪ dashCtx 键清单；图表容器必须在键清单里）。
 14. **两个域共用一份 ref 时别「占位 ref 再回填另一个 ref」**：`const holder = { models: ref([]) }; holder.models.value = modelsApi.models` 这类写法在 Vue 3 里**不会自动解包**——`ref` 的 setter 把内层 ref 包成 reactive 代理，读出来既不是数组也没有 `.find/.push`。ProvidersPage 拆分时用它交接「待保存模型列表」，编辑模型点「确定」直接 `models.find is not a function`（页面只弹「页面出现异常，请刷新重试」），而打开弹窗、e2e 冒烟全绿——只有真正点确定才炸。正确做法：父页建**一份** ref（如 `stagingModels`）同时传给两个域，不要中间再加一层。守卫：`test/providersModelWiring.test.mjs`（静态对账两份调用收到同一个 ref）+ providers e2e 补「点确定写回」步骤。
-
-## 三仓家族（dynamic-form / dynamic-form-vue / wenqu 联动面）
-
-1. **设计器撤销机制**：撤销两帧重灌、属性直改不走 mutation、基线两拍归一化、设置类开关不进撤销栈、渐进挂载循环提前终止——改编辑器相关代码前先读懂这套约定再动手。
-2. **组件上屏前 id 必须换 uuid**：c_table/c_table_column 用组件 id 当物理主键，撞了炸保存。
-3. **子表 prop = 物理表名全库唯一**；克隆挂靠要递归迁移孙表行（copyNestChildRows），脏列/NPE 三层雷都在这条链上。
-4. **列宽双单位（px 固定 / % 自适应）**：「老表单 px 行为零变化」是拍板口径——动渲染端（renderColPx 家族）必须跑存量表单回归。
-5. **AI 契约三处同步**：提示词源（extract-component-spec.mjs）+ 前端校验器 + 自测；extract 必须放行信封（首版漏判把真补丁冤杀三连）。
-6. **集成边界必须真实数据验**：仿真绕过 extract 时单测全绿、真机照炸（原话教训）。大表 schema 在 ~2 万字处的模型输出腐损属于此类边界。
 
 ## 假绿 / 假故障（验证反模式）
 

@@ -3,7 +3,7 @@
 > 状态：待确认（2026-12-20 基线扫描）
 > 执行口径：**一次只做一项 → 本地验证 → 实机验证 → 勾选本清单 → 提交 → 下一项**。
 > 2026-12-20 用户口径更新：**DTO 化与 Bean Validation 并入每个 Controller 项一起改**（不再单列 B 类分阶段）；外部协议端点（OpenAI/SCIM 等）保留 JSON 协议解析为例外。
-> 关联账本：`skills/wenqu-dev/references/roadmap.md`「Controller 治理」线。
+> 关联账本：`design/roadmap.md`「Controller 治理」线。
 
 ## 一、基线（2026-12-20 扫描，HEAD 含 97c0273a / f0f66eef 附近状态）
 

@@ -3,7 +3,7 @@
 ## 工作流入口（每次开发任务必走）
 
 **任何开发任务（新功能、修 bug、重构、调样式、文档、提交）开始前，必须先加载 `engineering-workflow` 技能**
-（`skills/engineering-workflow/SKILL.md`），按它的「先做判断 → 按需读取 → 总流程」走；
+（`.agents/skills/engineering-workflow/SKILL.md`），按它的「先做判断 → 按需读取 → 总流程」走；
 涉及重构必须完整读它的 `references/workflows/refactor.md`，不能只凭摘要动手。
 
 ## 环境约定
