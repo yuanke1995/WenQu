@@ -3,7 +3,6 @@
        核心语义「安装即复制」：技能=复制进本人目录（同名可整包替换）；应用模板/工作流=每次安装都 fork 一份新副本。 -->
   <div class="app-page">
     <h1 class="app-page-title sr-only">市场</h1>
-    <MarketHead />
 
     <!-- 页签形态对齐成员/权限管理页：a-tabs 只当导航条，内容在下方按 tab 渲染。
          类型页签各读 counts.byType[类型]，「我的上架」读跨类型的 counts.mine；
@@ -32,7 +31,6 @@
 // 市场页（2026-12 拆分）：974 → 装配层 + 三个子视图 + 两个域模块 + 一份口径表。
 // 子视图只做渲染；列表筛选与安装动作各自成域。
 import { ref, computed, provide } from 'vue'
-import MarketHead from './market/MarketHead.vue'
 import MarketBody from './market/MarketBody.vue'
 import MarketModals from './market/MarketModals.vue'
 import { useMarketList } from './market/useMarketList'

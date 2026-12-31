@@ -1,6 +1,7 @@
-.head-r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
-.head-search { width: 300px; }
-.head-search-ic { color: var(--app-text3); font-size: 12px; }
+/* 搜索 + 刷新 + 上架：挂在筛选行/汇总条/搜索提示行最右侧 */
+.mk-ops { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
+.mk-search { width: 300px; }
+.mk-search-ic { color: var(--app-text3); font-size: 12px; }
 .key-empty { text-align: center; padding: 40px 20px; }
 .key-empty-title { font-weight: 600; margin-bottom: 6px; }
 .key-empty-desc { font-size: 13px; color: var(--app-text3); line-height: 1.7; max-width: 560px; margin: 0 auto 14px; }
@@ -8,11 +9,11 @@
 .key-tag { font-size: 11px; flex: none; line-height: 18px; }
 .key-modal-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 18px; }
 
-/* 页签条：与成员/权限管理页同形态（a-tabs 只当导航，内容区在下方按 tab 渲染） */
+/* 页签条：与智能体工作台（.hub-tabs）同规格（a-tabs 只当导航，内容区在下方按 tab 渲染） */
 .mk-tabs { flex: none; background: var(--app-panel); }
-.mk-tabs :deep(.ant-tabs-nav) { margin: 0; padding: 0 20px; background: var(--app-panel); }
+.mk-tabs :deep(.ant-tabs-nav) { margin: 0; padding: 4px 20px 0; background: var(--app-panel); }
 .mk-tabs :deep(.ant-tabs-nav::before) { border-color: var(--app-border); }
-.mk-tabs :deep(.ant-tabs-tab) { font-size: 13px; padding: 10px 0; }
+.mk-tabs :deep(.ant-tabs-tab) { font-size: 13px; padding: 10px 2px; }
 .mk-tabs :deep(.ant-tabs-tab-active) { font-weight: 600; }
 .mk-tab { display: inline-flex; align-items: center; }
 /* 全局搜索时结果跨类型，页签不参与筛选：隐藏选中态，避免「MCP 高亮却显示工作流结果」的误导 */
@@ -33,7 +34,8 @@
 .mk-chip:hover { color: var(--app-accent); border-color: var(--app-accent-border); }
 .mk-chip.on { border-color: var(--app-accent-border); background: var(--app-accent-weak);
   color: var(--app-accent); font-weight: 500; }
-.mk-search-hint { padding-bottom: 10px; font-size: 12px; color: var(--app-text3); }
+.mk-search-hint { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; font-size: 12px; color: var(--app-text3); }
+.mk-search-hint-text { flex: 1; min-width: 0; }
 .mk-search-hint b { color: var(--app-text); font-weight: 600; }
 /* 我安装的：汇总条（数量与侧栏红点同源） */
 .mk-summary { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 12px;

@@ -11,6 +11,7 @@
       <button v-for="t in tagOptions" :key="t" type="button" class="mk-chip"
               :class="{ on: tag === t }" @click="pickTag(t)">{{ t }}</button>
     </div>
+    <MarketSearch />
   </div>
   <!-- 我安装的：汇总条 + 批量更新入口（数量与侧栏红点同源） -->
   <div v-if="tab === 'installed' && !searching" class="mk-summary">
@@ -20,10 +21,14 @@
     <button class="app-btn small" :disabled="!counts?.updates" @click="openBatch">
       <reload-outlined /> 批量更新
     </button>
+    <MarketSearch />
   </div>
   <div v-else-if="searching" class="mk-search-hint">
-    <template v-if="drill">在「{{ tabLabel(tab) }}」中找到 <b>{{ total }}</b> 条与「{{ appliedKeyword }}」相关的内容</template>
-    <template v-else>在 {{ TYPE_TABS.length }} 个类型中找到 <b>{{ total }}</b> 条与「{{ appliedKeyword }}」相关的内容</template>
+    <span class="mk-search-hint-text">
+      <template v-if="drill">在「{{ tabLabel(tab) }}」中找到 <b>{{ total }}</b> 条与「{{ appliedKeyword }}」相关的内容</template>
+      <template v-else>在 {{ TYPE_TABS.length }} 个类型中找到 <b>{{ total }}</b> 条与「{{ appliedKeyword }}」相关的内容</template>
+    </span>
+    <MarketSearch />
   </div>
 
   <!-- 空态 -->
@@ -187,6 +192,7 @@
 <script setup>
 import { inject } from 'vue'
 import { CloudUploadOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import MarketSearch from './MarketSearch.vue'
 // 页签内容（从 MarketplacePage.vue 抽出）：工具行 + 空态 + 全局搜索结果 + 卡片网格。
 // 只做渲染；列表与筛选在 useMarketList，动作在 useMarketActions。口径表统一从 mkCtx 取，勿再 import。
 const {
