@@ -16,16 +16,9 @@
 .md code { background: var(--app-code-inline-bg); padding: 1px 4px; border-radius: 3px; font-size: var(--app-fs-md); }
 .md pre { background: var(--app-code-bg); padding: 12px; border-radius: var(--app-radius-sm); overflow-x: auto; font-size: var(--app-fs-md); line-height: 1.5; margin: 8px 0; position: relative; max-height: 360px; overflow-y: auto; }
 .md pre code { background: none; padding: 0; display: block; white-space: pre-wrap; word-break: break-word; }
-/* 表格浮成一张独立白卡：画布底上表头白/数据行灰的三段割裂会让人误读成两块表 */
-.md table {
-  border-collapse: separate; border-spacing: 0; margin: 10px 0; width: 100%;
-  font-size: var(--app-fs-md);
-  background: var(--app-panel); border: 1px solid var(--app-border);
-  border-radius: 10px; overflow: hidden;
-}
-.md th, .md td { border: 0; border-bottom: 1px solid var(--app-border); padding: 8px 12px; text-align: left; word-break: break-word; }
-.md tr:last-child td { border-bottom: 0; }
-.md th { background: var(--app-panel-2); color: var(--app-text); font-weight: 600; white-space: nowrap; }
+.md table { border-collapse: collapse; margin: 8px 0; width: 100%; font-size: var(--app-fs-md); }
+.md th, .md td { border: 1px solid var(--app-border); padding: 6px 10px; text-align: left; word-break: break-word; }
+.md th { background: var(--app-panel-2); font-weight: 600; white-space: nowrap; }
 .md blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--app-border-strong); color: var(--app-text2); background: var(--app-panel-2); border-radius: 0 4px 4px 0; }
 .md ul, .md ol { margin: 4px 0; padding-left: 20px; }
 .md li { margin: 2px 0; }
@@ -316,10 +309,9 @@ html[data-theme="dark"] .hljs-deletion { color: #ffdcd7; }
      这里只兜住 table 自身的边框合并行为） */
   .md table {
     display: block; overflow-x: auto; white-space: nowrap;
-    max-width: 100%; border-spacing: 0;
+    max-width: 100%; border-collapse: collapse;
   }
-  .md table th, .md table td { border-bottom: 1px solid var(--app-border); }
-  .md table th:not(:last-child), .md table td:not(:last-child) { border-right: 1px solid var(--app-border); }
+  .md table th, .md table td { border: 1px solid var(--app-border); }
   /* 图片：原 320px 固定高在 56dvh 以下的屏会顶掉大半个可视区 */
   .md img { max-height: 46dvh; }
   /* 预览弹层窄屏直接全屏，别在 375px 上还留 92vw 的黑边 */

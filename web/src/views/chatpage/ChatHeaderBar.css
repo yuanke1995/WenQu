@@ -1,7 +1,7 @@
 /* 从 ChatPage.css 按 class 提取（父页仍保留同一份，重叠不丢样式） */
 .chat-head {
   display: flex; align-items: center; gap: 12px; padding: 10px 20px;
-  border-bottom: 1px solid var(--app-border); flex: none; background: var(--app-canvas);
+  border-bottom: 1px solid var(--app-border); flex: none; background: var(--app-panel);
 }
 .chat-title { font-size: 13px; font-weight: 500; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .head-ws {

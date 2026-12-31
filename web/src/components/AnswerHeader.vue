@@ -107,9 +107,9 @@ onBeforeUnmount(() => { if (releaseTick) releaseTick() })
 .ans-head {
   position: sticky; top: 0; z-index: 6;
   display: flex; align-items: center; gap: 10px;
-  /* 与画布底同色：吸顶时挡住下方正文不叠字，又不产生一块凭空贴上去的白条 */
-  padding: 4px 0 6px; margin: 0 0 8px;
-  background: var(--app-canvas);
+  padding: 7px 0 9px; margin: 0 0 12px;
+  background: var(--app-panel);
+  border-bottom: .5px solid var(--app-border);
 }
 .ah-ava { flex: none; line-height: 0; }
 .ah-id { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
