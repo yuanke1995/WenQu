@@ -21,12 +21,14 @@ class TurnFollowLoopTest {
         loop.stop();
         loop.stall();
         loop.timeout();
+        loop.suspend();
         loop.markNeverLaunched();
 
         assertThat(loop.launched()).isTrue();
         assertThat(loop.stopped()).isTrue();
         assertThat(loop.stalled()).isTrue();
         assertThat(loop.timedOut()).isTrue();
+        assertThat(loop.suspended()).isTrue();
         assertThat(loop.neverLaunched()).isTrue();
     }
 
@@ -58,11 +60,4 @@ class TurnFollowLoopTest {
         assertThat(TurnFollowLoop.shouldStopForStall(false, false)).isFalse();
     }
 
-    @Test
-    @DisplayName("预算达到上限即尽，与循环退出条件同判据")
-    void budgetGuard() {
-        assertThat(TurnFollowLoop.budgetExhausted(99, 100)).isFalse();
-        assertThat(TurnFollowLoop.budgetExhausted(100, 100)).isTrue();
-        assertThat(TurnFollowLoop.budgetExhausted(101, 100)).isTrue();
-    }
 }

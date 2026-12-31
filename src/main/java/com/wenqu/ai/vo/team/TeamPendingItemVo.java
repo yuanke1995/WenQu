@@ -14,6 +14,5 @@ public record TeamPendingItemVo(
         @Schema(description = "调用参数摘要") String args,
         @Schema(description = "模型请求审批的原因说明") String reason,
         @Schema(description = "挂起时刻（毫秒时间戳）") long createdAt,
-        @Schema(description = "剩余等待时间（毫秒）") long remainingMs,
-        @Schema(description = "唤醒句柄是否还在本进程") boolean live) {
+        @Schema(description = "是否可裁决（PENDING 卡片持久可恢复）") boolean live) {
 }

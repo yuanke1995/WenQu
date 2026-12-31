@@ -27,6 +27,19 @@ public class AgentxContinuationOpener {
     private final AgentxContinuationSession.BuildFn buildAgent;
     private final AgentxPermissionContextSync permissionContextSync;
 
+    /** 父轮/子轮挂起后会话实例仍活着时直接挂回同一实例继续跟随，不重建、不重置轮状态。 */
+    public AgentxFollowing attachHeld(AgentxContinuationPrep.Request req) {
+        AgentxContinuationPrep.Prepared p = prep.prepare(req);
+        if (p == null){ return null; }
+        AgentSession session = continuationSession.peekHeld(req.userId(), req.sessionId());
+        if (session == null){ return null; }
+        AgentxTurnRecordingFactory.Created created = recordingFactory.create(p.cmd(), session, p.hooks(),
+                new ConcurrentLinkedQueue<>());
+        return new AgentxFollowing(p.cmd(), p.channel(), p.pool(), p.route(), p.hooks(), p.policy(), session,
+                created.historyBefore(), created.startCursor(), created.recording(),
+                p.binding().contextWindow(), false);
+    }
+
     public AgentxFollowing open(AgentxContinuationPrep.Request req) {
         boolean recover = req.recover();
         AgentxContinuationPrep.Prepared p = prep.prepare(req);

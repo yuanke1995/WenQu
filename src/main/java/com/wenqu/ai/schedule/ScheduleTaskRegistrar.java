@@ -287,15 +287,15 @@ class ScheduleTaskRegistrar {
         //   但运行记录不落终态、审批卡片持续等待，且清理任务显式排除该状态（不会被保留期回收）
         // 返回回收数：无超时挂起不落执行日志。
         registry.registerWork(new TaskSpec(
-"工作流审批超时回收",
-"把挂起超过节点 timeoutSeconds 的人工审核 run 落 timeout 终态（⚠ 暂停后挂起的 run 将一直停在「待审核」不收口）",
+"工作流审批孤儿回收",
+"回收 PENDING 审批记录已丢失的挂起 run（人工审核等待本身不设时限）",
 null,
 // 内置节拍：不做成参数（下面是它真正的家）
                 () -> WF_APPROVAL_REAP_INTERVAL_MS,
 () -> false,
-                () -> cleanup.workflowService.reapApprovalTimeouts(),
-                "挂起不审批的运行将永远停在「待审核」：不占用执行线程（挂起时线程已释放），但运行记录不落终态、审批卡片持续等待，"
-                        + "且记录清理任务显式排除该状态（不会被保留期回收）。仅在确实需要超长人工审批窗口时才暂停。"));
+                () -> cleanup.workflowService.reapApprovalOrphans(),
+                "挂起不审批且审批记录丢失的运行将停在「待审核」：不占用执行线程，但运行记录不落终态，"
+                        + "且记录清理任务显式排除该状态（不会被保留期回收）。仅排障时才暂停。"));
     }
 
     private void registerTraceTasks(ScheduleTaskRegistry registry) {

@@ -9,7 +9,7 @@ import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.mapper.GoalMapper;
 import com.wenqu.ai.model.Goal;
-import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.run.RunLiveEventPublisher;
 import com.wenqu.ai.service.session.SessionEventService;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import com.wenqu.ai.service.chat.SessionLiveHub;
@@ -26,7 +26,7 @@ final class GoalStateRuntime {
     private final GoalMapper goalMapper;
     private final GoalViewAssembler viewAssembler;
     private final SessionEventService sessionEventService;
-    private final ChatRunBus chatRunBus;
+    private final RunLiveEventPublisher chatRunBus;
     private final SessionLiveHub sessionLiveHub;
 
     /** 每目标一把锁：用户动作与轮次结算不许并发。跨实例由 DB 租约兜底。 */
@@ -46,7 +46,7 @@ final class GoalStateRuntime {
     };
 
     GoalStateRuntime(GoalMapper goalMapper, GoalViewAssembler viewAssembler,
-                     SessionEventService sessionEventService, ChatRunBus chatRunBus,
+                     SessionEventService sessionEventService, RunLiveEventPublisher chatRunBus,
                      SessionLiveHub sessionLiveHub) {
         this.goalMapper = goalMapper;
         this.viewAssembler = viewAssembler;

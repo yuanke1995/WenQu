@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.agent.chat.TurnSourceRegistry;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.document.DocumentMetaCache;
@@ -27,7 +27,7 @@ import com.wenqu.ai.service.retrieval.RerankService;
  */
 public final class WenquSourcePool {
 
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     private final ImageUrlSigner imageUrlSigner;
     private final TurnSourceRegistry registry;
     private final List<Map<String, Object>> sources = new ArrayList<>();
@@ -42,7 +42,7 @@ public final class WenquSourcePool {
     /** 本轮检索命中的知识库范围（工具入参 scope 的 kbIds；零命中也要记，未命中问题才有库归属） */
     private final Set<String> retrievalKbIds = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    public WenquSourcePool(ChatRunRuntime runtime, ConfigService configService, RerankService rerankService,
+    public WenquSourcePool(RunLiveControl runtime, ConfigService configService, RerankService rerankService,
                            KbRetrievalParamService kbRetrievalParams,
                            ImageUrlSigner imageUrlSigner, String sessionId, String question, SseEmitter emitter,
                            DocumentMetaCache docMetaCache,
@@ -157,7 +157,7 @@ public final class WenquSourcePool {
     /**
      * 降级去重表：<b>故意返回活引用</b>——引用自检（{@link com.wenqu.ai.agent.context.CitationIntegrityService}）
      * 要在检查过程中往里登记降级，给副本等于把提示丢在半路。并发写由
-     * {@code ChatRunRuntime#addDegradation} 在 {@code codes} 上串行；读方都在本轮收口之后。
+     * {@code RunLiveControl#addDegradation} 在 {@code codes} 上串行；读方都在本轮收口之后。
      */
     public Set<String> degradedCodes() {
         return degradedCodes;

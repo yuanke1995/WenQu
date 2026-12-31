@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.harness.agent.session.AgentSession;
 
-/** 跟随循环骨架的分支顺序：状态迁移与退出判定。 */
+/** 跟随循环骨架的分支顺序：状态迁移与退出判定（人在回路通过挂起退出，不再轮询等超时）。 */
 class TurnFollowLoopRunTest {
 
     @Test
@@ -20,7 +20,7 @@ class TurnFollowLoopRunTest {
         hooks.stopRequested = true;
         AgentSession.Task current = task("running");
 
-        TurnFollowLoop.LoopResult result = new TurnFollowLoop().run(ctx(current, hooks, 1000), hooks);
+        TurnFollowLoop.LoopResult result = new TurnFollowLoop().run(ctx(current, hooks), hooks);
 
         assertThat(hooks.interrupts).isEqualTo(1);
         assertThat(result.current()).isEqualTo(current);
@@ -33,7 +33,7 @@ class TurnFollowLoopRunTest {
         FakeHooks hooks = new FakeHooks();
         hooks.progressStalled = true;
 
-        new TurnFollowLoop().run(ctx(task("running"), hooks, 1000), hooks);
+        new TurnFollowLoop().run(ctx(task("running"), hooks), hooks);
 
         assertThat(hooks.interrupts).isEqualTo(1);
         assertThat(hooks.warnStalls).isEqualTo(1);
@@ -46,7 +46,7 @@ class TurnFollowLoopRunTest {
         FakeHooks hooks = new FakeHooks();
         hooks.progressStalled = true;
 
-        new TurnFollowLoop().run(ctx(task("completed"), hooks, 1000), hooks);
+        new TurnFollowLoop().run(ctx(task("completed"), hooks), hooks);
 
         assertThat(hooks.warnStalls).isZero();
         assertThat(hooks.interrupts).isZero();
@@ -59,7 +59,7 @@ class TurnFollowLoopRunTest {
         FakeHooks hooks = new FakeHooks();
         hooks.planSuperseded = true;
 
-        new TurnFollowLoop().run(ctx(task("running"), hooks, 1000), hooks);
+        new TurnFollowLoop().run(ctx(task("running"), hooks), hooks);
 
         assertThat(hooks.interrupts).isEqualTo(1);
         assertThat(hooks.warnStalls).isZero();
@@ -67,67 +67,39 @@ class TurnFollowLoopRunTest {
     }
 
     @Test
-    @DisplayName("预算已尽：循环一次都不进")
-    void budgetExhaustedSkipsLoop() {
+    @DisplayName("有待办：播报后挂起退出，不等待、不轮询、不超时")
+    void pendingSuspendsLoop() {
         FakeHooks hooks = new FakeHooks();
-        hooks.machineMs = 100;
+        hooks.hasPending = true;
+        hooks.pending = Map.of("req-1", event());
+        TurnFollowLoop loop = new TurnFollowLoop();
 
-        new TurnFollowLoop().run(ctx(task("running"), hooks, 100), hooks);
+        TurnFollowLoop.LoopResult result = loop.run(ctx(task("running"), hooks), hooks);
 
-        assertThat(hooks.drains).isZero();
+        assertThat(loop.suspended()).isTrue();
+        assertThat(hooks.announced).isEqualTo(1);
         assertThat(hooks.pauses).isEmpty();
-    }
-
-    @Test
-    @DisplayName("待办等待：先登记等待并让出一拍，随后可停止")
-    void pendingWaitPauses() {
-        FakeHooks hooks = new FakeHooks();
-        hooks.hasPending = true;
-        hooks.pending = Map.of("req-1", event());
-        hooks.onPause = () -> {
-            hooks.hasPending = false;
-            hooks.stopRequested = true;
-        };
-
-        new TurnFollowLoop().run(ctx(task("running"), hooks, 1000), hooks);
-
-        assertThat(hooks.begins).isEqualTo(1);
-        assertThat(hooks.pauses).containsExactly(300L);
-        assertThat(hooks.interrupts).isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("提问超时：按 pending 继续（卡片仍可答），随后可停止，不置 timedOut")
-    void askTimeoutContinues() {
-        FakeHooks hooks = new FakeHooks();
-        hooks.hasPending = true;
-        hooks.pending = Map.of("req-1", event());
-        hooks.answerTimedOutAsk = true;
-        hooks.onAnswerTimeout = () -> {
-            hooks.hasPending = false;
-            hooks.stopRequested = true;
-        };
-
-        new TurnFollowLoop().run(ctx(task("running"), hooks, 0), hooks);
-
-        assertThat(hooks.begins).isEqualTo(1);
-        assertThat(hooks.ends).isEqualTo(1);
-        assertThat(hooks.warns).anyMatch(s -> s.contains("仍可作答"));
-        assertThat(hooks.interrupts).isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("确认/审批超时：发超时警示并收轮")
-    void approvalTimeoutStops() {
-        FakeHooks hooks = new FakeHooks();
-        hooks.hasPending = true;
-        hooks.pending = Map.of("req-1", event());
-
-        new TurnFollowLoop().run(ctx(task("running"), hooks, 0), hooks);
-
-        assertThat(hooks.warns).anyMatch(s -> s.contains("等待超时"));
+        assertThat(hooks.warns).isEmpty();
         assertThat(hooks.interrupts).isZero();
-        assertThat(hooks.ends).isZero();
+        assertThat(result.current()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("挂起唤醒复用同一循环对象：再次进入先清 suspended，停止后不再被判成再次挂起")
+    void rerunAfterSuspendResetsFlag() {
+        FakeHooks hooks = new FakeHooks();
+        hooks.hasPending = true;
+        hooks.pending = Map.of("req-1", event());
+        TurnFollowLoop loop = new TurnFollowLoop();
+        loop.run(ctx(task("running"), hooks), hooks);
+        assertThat(loop.suspended()).isTrue();
+
+        hooks.hasPending = false;
+        hooks.stopRequested = true;
+        loop.run(ctx(task("running"), hooks), hooks);
+
+        assertThat(loop.suspended()).isFalse();
+        assertThat(hooks.interrupts).isEqualTo(1);
     }
 
     @Test
@@ -135,18 +107,15 @@ class TurnFollowLoopRunTest {
     void settledBreaksAfterRecheck() {
         FakeHooks hooks = new FakeHooks();
 
-        new TurnFollowLoop().run(ctx(task("completed"), hooks, 1000), hooks);
+        new TurnFollowLoop().run(ctx(task("completed"), hooks), hooks);
 
         assertThat(hooks.drains).isEqualTo(3);   // 主循环 1 次 + afterSettled 补读 2 次
         assertThat(hooks.retrieves).isEqualTo(2);
         assertThat(hooks.pauses).containsExactly(150L);
     }
 
-    private static TurnFollowLoop.RunContext ctx(AgentSession.Task current, FakeHooks hooks, long askBudget) {
-        TurnInteractionCoordinator interactions = new TurnInteractionCoordinator(
-                hooks::now,
-                kind -> askBudget);
-        return new TurnFollowLoop.RunContext(current, 100, 10_000, 10_000, interactions);
+    private static TurnFollowLoop.RunContext ctx(AgentSession.Task current, FakeHooks hooks) {
+        return new TurnFollowLoop.RunContext(current, 10_000, 10_000);
     }
 
     private static AgentSession.Task task(String status) {
@@ -159,24 +128,17 @@ class TurnFollowLoopRunTest {
 
     private static final class FakeHooks implements TurnFollowLoop.Hooks {
         long now;
-        long machineMs;
         boolean stopRequested;
         boolean planSuperseded;
         boolean progressStalled;
         boolean takeWrapUp;
         boolean hasPending;
-        boolean answerTimedOutAsk;
         boolean activeRunsEmpty = true;
         Map<String, SessionEvent> pending = new LinkedHashMap<>();
         AgentSession.Task latestTask;
-        Runnable onPause = () -> {
-        };
-        Runnable onAnswerTimeout = () -> {
-        };
+        int announced;
         int interrupts;
         int warnStalls;
-        int begins;
-        int ends;
         int drains;
         int retrieves;
         final List<String> warns = new ArrayList<>();
@@ -188,18 +150,12 @@ class TurnFollowLoopRunTest {
         }
 
         @Override
-        public long machineMs() {
-            return machineMs;
-        }
-
-        @Override
         public void pause(long millis) {
             pauses.add(millis);
             if (pauses.size() > 200) {
                 throw new IllegalStateException("loop guard: 空转不止血，pauses=" + pauses.size());
             }
             now += millis;
-            onPause.run();
         }
 
         @Override
@@ -245,6 +201,7 @@ class TurnFollowLoopRunTest {
 
         @Override
         public void announcePending(Map<String, SessionEvent> pending) {
+            announced++;
         }
 
         @Override
@@ -289,22 +246,6 @@ class TurnFollowLoopRunTest {
         @Override
         public Map<String, SessionEvent> pending() {
             return new LinkedHashMap<>();
-        }
-
-        @Override
-        public boolean answerTimedOutAsk(Map<String, SessionEvent> pending) {
-            onAnswerTimeout.run();
-            return answerTimedOutAsk;
-        }
-
-        @Override
-        public void beginHumanWait(Map<String, SessionEvent> pending) {
-            begins++;
-        }
-
-        @Override
-        public void endHumanWait() {
-            ends++;
         }
 
         @Override

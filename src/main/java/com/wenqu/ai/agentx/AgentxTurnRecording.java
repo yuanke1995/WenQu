@@ -848,6 +848,17 @@ public final class AgentxTurnRecording {
         }
 
         /**
+         * 估算本轮录制缓冲的字符量（挂起缓存的粗粒度权重）：只求和主要文本与结构计数，
+         * 不遍历大对象，供快照/审计粗估使用，不作为精确堆占。
+         */
+        public long estimatedChars() {
+            long chars = (long) thinking.length() + answerText.length() + planDraft.length();
+            chars += timeline.size() * 128L + planVersions.size() * 512L + toolCalls.size() * 512L;
+            chars += toolInputByKey.size() * 256L + searchQueries.size() * 64L;
+            return chars;
+        }
+
+        /**
          * 接流快照里属于本轮状态的几份内容（正文 / 过程独白 / 思考全文 / 工具卡 / 时间线），全部取副本。
          * <p>读它的是「刷新进来接流」那条线程，写它的始终是本轮流水线线程：两份清单用同步容器、
          * 两段全文用 {@link StringBuffer}，就是为了这一刻不读到半截。

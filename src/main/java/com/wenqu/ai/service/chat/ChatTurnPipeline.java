@@ -49,7 +49,7 @@ public class ChatTurnPipeline {
     }
 
     /** 提交任务：先同步线程数，队列满等拒绝情况返回 false（调用方负责收束本轮）。 */
-    boolean execute(Runnable task) {
+    public boolean execute(Runnable task) {
         syncPipelineSize();
         try {
             pipelineExecutor.execute(task);
@@ -60,7 +60,7 @@ public class ChatTurnPipeline {
     }
 
     /** 当前排队任务数（繁忙拒绝时告知可感知拥堵程度）。 */
-    int queueSize() {
+    public int queueSize() {
         return pipelineExecutor == null ? 0 : pipelineExecutor.getQueue().size();
     }
 

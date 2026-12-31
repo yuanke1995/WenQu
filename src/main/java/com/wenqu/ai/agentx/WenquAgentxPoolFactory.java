@@ -3,7 +3,7 @@ package com.wenqu.ai.agentx;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.document.DocumentMetaCache;
 import com.wenqu.ai.service.retrieval.ImageUrlSigner;
@@ -19,7 +19,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class WenquAgentxPoolFactory {
 
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     private final ConfigService configService;
     private final RerankService rerankService;
     private final KbRetrievalParamService kbRetrievalParams;

@@ -21,7 +21,6 @@ import lombok.extern.slf4j.Slf4j;
  * <ul>
  *   <li>{@code approver()==null}：本轮压根没有可应答的通道（后台续跑、工作流节点）→ 直接拒，
  *       理由写明「无人可确认」，而不是让模型以为工具坏了反复重试；</li>
- *   <li>超时：按拒绝（默认 120s，见 {@code chat.approvalTimeoutMs}）；</li>
  *   <li>叫停：本轮已停，等待中止。</li>
  * </ul>
  * <p>
@@ -39,7 +38,7 @@ import lombok.extern.slf4j.Slf4j;
 public class ApprovalGate implements ToolGuard {
 
     private static final String DENY_PAYLOAD =
-            "{\"error\":\"该工具调用未被用户批准（拒绝或确认超时），未执行。"
+            "{\"error\":\"该工具调用未被用户批准（拒绝或本轮已取消），未执行。"
                     + "请基于已有信息继续回答，不要重复尝试调用该工具。\"}";
 
     @Override
@@ -55,16 +54,15 @@ public class ApprovalGate implements ToolGuard {
             return new Denial("{\"error\":\"本轮没有可确认工具执行的用户界面（后台执行），"
                     + "该调用未执行。请改用无副作用的方式继续回答。\"}", "后台执行无人确认，未执行");
         }
-        ToolApprover.Outcome outcome = approver.approve(inv, turn.approvalTimeoutMs());
+        ToolApprover.Outcome outcome = approver.approve(inv);
         if (outcome == ToolApprover.Outcome.ALLOWED){ return null; }
         String summary = switch (outcome) {
             case REJECTED -> "用户拒绝执行";
-            case TIMED_OUT -> "确认超时，未执行";
             case CANCELLED -> "本轮已被用户停止";
             case UNAVAILABLE -> "无人可确认，未执行";
             case ALLOWED -> "";
         };
         log.info("[TOOL] 审批未通过: tool={} outcome={} session={}", inv.toolName(), outcome, turn.sessionId());
-        return new Denial(DENY_PAYLOAD, summary.isEmpty() ? "用户拒绝或确认超时，未执行" : summary);
+        return new Denial(DENY_PAYLOAD, summary.isEmpty() ? "用户拒绝，未执行" : summary);
     }
 }

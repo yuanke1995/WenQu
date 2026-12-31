@@ -2,6 +2,7 @@ package com.wenqu.ai.agentx;
 
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
+import com.wenqu.ai.engine.ChatEngine;
 import com.wenqu.ai.engine.RunChannel;
 import lombok.extern.slf4j.Slf4j;
 
@@ -38,12 +39,12 @@ public class AgentxChatFlowService {
         this.defaults = defaults;
     }
 
-    /** 一轮问答的启动：走到提交成功即交给 launch 跟随。 */
-    public void chat(ChatCommand cmd, RunChannel channel) {
+    /** 一轮问答的启动：走到提交成功即交给 launch 跟随；返回挂起/收尾结局。 */
+    public ChatEngine.Outcome chat(ChatCommand cmd, RunChannel channel) {
         var prologue = chatCore.chatPrologue().begin(cmd, channel, chatCore.failLoudHandler()::fail);
         var turnChannel = prologue.channel();
         String ref = prologue.ref();
-        if (ref == null){ return; }
+        if (ref == null){ return ChatEngine.Outcome.FINISHED; }
         var route = prologue.route();
         var policy = prologue.policy();
         var pool = depsA.tools().newPool(cmd, turnChannel.emitter());
@@ -63,7 +64,7 @@ public class AgentxChatFlowService {
         var intake = chatCore.imageIntake().process(cmd, ref, pool);
         // 问题先落库（必须早于 sessions.open，否则中途停止/刷新时会话被当成空会话隐藏）
         var prelude = chatCore.turnPrelude().prepare(cmd, channel, turnId, intake.urls());
-        if (prelude.stopped()){ return; }
+        if (prelude.stopped()){ return ChatEngine.Outcome.FINISHED; }
 
         var bound = chatCore.slotBinder().bind(new AgentxTurnSlotBinder.BindSpec(
                 cmd, turnChannel, pool, policy, ref, turnId,
@@ -87,9 +88,12 @@ public class AgentxChatFlowService {
         slot.noteGoalActive(assembled.goalActive());
         var current = chatCore.turnSubmit().submit(new AgentxTurnSubmit.SubmitSpec(
                 cmd, session, turnChannel, policy, turnId, assembled.modelInput(), assembled.multimodal()));
-        followCore.turnLauncher().launch(new AgentxTurnLauncher.LaunchSpec(
-                session, cmd, turnChannel, pool, route, hooks, turnId,
-                assembled.historyBefore(), assembled.startCursor(), prelude.userMessageId(), current,
-                assembled.recording(), slot, binding.contextWindow()));
+        AgentxFollowRunner.FollowOutcome outcome = followCore.turnLauncher().launch(
+                new AgentxTurnLauncher.LaunchSpec(
+                        session, cmd, turnChannel, pool, route, hooks, turnId,
+                        assembled.historyBefore(), assembled.startCursor(), prelude.userMessageId(), current,
+                        assembled.recording(), slot, binding.contextWindow()));
+        return outcome == AgentxFollowRunner.FollowOutcome.SUSPENDED
+                ? ChatEngine.Outcome.SUSPENDED : ChatEngine.Outcome.FINISHED;
     }
 }

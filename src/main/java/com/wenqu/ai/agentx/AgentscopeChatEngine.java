@@ -2,13 +2,11 @@ package com.wenqu.ai.agentx;
 
 import java.util.List;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.SteerQueueHooks;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
 import com.wenqu.ai.agentx.team.WenquRedisMessageBus;
 import com.wenqu.ai.agentx.team.WenquTeamGateway;
 import com.wenqu.ai.engine.ChatEngine;
 import com.wenqu.ai.engine.RunChannel;
-import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.service.workspace.EffectiveWorkspace;
 import io.agentscope.harness.agent.filesystem.AbstractFilesystem;
 import io.agentscope.harness.agent.session.AgentSession;
@@ -61,7 +59,7 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
         state.bindTeamFramework(gateway, bus);
     }
 
-    public void bindSteerQueue(SteerQueueHooks hooks) {
+    public void bindSteerQueue(com.wenqu.ai.agent.chat.SteerQueueHooks hooks) {
         state.bindSteerQueue(hooks);
     }
 
@@ -91,16 +89,8 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
     }
 
     @Override
-    public void chat(ChatCommand cmd, RunChannel channel) {
-        chatFlow.chat(cmd, channel);
-    }
-
-    public void continueGoalTurn(Goal goal, String input, int n) {
-        followService.continueGoalTurn(goal, input, n);
-    }
-
-    public void submitGoalTurn(Goal goal, String input, int n) {
-        followService.submitGoalTurn(goal, input, n);
+    public Outcome chat(ChatCommand cmd, RunChannel channel) {
+        return chatFlow.chat(cmd, channel);
     }
 
     @Override
@@ -111,6 +101,11 @@ public class AgentscopeChatEngine implements ChatEngine, FrameworkSessions.Resum
     @Override
     public void follow(String sessionId, String userId, String turnId, boolean recover, String guestUid) {
         followService.follow(sessionId, userId, turnId, recover, guestUid);
+    }
+
+    @Override
+    public void followAfterAnswer(String sessionId, String userId, String turnId) {
+        followService.followAfterAnswer(sessionId, userId, turnId);
     }
 
     static String planTextOf(Object input, String planMarkdown) {

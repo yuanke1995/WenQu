@@ -1,8 +1,6 @@
 package com.wenqu.ai.agentx;
 
-import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
-import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.goal.GoalService;
 import io.agentscope.harness.agent.session.AgentSession;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +24,6 @@ public class AgentxGoalRunner {
 
     private final FrameworkSessions sessions;
     private final GoalService goalService;
-    private final ChatRunBus chatRunBus;
     private final AgentxPromptContext promptCtx;
     private final ScheduledExecutorService goalRetry;
     private final AgentxContinuationOpener continuationOpener;
@@ -139,16 +136,6 @@ public class AgentxGoalRunner {
 
     public java.util.concurrent.atomic.AtomicBoolean openTurnRun(AgentxFollowing f, String sessionId,
                                                                       String uid, String turnId) {
-        java.util.concurrent.atomic.AtomicBoolean alive = new java.util.concurrent.atomic.AtomicBoolean(true);
-        if (!chatRunBus.enabled() || uid == null || uid.isBlank()){ return alive; }
-        ChatRunBus.Run prev = chatRunBus.running(sessionId);
-        if (prev != null && !prev.turnId().startsWith("goal:")) {
-            log.info("[GOAL] 用户自己那一轮还在跑，后台轮不顶总线: session={}", sessionId);
-            return alive;
-        }
-        Map<String, Object> pending = Map.of("running", true);
-        chatRunBus.open(new ChatRunBus.OpenSpec(sessionId, turnId, uid, f.channel().emitter(),
-                () -> pending, () -> false, alive::get));
-        return alive;
+        return new java.util.concurrent.atomic.AtomicBoolean(true);
     }
 }

@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
-import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.run.RunLiveEventPublisher;
 import com.wenqu.ai.service.chat.SessionLiveHub;
 import io.agentscope.harness.agent.team.TeamClient;
 import io.agentscope.harness.agent.team.TeamConflictException;
@@ -34,7 +34,7 @@ public class WenquTeamClient implements TeamClient {
 
     private final TeamClient delegate;
     private final TeamTaskEventService events;
-    private final ChatRunBus bus;
+    private final RunLiveEventPublisher bus;
     private final MemberController members;
     /** 会话级事件流：没有活动轮时也能把团队任务/消息推给页面（与 bus 的活跃轮推送并行）。 */
     private final SessionLiveHub live;
@@ -47,16 +47,16 @@ public class WenquTeamClient implements TeamClient {
 
     }
 
-    public WenquTeamClient(TeamClient delegate, TeamTaskEventService events, ChatRunBus bus) {
+    public WenquTeamClient(TeamClient delegate, TeamTaskEventService events, RunLiveEventPublisher bus) {
         this(delegate, events, bus, null, null);
     }
 
-    public WenquTeamClient(TeamClient delegate, TeamTaskEventService events, ChatRunBus bus,
+    public WenquTeamClient(TeamClient delegate, TeamTaskEventService events, RunLiveEventPublisher bus,
                            MemberController members) {
         this(delegate, events, bus, members, null);
     }
 
-    public WenquTeamClient(TeamClient delegate, TeamTaskEventService events, ChatRunBus bus,
+    public WenquTeamClient(TeamClient delegate, TeamTaskEventService events, RunLiveEventPublisher bus,
                            MemberController members, SessionLiveHub live) {
         this.delegate = delegate;
         this.events = events;

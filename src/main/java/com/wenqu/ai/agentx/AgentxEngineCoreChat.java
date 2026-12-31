@@ -39,7 +39,7 @@ public class AgentxEngineCoreChat {
                 depsA.tools(), gateReset, sessionWarmup);
         this.turnSubmit = new AgentxTurnSubmit(depsA.sessions(), depsA.tools());
         this.chatPrologue = new AgentxChatPrologue(depsA.modelRegistry(), depsA.tools(), depsC.goalService(),
-                state.backgroundGoalTurns(), depsC.chatService()::resolveTurnModel,
+                state.backgroundGoalTurns(), depsC::resolveTurnModel,
                 defaults::isTeamMemberSession, state::memberLiveFeed);
         this.failLoudHandler = new AgentxFailLoud(depsA.tools(), modelCore.turnSupport(), depsA.userImages(),
                 depsC.turnNotify(), depsC.agentWebhookService(), defaults::turnIdOf);

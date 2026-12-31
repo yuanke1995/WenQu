@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
-import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.run.RunLiveEventPublisher;
 import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.vo.team.TeamTaskEdgeVo;
 import com.wenqu.ai.vo.team.TeamTaskVo;
@@ -31,7 +31,7 @@ class TeamTaskBoard {
     private final WenquMysqlBaseStore store;
     private final TeamClient client;
     private final TeamTaskEventService taskEvents;
-    private final ChatRunBus chatRunBus;
+    private final RunLiveEventPublisher chatRunBus;
     private final SessionLiveHub sessionLiveHub;
 
     /** 任务图 DTO（{nodes,edges}，形状对齐原 TeamTaskService.graph，前端 TeamPanel 无需改）。 */

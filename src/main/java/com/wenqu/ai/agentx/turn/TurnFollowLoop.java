@@ -1,8 +1,6 @@
 package com.wenqu.ai.agentx.turn;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import io.agentscope.core.session.SessionEvent;
@@ -17,6 +15,7 @@ public final class TurnFollowLoop {
     private boolean stopped;
     private boolean stalled;
     private boolean timedOut;
+    private boolean suspended;
     private boolean launched;
     private boolean neverLaunched;
 
@@ -46,6 +45,15 @@ public final class TurnFollowLoop {
 
     public void timeout() {
         timedOut = true;
+    }
+
+    /** 因人在回路待办退出循环：线程归还，等裁决/停止事件唤醒后再进来。 */
+    public void suspend() {
+        suspended = true;
+    }
+
+    public boolean suspended() {
+        return suspended;
     }
 
     public void markNeverLaunched() {
@@ -114,11 +122,6 @@ public final class TurnFollowLoop {
         return stalled && !settled;
     }
 
-    /** 整轮机器预算：达到上限即判尽；与循环退出条件同一判据。 */
-    public static boolean budgetExhausted(long machineMs, long budgetMs) {
-        return machineMs >= budgetMs;
-    }
-
     /** 任务已结算后的复查钩子：drain、播报、放卡与任务读取仍由引擎提供。 */
     public interface SettledHooks {
         void pause(long millis);
@@ -142,8 +145,6 @@ public final class TurnFollowLoop {
     /** 主循环的外围依赖：所有 I/O 都从引擎注入，循环本身只负责顺序与状态。 */
     public interface Hooks {
         long now();
-
-        long machineMs();
 
         void pause(long millis);
 
@@ -179,23 +180,21 @@ public final class TurnFollowLoop {
 
         boolean hasPending();
 
+        /** 子智能体分支上挂着的待办（归集到本会话）：父轮同样挂起等人，不占线程空转。 */
+        default boolean descendantPending() {
+            return false;
+        }
+
         Map<String, SessionEvent> pendingSnapshot();
 
         Map<String, SessionEvent> pending();
-
-        boolean answerTimedOutAsk(Map<String, SessionEvent> pending);
-
-        void beginHumanWait(Map<String, SessionEvent> pending);
-
-        void endHumanWait();
 
         AgentSession.Task latestTask(AgentSession.Task known);
 
         boolean activeRunsEmpty();
     }
 
-    public record RunContext(AgentSession.Task current, long machineBudgetMs, long launchDeadline,
-                             long stateRecheckMs, TurnInteractionCoordinator interactions) {
+    public record RunContext(AgentSession.Task current, long launchDeadline, long stateRecheckMs) {
     }
 
     public record LoopResult(AgentSession.Task current) {
@@ -207,7 +206,10 @@ public final class TurnFollowLoop {
      */
     public LoopResult run(RunContext ctx, Hooks hooks) {
         AgentSession.Task current = ctx.current();
-        while (!budgetExhausted(hooks.machineMs(), ctx.machineBudgetMs())) {
+        // 挂起唤醒会复用同一个循环对象：上一轮留下的 suspended 标记必须先清掉，
+        // 否则本轮正常收尾/停止后仍会被 settleOrSuspend 判成「又挂起了」。
+        suspended = false;
+        while (true) {
             if (!launched && current != null && !"queued".equals(current.status())) {
                 launch();
             }
@@ -217,13 +219,15 @@ public final class TurnFollowLoop {
                 break;
             }
             Flow pendingFlow = handlePending(ctx, hooks);
+            if (pendingFlow == Flow.SUSPEND) {
+                break;
+            }
             if (pendingFlow == Flow.NEXT_CYCLE) {
                 continue;
             }
             if (pendingFlow == Flow.BREAK) {
                 break;
             }
-            ctx.interactions().settle(hooks::endHumanWait);
             current = refreshTask(ctx, hooks, current, frame.taskChanged());
             if (current == null || current.settled()) {
                 SettledResult settled = afterSettled(settledHooks(hooks), current);
@@ -241,6 +245,7 @@ public final class TurnFollowLoop {
     private enum Flow {
         CONTINUE,
         NEXT_CYCLE,
+        SUSPEND,
         BREAK
     }
 
@@ -284,38 +289,20 @@ public final class TurnFollowLoop {
     }
 
     private Flow handlePending(RunContext ctx, Hooks hooks) {
-        if (!hooks.hasPending()) {
+        boolean own = hooks.hasPending();
+        if (!own && !hooks.descendantPending()) {
             return Flow.CONTINUE;
         }
-        Map<String, SessionEvent> waiting = hooks.pendingSnapshot();
-        List<Map<String, Object>> pendingDatas = pendingDatas(waiting);
-        TurnInteractionCoordinator.Decision decision = ctx.interactions().tick(pendingDatas,
-                () -> hooks.beginHumanWait(waiting), hooks::endHumanWait);
-        if (decision == TurnInteractionCoordinator.Decision.WAIT) {
-            hooks.pause(300);
-            return Flow.NEXT_CYCLE;
+        if (own) {
+            Map<String, SessionEvent> waiting = hooks.pendingSnapshot();
+            if (!waiting.isEmpty()) {
+                // 先确保卡片已落库并播报，再退出循环：线程归还给流水线，等待不再占用任何执行资源。
+                // 后续由答复/停止事件经 Run 命令面唤醒，不再靠轮询与超时兜底。
+                hooks.announcePending(waiting);
+            }
         }
-        if (decision == TurnInteractionCoordinator.Decision.ASK_TIMEOUT
-                && hooks.answerTimedOutAsk(waiting)) {
-            hooks.warn("提问前台等待结束，本轮先继续；这张卡仍可作答，答完会作为新发言送达");
-            ctx.interactions().askTimeoutAccepted(hooks::endHumanWait);
-            return Flow.NEXT_CYCLE;
-        }
-        if (decision == TurnInteractionCoordinator.Decision.ASK_TIMEOUT
-                || decision == TurnInteractionCoordinator.Decision.STOP_TIMEOUT) {
-            hooks.warn(TurnInteractionCoordinator.timeoutWarning(ctx.interactions().kind()));
-            timeout();
-            return Flow.BREAK;
-        }
-        return Flow.CONTINUE;
-    }
-
-    private static List<Map<String, Object>> pendingDatas(Map<String, SessionEvent> waiting) {
-        List<Map<String, Object>> pendingDatas = new ArrayList<>();
-        for (SessionEvent e : waiting.values()) {
-            pendingDatas.add(e.data() == null ? Map.of() : e.data());
-        }
-        return pendingDatas;
+        suspend();
+        return Flow.SUSPEND;
     }
 
     private AgentSession.Task refreshTask(RunContext ctx, Hooks hooks,

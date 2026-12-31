@@ -88,11 +88,6 @@ final class AgentxToolTurnContext implements com.wenqu.ai.agent.tool.ToolTurnCon
         }
 
         @Override
-        public long approvalTimeoutMs() {
-            return tools.approvalTimeoutMs();
-        }
-
-        @Override
         public com.wenqu.ai.agent.tool.ToolApprover approver() {
             return null;
         }

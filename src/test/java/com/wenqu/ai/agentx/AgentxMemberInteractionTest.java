@@ -61,6 +61,10 @@ class AgentxMemberInteractionTest {
         assertThat(AgentxTextUtil.canInteract(cmd("scheduled", null, false, false))).isFalse();
         assertThat(AgentxTextUtil.canInteract(cmd("user", null, true, false))).isFalse();
         assertThat(AgentxTextUtil.canInteract(cmd("user", null, false, true))).isFalse();
+        assertThat(AgentxTextUtil.canInteract(cmd("openrun", null, false, true)))
+                .as("OpenRun 协议有独立审批接口，API Key 发起也按可交互").isTrue();
+        assertThat(AgentxTextUtil.canInteract(cmd("openrun", null, true, true)))
+                .as("游客仍不可交互").isFalse();
     }
 
     @Test

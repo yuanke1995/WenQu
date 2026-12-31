@@ -43,6 +43,11 @@ public class AgentxContinuationSession {
                            BuildFn buildAgent) {
     }
 
+    /** 取当前仍持有的会话实例（父轮等待子轮期间保留），没有返回 null。 */
+    public AgentSession peekHeld(String userId, String sessionId) {
+        return sessions.peek(userId, sessionId);
+    }
+
     public AgentSession open(OpenSpec spec) {
         ChatCommand cmd = spec.cmd();
         String ref = spec.ref();
@@ -70,8 +75,10 @@ public class AgentxContinuationSession {
     /** 收拾「上一轮没被框架记成结束」的遗留，并把三道按轮闸归零。 */
     public void warm(ChatCommand cmd, AgentSession session, String turnId, boolean recover,
                      WenquAgentxTools tools) {
-        if (turnId != null && turnId.startsWith("goal:")) {
-            if (recover){ sessionGateway.recoverInterruptedSession(session, turnId); }
+        if (recover) {
+            // 冷恢复：封存上一进程残留写者并把未决工具标成中断，再归档停滞旧轮，
+            // 否则上一进程持有的任务/工具调用永远不结算，父轮续跑会一直停在 RUNNING。
+            sessionGateway.recoverInterruptedSession(session, turnId);
             sessionGateway.reconcileStalledTurn(session, cmd.getSessionId(), sessions::abandoned);
         }
         String key = sessions.key(cmd);

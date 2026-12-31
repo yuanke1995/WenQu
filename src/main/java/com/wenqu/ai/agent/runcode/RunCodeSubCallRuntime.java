@@ -6,7 +6,6 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.agent.tool.ToolPipelineFactory;
 import com.wenqu.ai.agent.tool.ToolRegistry;
-import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.config.ConfigService;
 import lombok.extern.slf4j.Slf4j;
 
@@ -33,11 +32,10 @@ public class RunCodeSubCallRuntime {
 
     public RunCodeSubCallRuntime(ConfigService configService,
                                  ToolRegistry toolRegistry,
-                                 ToolPipelineFactory toolPipeline,
-                                 ChatRunBus chatRunBus) {
+                                 ToolPipelineFactory toolPipeline) {
         this.pipeline = new RunCodeSubCallPipeline(configService, toolRegistry, toolPipeline);
         this.bridgeFactory = new RunCodeBridgeFactory(configService, toolRegistry);
-        this.progressBoard = new RunCodeProgressBoard(configService, chatRunBus);
+        this.progressBoard = new RunCodeProgressBoard(configService);
     }
 
     /**

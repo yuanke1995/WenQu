@@ -3,7 +3,7 @@ package com.wenqu.ai.service.mcp;
 import java.util.List;
 import java.util.Map;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.model.ApiKey;
@@ -104,7 +104,7 @@ final class McpPlatformAsk {
         try {
             return runChat(ask, timeoutMs, sink);
         } finally {
-            ChatRunRuntime.forgetSseChannel(sink);
+            RunLiveControl.forgetSseChannel(sink);
         }
     }
 

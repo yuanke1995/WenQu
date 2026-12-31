@@ -37,7 +37,7 @@ public abstract class GoalServiceBase {
         launch.bindTurnDriver(driver);
     }
 
-    /** 绑定会话轮级互斥（引擎侧 ChatRunRuntime 的同一把锁）。 */
+    /** 绑定会话轮级互斥（引擎侧 RunLiveControl 的同一把锁）。 */
     public void bindSessionGate(GoalService.SessionGate gate) {
         launch.bindSessionGate(gate);
     }

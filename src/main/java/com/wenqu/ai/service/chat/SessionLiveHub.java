@@ -12,6 +12,7 @@ import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.run.RunSseFrames;
 import com.wenqu.ai.thread.ManagedPools;
 import lombok.extern.slf4j.Slf4j;
 
@@ -19,7 +20,7 @@ import lombok.extern.slf4j.Slf4j;
  * 会话级事件推送中心：一条会话一条长期订阅（SSE），推送「会话自身发生的事」——
  * 后台/团队唤醒轮起止、团队任务/消息/成员/待确认变更。
  *
- * <p>与 {@link ChatRunBus} 的分工：ChatRunBus 管「一轮问答的逐字帧」，只在本轮有观众时存在；
+ * <p>与 Run 流订阅的分工：Run 流订阅负责在跑回合的逐字帧与事件；
  * 本中心管「会话级的稀疏事件」，页面打开期间一直在线。没有活动轮时后台轮次/成员事件也能触达前端，
  * 前端据此按需接流（/chat/resume）或刷新团队面板，不再靠定时探测。
  *
@@ -78,7 +79,7 @@ public class SessionLiveHub {
             if (snapshotState != null) { snap.putAll(snapshotState); }
             snap.put("seq", current);
             snap.put("resync", resync);
-            String frame = ChatRunBus.frame("snapshot", JSON.toJSONString(snap), sessionId, current, null);
+            String frame = RunSseFrames.frame("snapshot", JSON.toJSONString(snap), sessionId, current, null);
             if (!send(emitter, "snapshot", frame)) {
                 completeQuietly(emitter);
                 if (channel.subs.isEmpty()) { channels.remove(sessionId, channel); }
@@ -100,7 +101,7 @@ public class SessionLiveHub {
         synchronized (channel) {
             if (channel.subs.isEmpty()) { return; }
             long seq = ++channel.seq;
-            String frame = ChatRunBus.frame(type, content == null ? "" : content, sessionId, seq, null);
+            String frame = RunSseFrames.frame(type, content == null ? "" : content, sessionId, seq, null);
             for (Sub sub : new ArrayList<>(channel.subs)) {
                 if (!send(sub.emitter, type, frame)) {
                     channel.subs.remove(sub);
@@ -135,7 +136,7 @@ public class SessionLiveHub {
                     channels.remove(e.getKey(), channel);
                     continue;
                 }
-                String frame = ChatRunBus.frame("ping", "{}", e.getKey(), 0, null);
+                String frame = RunSseFrames.frame("ping", "{}", e.getKey(), 0, null);
                 for (Sub sub : new ArrayList<>(channel.subs)) {
                     if (!send(sub.emitter, "ping", frame)) {
                         channel.subs.remove(sub);

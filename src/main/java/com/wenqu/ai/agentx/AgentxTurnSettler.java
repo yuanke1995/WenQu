@@ -6,8 +6,6 @@ import com.wenqu.ai.agent.chat.TurnRecorder;
 import com.wenqu.ai.agentx.output.ModelOutputParser;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.sandbox.SandboxTools;
-import com.wenqu.ai.agentx.turn.TurnFollowLoop;
-import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
 import com.wenqu.ai.service.goal.GoalRoundSettler;
 import com.wenqu.ai.service.goal.GoalService;
 import com.wenqu.ai.service.model.ModelRegistryService;
@@ -170,13 +168,10 @@ public class AgentxTurnSettler {
         // 必须随行落库（历史里要有这一版计划，新一轮也靠它取上一版），所以放行到 persist。
         c.awaiting = !c.loop.timedOut() && !c.superseded && !c.pendingAtClose.isEmpty();
         c.wallMs = System.currentTimeMillis() - c.startedAt;
-        c.machineMs = Math.max(0L, c.wallMs - c.interactions.humanWaitMs());
-        // 报出去的「本轮耗时」说的是机器干活用了多久，不是这一轮在墙上挂了多久：人在计划卡上读了
-        // 三分钟，读成「它答了三分多钟」就是把人自己的时间记到了机器账上。同一句里把两个数都留下，
-        // 截断与卡死排障要看的是墙钟，成本与性能看的是机器时间——少一个数就必然有人拿错一个数对账。
+        c.machineMs = Math.max(0L, c.wallMs - c.humanWaitMs);
         log.info("[TURN] 本轮收口: c.session={} 机器耗时={}ms 墙钟={}ms 开轮前准备={}ms 整轮墙钟={}ms 人工等待={}ms",
                 c.cmd.getSessionId(), c.machineMs, c.wallMs, c.prepMs, c.wallMs
-                        + c.prepMs, c.interactions.humanWaitMs());
+                        + c.prepMs, c.humanWaitMs);
     }
 
     private void settleGoalRound(AgentxFollowCtx c) {
@@ -202,7 +197,7 @@ public class AgentxTurnSettler {
         // 这种轮必须落一句话交代清楚；本轮真跑出过东西（正文/工具/思考）就不算「空转」，交给正常收尾。
         c.recoveredNote = c.orphanRecovered && c.failure == null && c.answer.isBlank()
                 && c.recording.toolCalls.isEmpty() && c.recording.thinking.isEmpty()
-                && !c.loop.stopped() && !c.loop.timedOut() && !c.ranOutBudget && !c.loop.stalled()
+                && !c.loop.stopped() && !c.loop.timedOut() && !c.loop.stalled()
                 && !c.loop.neverLaunched() && !c.superseded && !c.awaiting
                 ? TurnRecorder.RECOVERED_NOTE : null;
     }
@@ -210,8 +205,8 @@ public class AgentxTurnSettler {
     public void close(AgentxFollowCtx c, ModelRegistryService.ModelRoute route, String userMessageId) {
         finisher.finish(new AgentxTurnFinisher.FinishSpec(
                 c.cmd, c.channel, c.pool, route, c.hooks.modelRef(), c.contextWindow, c.answer,
-                c.recording, userMessageId, c.loop.stopped(), c.loop.timedOut(), c.ranOutBudget,
-                c.loop.stalled(), c.awaiting, c.startedAt, c.interactions.humanWaitMs(), c.prepMs,
+                c.recording, userMessageId, c.loop.stopped(), c.loop.timedOut(), false,
+                c.loop.stalled(), c.awaiting, c.startedAt, c.humanWaitMs, c.prepMs,
                 c.session, c.historyBefore, c.turnId, c.planRecord, c.recoveredNote));
         // 站内通知（旁路：内部全捕获，写不进去只记 WARN，绝不影响这一轮收口）：长轮跑完时
         // 人多半已经切走或锁屏，只靠屏幕看得见等于「跑完没人知道」。
@@ -224,7 +219,7 @@ public class AgentxTurnSettler {
         // 而用户自己叫停的那一轮也会被报成故障。原始串留给日志，不进通知。
         String earlyExit = com.wenqu.ai.agent.chat.TurnCloseout.earlyExitReason(
                 new com.wenqu.ai.agent.chat.TurnCloseout.EarlyExitInput(
-                        c.spokenFailure, c.loop.neverLaunched(), c.loop.timedOut(), c.ranOutBudget,
+                        c.spokenFailure, c.loop.neverLaunched(), c.loop.timedOut(), false,
                         c.loop.stalled(), c.cutByMaxIters));
         turnNotify.onTurnSettled(new TurnNotifyService.TurnSettledEvent(c.cmd, c.turnId, c.machineMs,
                 c.recording.toolCallList().size(), c.loop.stopped() || c.loop.stalled(), c.awaiting,
@@ -236,34 +231,14 @@ public class AgentxTurnSettler {
         // 计划卡裁决的界面终态：拒绝=deep_plan_cancelled、继续对话=deep_plan_superseded。不补的表现为
         // 用户已经拒了计划，那张卡却还挂着「等待中」（控制流仍归框架判，这里只补留痕帧与 done 标记）
         c.planOutcomeRaw = sessions.takePlanOutcome(sessions.key(c.cmd));
-        TurnInteractionCoordinator.PlanOutcome planOutcome =
-                TurnInteractionCoordinator.planOutcome(c.planOutcomeRaw);
-        c.superseded = planOutcome == TurnInteractionCoordinator.PlanOutcome.SUPERSEDED;
+        c.superseded = "supersede".equals(c.planOutcomeRaw);
         if (c.superseded){ c.channel.emit(RunEventType.DEEP_PLAN_SUPERSEDED, "{}"); }
-        else if (planOutcome == TurnInteractionCoordinator.PlanOutcome.CANCELLED) {
+        else if ("reject".equals(c.planOutcomeRaw)) {
             c.channel.emit(RunEventType.DEEP_PLAN_CANCELLED, "{}");
-        }
-        // 整轮机器预算用尽而循环是自己退的：屏幕上这一轮已经收尾，框架那一跑却还活着——不叫停，
-        // 下一步与下一段钱就记在没有人跟的那一跑上。中断是协作式的：整轮那道闸打不断在途调用，
-        // 在途那一步跑完之后不再起新的模型调用；已经流出半截的正文照旧走下面的收尾落库，不丢。
-        // 判据用同一个 c.machineMs——与上面 while 的退出条件一字不差，否则「退出了」与「预算用尽」
-        // 会对不上，把正常答完的那一轮也报成超时。
-        c.ranOutBudget = false;
-        if (!c.loop.stopped() && !c.loop.neverLaunched() && !c.superseded
-
-                    && TurnFollowLoop.budgetExhausted(AgentxTextUtil.machineMs(c.startedAt,
-                        c.interactions.humanWaitMs(), c.interactions.waitingOnHuman(), c.interactions.waitBeganAt()),
-                            c.machineBudgetMs)) {
-            c.session.interrupt();
-            c.ranOutBudget = true;
-            c.channel.emit(RunEventType.WARN, com.wenqu.ai.agent.chat.TurnRecorder.TURN_BUDGET_NOTE);
-            log.warn("[FAIL-LOUD] 整轮机器预算用尽，已叫停框架那一跑: session={} turn={} 预算={}ms",
-                    c.cmd.getSessionId(), c.turnId, c.machineBudgetMs);
         }
         // 跟随循环退场时框架那一跑还活着：这不是正常收尾。它还会继续调模型、继续计费，
         // 而下一条新轮会在它尚未提交的上下文上从零开始。
-        // 预算那一条上面已经叫停过；这里兜住其余退出支路，确保「引擎的轮」与「框架的 run」同生共死。
-        if (!c.loop.stopped() && !c.loop.neverLaunched() && !c.superseded && !c.ranOutBudget && !c.loop.timedOut()
+        if (!c.loop.stopped() && !c.loop.neverLaunched() && !c.superseded && !c.loop.timedOut()
                 && (c.current == null || !c.current.settled())
                 && !c.session.inspect().activeRuns().isEmpty()) {
             c.session.interrupt();
@@ -297,36 +272,15 @@ public class AgentxTurnSettler {
     }
 
     public void settlePending(AgentxFollowCtx c) {
-        // 机器预算用尽退场、卡片还挂着：这一轮不会再有跟随者（超时回收要靠活着的那个循环，它已经退了）。
-        // 不判终态就是两件坏事，而且第二件正是用户报的那个症状：
-        //  1) 下面 `c.awaiting` 那一支刻意不落库 → 用户刷一下页面，整半轮过程（思考/工具卡/引用/用量）
-        //     在库里根本不存在，界面上凭空消失，只剩第一句提问；
-        //  2) 卡片留在 PENDING → 恢复端点还能把它重建出来，但答了没人接，成了「点了没反应」。
-        // 所以按超时收口：待办落 TIMEOUT、这一轮走 timedOut 那条落库与文案（半程内容据此可见）。
-        // 收尾的权威待办快照只做一次：pending() 按 256 一批从 0 倒走整条 commit 链，万级事件
-        // 日志上一次就是十几秒，下面四处各读一遍等于
-        // 四份白付。abandon 结算掉的卡在快照里仍挂着——那几支已经把 timedOut 置真，c.awaiting
-        // 的 !timedOut 正好把这笔陈旧性挡掉；真还在等人的卡快照如实保留，语义不变。
+        // 收尾的权威待办快照只做一次：pending() 按 256 一批从 0 倒走整条 commit 链，
+        // 万级事件日志上一次就是十几秒。正常人在回路等待走挂起-复活（循环在挂起前已退出），
+        // 走到这里仍挂着待办只可能是异常/停止/被取代收尾——不再有任何超时回收语义。
         c.pendingAtClose = c.session.pending();
-        if (!c.loop.stopped()
-            && !c.loop.timedOut() && !c.superseded && !c.loop.neverLaunched() && !c.pendingAtClose.isEmpty()) {
-            c.channel.emit(RunEventType.WARN, "本轮已超时结束，等你确认的那一步已作废");
-            c.loop.timeout();
-        }
-
-        if (!c.loop.stopped() && !c.loop.timedOut() && !c.superseded && c.pendingAtClose.size() > 0) {
-            // 「答完会自动接着跑」只对还活着的等待成立：超时那一支已经把待办落成终态，
-            // 再说这句就是在承诺一件不会发生的事
-            c.channel.emit(RunEventType.WARN, "有工具在等你确认，答完会自动接着跑（可稍后回来接着看它）");
-        }
         // 这一轮到此不再有人跟随：还挂在人身上的待办当场收口（框架结算 + 卡片终态 + 待办行落库）。
         // neverLaunched 那一支不碰——那些待办属于**上一轮**，卡片可能正等用户答，本轮没启动不是它的错。
         if (!c.loop.neverLaunched()) {
             pendingAbandoner.abandon(new AgentxPendingAbandoner.AbandonSpec(c.session, c.cmd, c.channel,
                     c.recording, c.loop.stopped() || c.loop.stalled(), c.pendingAtClose));
         }
-        // 计划模式的持久化写（saveAgentState）只能在两次 run 之间做：此刻 interrupt() 是异步的，
-        // 框架 SessionRecorder 仍持有 SessionLog 唯一写者，外部 exitPlanMode 必撞 active writer。
-        // 进出计划位统一移到开轮、submit 之前由 engagePlan 按本轮目标值 reconcile。
     }
 }

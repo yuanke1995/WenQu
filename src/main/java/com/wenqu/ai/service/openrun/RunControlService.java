@@ -2,12 +2,11 @@ package com.wenqu.ai.service.openrun;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.agentx.FrameworkSessions;
 import com.wenqu.ai.agent.hitl.AskAnswerText;
 import com.wenqu.ai.agent.hitl.HitlCardService;
 import com.wenqu.ai.agent.hitl.HitlOutcome;
@@ -15,7 +14,7 @@ import com.wenqu.ai.agent.hitl.PlanDecision;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.model.Artifact;
-import com.wenqu.ai.model.OpenRun;
+import com.wenqu.ai.model.Run;
 import com.wenqu.ai.vo.protocol.OpenRunApprovalVo;
 import com.wenqu.ai.vo.protocol.OpenRunArtifactVo;
 import com.wenqu.ai.vo.protocol.OpenRunArtifactsVo;
@@ -24,6 +23,7 @@ import com.wenqu.ai.vo.protocol.OpenRunStopVo;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.service.agents.ArtifactService;
 import com.wenqu.ai.service.retrieval.ImageUrlSigner;
+import com.wenqu.ai.run.RunChatService;
 import com.wenqu.ai.util.PreviewTypes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,7 +32,7 @@ import lombok.extern.slf4j.Slf4j;
  * v1 run 的控制面：审批 / 产物 / 插话 / 停止（A1 第二批）。
  *
  * <p><b>全部复用现有实现，不复制第二条引擎</b>：审批照 {@code ChatHitlController} 的三段顺序
- * （框架待办优先 → 旧人在回路回退 → CONTINUED 收尾），插话/停止直接调 {@code ChatRunRuntime}，
+ * （框架待办优先 → 旧人在回路回退 → CONTINUED 收尾），插话/停止直接调 {@code RunLiveControl}，
  * 产物走 {@code ArtifactService.listBySession} + {@code ImageUrlSigner}。跨副本不用另造总线
  * 分支：{@code FrameworkSessions.respond*} 内部已有 {@code routeAnswerElsewhere}，是带 5s 回执
  * 的审批专用通道，比 stop 那条 fire-and-forget 总线更贴合。</p>
@@ -53,10 +53,10 @@ public class RunControlService {
 
     private final OpenRunService openRunService;
     private final HitlCardService cards;
-    private final ChatRunRuntime chatRunRuntime;
+    private final FrameworkSessions frameworkSessions;
+    private final RunChatService runChatService;
     private final ArtifactService artifactService;
     private final ImageUrlSigner imageUrlSigner;
-    private final RunEventReplay replay;
 
     // ==================== 审批 ====================
 
@@ -66,7 +66,7 @@ public class RunControlService {
      */
     public OpenRunApprovalVo approve(String uid, String runId, Map<String, Object> body) {
         Map<String, Object> b = body == null ? Map.of() : body;
-        OpenRun row = openRunService.mustOwn(uid, runId);
+        Run row = openRunService.mustOwn(uid, runId);
         String approvalId = str(b.get("approvalId"));
         if (approvalId.isBlank()) {
             throw new BizException(400, "approvalId 必填（见 approval.required 事件的 approvalId）");
@@ -164,7 +164,7 @@ public class RunControlService {
     }
 
     /** 卡片必须属于这次 run 的会话，且不能在 run 创建之前（复用会话时别裁到上一轮的卡） */
-    private static void assertCardBelongsToRun(ToolApproval card, OpenRun row) {
+    private static void assertCardBelongsToRun(ToolApproval card, Run row) {
         if (card.getSessionId() == null || !card.getSessionId().equals(row.getSessionId())) {
             throw new BizException(404, "审批卡不属于这次运行");
         }
@@ -181,7 +181,7 @@ public class RunControlService {
 
     /** 只回本次 run 之后、归属本会话的可下载产物；签名 URL 当场换发（1 小时） */
     public OpenRunArtifactsVo artifacts(String uid, String runId) {
-        OpenRun row = openRunService.mustOwn(uid, runId);
+        Run row = openRunService.mustOwn(uid, runId);
         List<Artifact> list = artifactService.listBySession(uid, row.getSessionId(), row.getCreateTime());
         List<OpenRunArtifactVo> items = new ArrayList<>();
         for (Artifact a : list) {
@@ -202,14 +202,13 @@ public class RunControlService {
 
     /** 运行中插话；v1 只接纯文本（图片/附件走内容形态，不在 run 契约里） */
     public OpenRunSteerVo steer(String uid, String runId, String text) {
-        OpenRun row = openRunService.mustOwn(uid, runId);
+        Run row = openRunService.mustOwn(uid, runId);
         if (text == null || text.isBlank()){ throw new BizException(400, "text 必填"); }
         if (text.length() > STEER_MAX_CHARS) {
             throw new BizException(400, "text 最长 " + STEER_MAX_CHARS + " 字");
         }
-        // 收集型通道不登记运行总线，steerActor 会回落 TurnRegistry.handle——ChatService 对它同样注册了把手
-        String messageId = chatRunRuntime.steerTurn(row.getSessionId(), uid, text,
-                Collections.emptyList(), Collections.emptyList());
+        // 收集型通道不登记运行总线，steerActor 会回落活动 Run 登记
+        String messageId = frameworkSessions.steer(uid, row.getSessionId(), text);
         return new OpenRunSteerVo(runId, messageId != null, messageId == null ? "" : messageId);
     }
 
@@ -218,11 +217,9 @@ public class RunControlService {
      * 让投影层在随后到达的 done 上把终态收成 stopped 而不是 succeeded。
      */
     public OpenRunStopVo stop(String uid, String runId) {
-        OpenRun row = openRunService.mustOwn(uid, runId);
-        boolean stopped = chatRunRuntime.stopTurn(row.getSessionId(), uid);
-        if (stopped){ replay.markStopped(runId); }
-        // 即时状态：终态要等引擎的 done 帧，由 events / GET /runs/{id} 反映
-        return new OpenRunStopVo(runId, stopped, openRunService.mustOwn(uid, runId).getStatus());
+        Run row = openRunService.mustOwn(uid, runId);
+        boolean stopped = runChatService.stop(row.getSessionId(), uid);
+        return new OpenRunStopVo(runId, stopped, openRunService.publicStatus(runId));
     }
 
     private static String str(Object v) {

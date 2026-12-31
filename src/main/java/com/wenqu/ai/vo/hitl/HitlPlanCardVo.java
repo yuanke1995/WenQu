@@ -20,9 +20,6 @@ public record HitlPlanCardVo(
         @Schema(description = "重新计划血缘：来源版本已完成项数（无血缘时不返回）") Integer planBaseDone,
         @Schema(description = "重新计划血缘：来源版本总项数（无血缘时不返回）") Integer planBaseTotal,
         @Schema(description = "重新计划血缘：来源版本失败项数（无血缘时不返回）") Integer planBaseFailed,
-        @Schema(description = "等待窗口（毫秒）") long timeoutMs,
-        @Schema(description = "剩余等待时间（毫秒）") long remainingMs,
         @Schema(description = "创建时刻（毫秒时间戳）") long createdAt,
-        @Schema(description = "是否已过等待窗口（恒 false：过期的卡不重建）") boolean expired,
-        @Schema(description = "是否还有人接这次裁决") boolean live) {
+        @Schema(description = "是否可裁决（PENDING 卡片持久可恢复）") boolean live) {
 }

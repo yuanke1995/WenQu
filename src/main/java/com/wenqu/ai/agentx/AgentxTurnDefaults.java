@@ -2,22 +2,16 @@ package com.wenqu.ai.agentx;
 
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.TurnHandle;
-import com.wenqu.ai.agent.chat.TurnRegistry;
-import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator.PendingKind;
 import com.wenqu.ai.config.ConfigDefaults;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 框架引擎的轮级默认值与小判定：超时/迭代上限/等待预算、轮身份与成员会话判定、工具闸绑定与生命周期注册。
+ * 框架引擎的轮级默认值与小判定：迭代上限、轮身份与成员会话判定、工具闸绑定与生命周期注册。
  * <p>从 {@code AgentscopeChatEngine} 拆出，收敛单类耦合与单方法复杂度。
  */
 @Slf4j
 @Component
 public class AgentxTurnDefaults {
-
-    /** 整轮不截断（{@code chat.sseTimeoutMs}=0）时，单把工具仍保留的超时（秒）。 */
-    private static final int UNLIMITED_TOOL_SECONDS = 7200;
 
     private final AgentxEngineDepsA depsA;
 
@@ -25,10 +19,9 @@ public class AgentxTurnDefaults {
         this.depsA = depsA;
     }
 
-    /** 本轮墙钟上限（秒），恒定取问答侧 SSE 超时。 */
-    int turnSeconds() {
-        int ms = depsA.configService().getInt("chat.sseTimeoutMs", 0);
-        return ms <= 0 ? UNLIMITED_TOOL_SECONDS : Math.max(30, ms / 1000);
+    /** 单次模型调用的传输超时（秒）：固定平台值，不再随整轮预算设置飘。 */
+    int modelCallTimeoutSeconds() {
+        return 600;
     }
 
     /** 框架推理轮数上限（0 映射为 Integer.MAX_VALUE，框架不接受 <=0）。 */
@@ -37,24 +30,10 @@ public class AgentxTurnDefaults {
         return v <= 0 ? Integer.MAX_VALUE : v;
     }
 
-    /** 各形态的等待预算：提问/计划/工具审批各走独立配置键。 */
-    long pendingBudgetMs(PendingKind kind) {
-        return switch (kind) {
-            case PLAN -> depsA.configService().getLong("chat.planTimeoutMs", 3600000L);
-            case ASK -> depsA.configService().getLong("chat.askTimeoutMs", 3600000L);
-            case APPROVAL -> depsA.configService().getLong("chat.approvalTimeoutMs", 600000L);
-        };
-    }
-
-    /** 提问卡的等待预算（ASK 档）。 */
-    long askBudgetMs() {
-        return pendingBudgetMs(PendingKind.ASK);
-    }
-
-    /** 本轮 turnId（轮级互斥外壳登记的）；外壳没登记时退回会话号。 */
+    /** 本轮 turnId（Run 调度层写入命令对象）；没有时退回会话号。 */
     String turnIdOf(ChatCommand cmd) {
-        TurnHandle handle = TurnRegistry.handle(cmd.getSessionId());
-        return handle == null ? cmd.getSessionId() : handle.turnId();
+        String turnId = cmd.getTurnId();
+        return turnId == null || turnId.isBlank() ? cmd.getSessionId() : turnId;
     }
 
     /** 团队是否对本轮生效（根开启 / 成员轮）。 */

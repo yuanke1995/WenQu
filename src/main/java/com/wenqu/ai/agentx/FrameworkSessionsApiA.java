@@ -153,6 +153,15 @@ public abstract class FrameworkSessionsApiA {
         pending.markPendingTerminal(sessionKey, status);
     }
 
+    public boolean hasPendingForSession(String sessionId) {
+        return pending.hasPendingForSession(sessionId);
+    }
+
+    /** 按待办 ID 收口（重启后 pendingOwner 已丢仍可用）。 */
+    public void markPendingTerminalByIds(Collection<String> requestIds, String status) {
+        pending.markPendingTerminal(requestIds, status);
+    }
+
     /**
      * 这些待办在问渠侧是不是都已经没人能答了（记录已落终态，或压根没落过库）。
      */

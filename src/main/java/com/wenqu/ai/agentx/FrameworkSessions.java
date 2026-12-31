@@ -41,13 +41,17 @@ public class FrameworkSessions extends FrameworkSessionsApiB {
      */
     /** 待办裁决接续请求包：会话归属 + 裁决内容（askUser 回答 / 工具审批）。 */
     public record ResumeReq(String sessionId, String userId, String turnId, String requestId,
-                            String kind, boolean approved, String reason, String answer) {
+                            String kind, boolean approved, String reason, String answer,
+                            String agentOverride) {
     }
 
     public interface ResumeHandler {
         AgentSession.Task resume(ResumeReq req);
 
         void follow(String sessionId, String userId, String turnId, boolean recover, String guestUid);
+
+        /** 答复入口已占用会话轮锁时的补跟：收尾时由延续方归还锁。 */
+        void followAfterAnswer(String sessionId, String userId, String turnId);
     }
 
     /**

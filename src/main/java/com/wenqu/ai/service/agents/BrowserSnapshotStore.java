@@ -6,11 +6,11 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import com.wenqu.ai.agent.chat.TurnHandle;
-import com.wenqu.ai.agent.chat.TurnRegistry;
+import com.wenqu.ai.run.RunLiveControl;
+import com.wenqu.ai.run.RunSseDispatcher;
 import com.wenqu.ai.engine.RunEventType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +22,7 @@ import lombok.extern.slf4j.Slf4j;
  * SSE；用户在面板上不能导航/点击回灌给模型。快照生命周期跟着轮次走（内存、不上库），
  * 与浏览器会话本身一样是临时的。
  *
- * <p>与 {@code TurnRegistry} 的关系：工具跑在 Spring AI 的 I/O 线程上，拿不到 RequestUser，但
+ * <p>与活动 Run 的关系：工具跑在 Spring AI 的 I/O 线程上，拿不到 RequestUser，但
  * {@code ToolContext} 里有 uid/sessionId，据此查本轮把手拿到 emitter——这条链路与计划卡/子代理
  * 事件同源，不另开通道。
  *
@@ -36,7 +36,8 @@ public class BrowserSnapshotStore {
     /** 单会话保留的最大快照数（越新的越前），与前端侧栏的上限一致 */
     public static final int MAX_PER_SESSION = 20;
 
-    private final ChatRunRuntime chatRunRuntime;
+    /** 延迟取用：BrowserSnapshotStore 被 ToolRegistry 间接依赖，而 RunLiveControl 依赖 HitlCardStore，直接注入会成环。 */
+    private final ObjectProvider<RunLiveControl> chatRunRuntime;
     private final Map<String, Deque<Map<String, Object>>> bySession = new ConcurrentHashMap<>();
 
     /** 一次快照的载荷（会话、地址、标题、正文与运行时）。 */
@@ -59,12 +60,13 @@ public class BrowserSnapshotStore {
             q.addFirst(snap);
             while (q.size() > MAX_PER_SESSION){ q.removeLast(); }
         }
-        TurnHandle handle = TurnRegistry.handle(sessionId);
-        if (handle != null && handle.emitter() != null) {
+        RunLiveControl runtime = chatRunRuntime.getObject();
+        String turnId = runtime.turnIdOf(sessionId);
+        if (turnId != null) {
             try {
-                chatRunRuntime.sendSseEvent(new ChatRunRuntime.SseEvent(handle.emitter(),
+                runtime.sendSseEvent(new RunSseDispatcher.SseEvent(null,
                         RunEventType.BROWSER_SNAPSHOT.sseName(), JSON.toJSONString(snap),
-                        sessionId, snapshot.uid(), handle.turnId(), false));
+                        sessionId, snapshot.uid(), turnId, false));
             } catch (Exception e) {
                 log.debug("[BROWSER_SNAPSHOT] 推送失败（忽略） sid={}: {}", sessionId, e.toString());
             }

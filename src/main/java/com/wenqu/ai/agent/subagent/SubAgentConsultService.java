@@ -179,41 +179,111 @@ public class SubAgentConsultService {
      * 句柄由 {@code WenquConsultSubagent} 按框架 SpawnedAgent 粒度持有（见 {@link SubagentConversation}）。
      */
     public String consult(ConsultReq req) {
+        Prepare prep = prepare(req);
+        if (prep.error() != null) {
+            return prep.error();
+        }
+        ConsultCall call = prep.call();
+        long t0 = System.currentTimeMillis();
+        try {
+            BranchReport report = req.runner().run(branchRequest(call));
+            return finishReport(call, report, null, t0);
+        } catch (Exception e) {
+            return finishReport(call, null, e, t0);
+        }
+    }
+
+    /** 非阻塞咨询：子分支以 Run 异步执行，收尾回调完成 future，不占用等待线程。 */
+    public java.util.concurrent.CompletableFuture<String> consultAsync(ConsultReq req) {
         String invalid = invalidReqMessage(req);
         if (invalid != null) {
-            return invalid;
+            return java.util.concurrent.CompletableFuture.completedFuture(invalid);
+        }
+        Prepare prep = prepare(req);
+        if (prep.error() != null) {
+            return java.util.concurrent.CompletableFuture.completedFuture(prep.error());
+        }
+        ConsultCall call = prep.call();
+        long t0 = System.currentTimeMillis();
+        try {
+            return req.runner().runAsync(branchRequest(call))
+                    .handle((report, ex) -> finishReport(call, report, ex, t0));
+        } catch (Exception e) {
+            return java.util.concurrent.CompletableFuture.completedFuture(finishReport(call, null, e, t0));
+        }
+    }
+
+    private record Prepare(String error, ConsultCall call) {
+    }
+
+    /** 校验、解析、去重与额度占位：通过返回 call，否则 error 为给模型的提示文本。 */
+    private Prepare prepare(ConsultReq req) {
+        String invalid = invalidReqMessage(req);
+        if (invalid != null) {
+            return new Prepare(invalid, null);
         }
         Ledger ledger = req.ledger();
         Ctx ctx = req.ctx();
         String question = req.question();
         String id = req.agentId().strip();
         if (id.equals(ctx.selfAgentId())) {
-            return "你自己就是这位助手，无需咨询自己。请直接回答，或改问清单里的其他助手。";
+            return new Prepare("你自己就是这位助手，无需咨询自己。请直接回答，或改问清单里的其他助手。", null);
         }
         Resolution resolution = resolveTarget(ctx, id);
         if (resolution.agent() == null) {
-            return resolution.error();
+            return new Prepare(resolution.error(), null);
         }
         Agent a = resolution.agent();
-
         if (id.equals(ctx.preConsultedAgentId())) {
-            // @ 已经强制咨询过这一位，结论就在本轮上下文里：模型再调一次工具就是同一条子轮跑两遍
-            //（否则同一条子轮会跑两遍，平白多一份分支开销）
-            return "本轮已经咨询过这位助手，它的结论与资料已在你的上下文里，无需重复咨询；请据此作答，或改问清单里的其他助手。";
+            return new Prepare("本轮已经咨询过这位助手，它的结论与资料已在你的上下文里，无需重复咨询；"
+                    + "请据此作答，或改问清单里的其他助手。", null);
         }
         String hit = ledger.cached(id, question);
         if (hit != null) {
             log.info("[CONSULT] 本轮已咨询过 {} 的同一个问题，直接回上次回报（省一条子轮）", a.getName());
-            return hit + "\n\n（提示：这个问题本轮已经问过这位助手，上面就是它的回报，不要再重复问。）";
+            return new Prepare(hit + "\n\n（提示：这个问题本轮已经问过这位助手，上面就是它的回报，不要再重复问。）", null);
         }
         int cap = Math.max(1, ConfigDefaults.AGENT_CONSULT_MAX_PER_TURN);
-        // 额度按「不同助手」算：同一助手的追问/续做是同一个人的上下文，不占新名额。
-        // 旧口径按总调用次数，spawn→send→spawn 三次就把长任务掐死了。
         if (!ledger.reserve(id, cap)) {
             log.info("[CONSULT] 本轮咨询助手数已达上限 {}，拒绝对 {} 的咨询", cap, a.getName());
-            return "本轮最多咨询 " + cap + " 位助手，额度已用完。请基于已拿到的资料作答。";
+            return new Prepare("本轮最多咨询 " + cap + " 位助手，额度已用完。请基于已拿到的资料作答。", null);
         }
-        return runAndRender(new ConsultCall(req, ledger, ctx, a, id, question));
+        return new Prepare(null, new ConsultCall(req, ledger, ctx, a, id, question));
+    }
+
+    private static BranchRequest branchRequest(ConsultCall call) {
+        ConsultReq req = call.req();
+        Ctx ctx = call.ctx();
+        Agent a = call.a();
+        String question = call.question();
+        long timeoutMs = Math.max(5_000, (long) ConfigDefaults.AGENT_CONSULT_TIMEOUT_MS);
+        return new BranchRequest(ctx.parentSessionId(), ctx.parentTurnId(), a.getId(), a.getName(),
+                question, ctx.parentBrief(), ctx.depth() + 1, ctx.userId(), ctx.modelRef(), ctx.guestMode(),
+                ctx.parentScopeKbIds(), timeoutMs, -1, ctx.teamMode(), ctx.teamRootSessionId(),
+                ctx.memberName(), req.conversation());
+    }
+
+    /** 成功/异常统一渲染：异常与不可用报告都转成给模型的文本并落失败子对话。 */
+    private String finishReport(ConsultCall call, BranchReport report, Throwable ex, long t0) {
+        ConsultReq req = call.req();
+        Ledger ledger = call.ledger();
+        Ctx ctx = call.ctx();
+        Agent a = call.a();
+        String id = call.id();
+        String question = call.question();
+        if (ex != null) {
+            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+            log.warn("[CONSULT] 咨询 {} 异常: {}", a.getName(), cause.toString());
+            ledger.report(id, failedChat(a, question, BranchReport.FAILED, cause.getMessage(),
+                    System.currentTimeMillis() - t0));
+            return "咨询「" + a.getName() + "」失败：" + cause.getMessage() + "。请基于已有资料回答，并说明这一部分没核实到。";
+        }
+        long ms = System.currentTimeMillis() - t0;
+        if (report == null || !report.usable()) {
+            return recordUnusable(ledger, new FailedOutcome(a, id, question,
+                    report == null ? BranchReport.failed(BranchReport.FAILED, "无结果", ms, List.of()) : report, ms));
+        }
+        return recordUsable(call, report, ms);
     }
 
     /** 请求必填项校验；全部通过返回 null，否则返回给模型的错误文本。 */
@@ -263,37 +333,6 @@ public class SubAgentConsultService {
 
     /** 分支未产出可用结论时的收尾输入。 */
     private record FailedOutcome(Agent a, String id, String question, BranchReport report, long ms) {
-    }
-
-    /** 跑分支并落账、生成回报文本。 */
-    private String runAndRender(ConsultCall call) {
-        ConsultReq req = call.req();
-        Ledger ledger = call.ledger();
-        Ctx ctx = call.ctx();
-        Agent a = call.a();
-        String id = call.id();
-        String question = call.question();
-        long timeoutMs = Math.max(5_000, (long) ConfigDefaults.AGENT_CONSULT_TIMEOUT_MS);
-        long t0 = System.currentTimeMillis();
-        BranchReport report;
-        try {
-            report = req.runner().run(new BranchRequest(ctx.parentSessionId(), ctx.parentTurnId(),
-                    a.getId(), a.getName(), question, ctx.parentBrief(), ctx.depth() + 1, ctx.userId(),
-                    ctx.modelRef(), ctx.guestMode(), ctx.parentScopeKbIds(), timeoutMs, -1,
-                    ctx.teamMode(), ctx.teamRootSessionId(), ctx.memberName(), req.conversation()));
-        } catch (Exception e) {
-            // 执行器契约是不外抛；真抛了说明契约破了，这里兜住并留真因（CompletableFuture 那类包装的 message 常为 null）
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
-            log.warn("[CONSULT] 咨询 {} 异常: {}", a.getName(), cause.toString());
-            ledger.report(id, failedChat(a, question, BranchReport.FAILED, cause.getMessage(),
-                    System.currentTimeMillis() - t0));
-            return "咨询「" + a.getName() + "」失败：" + cause.getMessage() + "。请基于已有资料回答，并说明这一部分没核实到。";
-        }
-        long ms = System.currentTimeMillis() - t0;
-        if (!report.usable()) {
-            return recordUnusable(ledger, new FailedOutcome(a, id, question, report, ms));
-        }
-        return recordUsable(call, report, ms);
     }
 
     /** 分支没产出可用结论：留一份失败子对话并回文本。 */

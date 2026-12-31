@@ -15,7 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Session;
-import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.run.RunLiveEventPublisher;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.teamapi.TeamWebService;
 import com.wenqu.ai.vo.slash.SlashCommandVo;
@@ -27,14 +27,14 @@ class SlashCommandServiceTest {
     private static final String SID = "s1";
 
     private SessionService sessionService;
-    private ChatRunBus chatRunBus;
+    private RunLiveEventPublisher chatRunBus;
     private TeamWebService teamWebService;
     private SlashCommandService service;
 
     @BeforeEach
     void setUp() {
         sessionService = mock(SessionService.class);
-        chatRunBus = mock(ChatRunBus.class);
+        chatRunBus = mock(RunLiveEventPublisher.class);
         teamWebService = mock(TeamWebService.class);
         SlashCommandRegistry registry = new SlashCommandRegistry(
                 List.of(new TeamSlashCommand(teamWebService, sessionService)));
@@ -133,7 +133,7 @@ class SlashCommandServiceTest {
 
         org.mockito.Mockito.reset(sessionService);
         when(sessionService.sessionById(SID)).thenReturn(session("chat"));
-        when(chatRunBus.running(SID)).thenReturn(mock(ChatRunBus.Run.class));
+        when(chatRunBus.hasActive(SID)).thenReturn(true);
         SlashCommandResult busy = run(SID, "/team");
         assertEquals(SlashCommandResult.Kind.ERROR, busy.kind());
         assertTrue(busy.text().contains("生成中"));

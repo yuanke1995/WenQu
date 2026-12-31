@@ -2,7 +2,7 @@ package com.wenqu.ai.agentx;
 
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.subagent.SubAgentBranchRuntime;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
@@ -70,7 +70,7 @@ public abstract class WenquAgentxToolsApiA {
     }
 
     /** 问答侧那套通道/账本/总线单点（重启续跑要拿它建一条没有观众的通道）。 */
-    public ChatRunRuntime runtime() {
+    public RunLiveControl runtime() {
         return policyService.runtime();
     }
 
@@ -92,11 +92,6 @@ public abstract class WenquAgentxToolsApiA {
     /** 本轮的工具步数上限（0=不限制）。 */
     public int maxToolSteps(ChatCommand cmd) {
         return policyService.maxToolSteps(cmd);
-    }
-
-    /** 审批等待上限（审批卡挂起多久算超时）。 */
-    long approvalTimeoutMs() {
-        return policyService.approvalTimeoutMs();
     }
 
     /** 用户是否已点「停止本轮」：问答侧那套把手是唯一的判据。 */

@@ -33,7 +33,7 @@ public class AgentxTurnLauncher {
     /** 跟随到收尾（引擎实现：转发给 AgentxFollowRunner）。 */
     @FunctionalInterface
     public interface FollowFn {
-        void accept(AgentxTurnRun run);
+        AgentxFollowRunner.FollowResult accept(AgentxTurnRun run);
     }
 
     /** 提交本轮并起跟随所需的全部输入。 */
@@ -47,7 +47,7 @@ public class AgentxTurnLauncher {
     /**
      * @param spec 本轮输入；prepMs 在 launch 内按收到提问时刻现算（0 = 没有请求体的入口）
      */
-    public void launch(LaunchSpec spec) {
+    public AgentxFollowRunner.FollowOutcome launch(LaunchSpec spec) {
         AgentSession session = spec.session();
         ChatCommand cmd = spec.cmd();
         RunChannel channel = spec.channel();
@@ -69,6 +69,7 @@ public class AgentxTurnLauncher {
                 ? Math.max(0L, startedAt - cmd.getReceivedAtMs()) : 0L;
         String sessionKey = sessions.key(cmd);
         sessions.claimFollower(sessionKey);
+        AgentxFollowRunner.FollowResult result = null;
         try {
             // 起表基准早帧：外壳在请求入口已发过一帧，这里用开轮后的准确 prepMs 再校准一次；
             // 两帧同一基准，重锚不会让读数跳。没有请求体的入口这一帧就是它唯一的起表基准。
@@ -77,18 +78,22 @@ public class AgentxTurnLauncher {
             // 本轮点名的技能：正文已由装配段注入上下文，这里记用量并给前端发命中帧——
             // 没有这一帧，「选了技能」这件事在界面上是静默的，用户永远不知道模型到底照没照做。
             turnSupport.emitPickedSkillHits(cmd, channel);
-            followTurn.accept(new AgentxTurnRun(session, cmd, channel, pool, route, hooks, turnId,
+            result = followTurn.accept(new AgentxTurnRun(session, cmd, channel, pool, route, hooks, turnId,
                     historyBefore, startCursor, userMessageId, current, recording, startedAt, prepMs,
                     contextWindow, false));
+            return result.outcome();
         } finally {
             sessions.releaseFollower(sessionKey);
             // 收口后清掉本轮落点：之后再有工具调用会明确失败，而不是回落到这一轮的池子里
             slot.end(turnId);
             // 异常/提前退出没走到 done 的轮也要摘收据，否则会一直挂在台账里
             SteerReceipts.clear(turnId);
-            // 本轮彻底收尾（跟随位已释放）才接目标的下一轮：放在收尾里发会被「已有跟随者」挡掉。
-            // 传这一轮的 turnId：服务端据此区分「用户轮收尾」与「目标轮收尾」（不重复接）。
-            goalService.onUserTurnEnd(cmd.getSessionId(), cmd.getUserId(), turnId);
+            boolean suspended = result != null
+                    && result.outcome() == AgentxFollowRunner.FollowOutcome.SUSPENDED;
+            if (!suspended) {
+                // 本轮彻底收尾（跟随位已释放）才接目标的下一轮：放在收尾里发会被「已有跟随者」挡掉。
+                goalService.onUserTurnEnd(cmd.getSessionId(), cmd.getUserId(), turnId);
+            }
         }
     }
 }

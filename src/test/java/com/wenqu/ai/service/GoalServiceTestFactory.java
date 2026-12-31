@@ -7,7 +7,7 @@ import com.wenqu.ai.agent.goal.GoalVerifier;
 import com.wenqu.ai.mapper.GoalMapper;
 import com.wenqu.ai.mapper.GoalRoundMapper;
 import com.wenqu.ai.service.agents.ArtifactService;
-import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.run.RunLiveEventPublisher;
 import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.service.goal.GoalRoundSettler;
 import com.wenqu.ai.service.goal.GoalService;
@@ -28,7 +28,7 @@ final class GoalServiceTestFactory {
                 parts.terminalWriter());
         return new GoalService(
                 goalMapper, roundMapper,
-                mock(SessionEventService.class), mock(ChatRunBus.class), sessionService,
+                mock(SessionEventService.class), mock(RunLiveEventPublisher.class), sessionService,
                 mock(ArtifactService.class), parts.settings(), mock(GoalPromptBuilder.class),
                 parts.viewAssembler(), parts.terminalWriter(), parts.abortGuard(),
                 settler, parts.reclaimer(), parts.launcher(), mock(SessionLiveHub.class));

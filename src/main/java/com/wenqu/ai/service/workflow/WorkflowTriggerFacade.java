@@ -73,9 +73,9 @@ final class WorkflowTriggerFacade {
         return triggerService.runByEvent(triggerHost, workflowId, inputs);
     }
 
-    /** 审批超时回收（ScheduleCenter 周期调用，语义见 {@link WorkflowApprovalReaper#reapTimeouts}）。 */
-    int reapApprovalTimeouts() {
-        return reaper.reapTimeouts();
+    /** 挂起审批的孤儿记录回收（ScheduleCenter 周期调用，语义见 {@link WorkflowApprovalReaper#reapOrphans}）。 */
+    int reapApprovalOrphans() {
+        return reaper.reapOrphans();
     }
 
     /** 运行记录超期物理清理（挂起审批的 run 不删）。 */

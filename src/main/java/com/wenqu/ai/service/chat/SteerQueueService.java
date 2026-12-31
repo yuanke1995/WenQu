@@ -7,7 +7,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
+import com.wenqu.ai.run.RunSteerControl;
 import com.wenqu.ai.agent.chat.SteerQueueHooks;
 import com.wenqu.ai.mapper.SteerItemMapper;
 import com.wenqu.ai.model.SteerItem;
@@ -39,11 +40,11 @@ public class SteerQueueService implements SteerQueueHooks {
 
     private final SteerItemMapper mapper;
     private final SessionService sessions;
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     /** 附件元信息（含体积）落库口径与本轮提问同一份：队列投影据此回显，送达时按 fileId 现读正文 */
     private final ChatAttachmentService chatAttachments;
 
-    public SteerQueueService(SteerItemMapper mapper, SessionService sessions, ChatRunRuntime runtime,
+    public SteerQueueService(SteerItemMapper mapper, SessionService sessions, RunLiveControl runtime,
                              ChatAttachmentService chatAttachments) {
         this.mapper = mapper;
         this.sessions = sessions;
@@ -163,7 +164,7 @@ public class SteerQueueService implements SteerQueueHooks {
     private boolean deliver(SteerItem item, String uid) {
         if (mapper.claim(item.getId(), null) == 0){ return false; }
         try {
-            ChatRunRuntime.SteerOutcome o = runtime.steerTurnDetailed(
+            RunSteerControl.SteerOutcome o = runtime.steerTurnDetailed(
                     item.getSessionId(), uid, item.getText(), imagesOf(item), attachmentsOf(item));
             if (o == null) {
                 mapper.release(item.getId(), "这一轮不收插话");

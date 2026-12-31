@@ -15,7 +15,7 @@ import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.Message;
 import com.wenqu.ai.model.ToolApproval;
-import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.run.RunLiveEventPublisher;
 import com.wenqu.ai.service.config.ConfigService;
 import lombok.extern.slf4j.Slf4j;
 
@@ -62,7 +62,7 @@ public class OrphanTurnRunner {
     private final FrameworkSessions sessions;
     private final ConfigService configService;
     /** 运行总线：用来区分「真孤儿」与「还活着的轮」（见 {@link #sweep()}） */
-    private final ChatRunBus chatRunBus;
+    private final RunLiveEventPublisher livePublisher;
 
     /**
      * 最近一次扫描的结果（系统巡检读它）。
@@ -76,13 +76,13 @@ public class OrphanTurnRunner {
 
     public OrphanTurnRunner(MessageMapper messageMapper, ToolApprovalMapper approvalMapper,
                             OrphanOwnerResolver ownerResolver, FrameworkSessions sessions,
-                            ConfigService configService, ChatRunBus chatRunBus) {
+                            ConfigService configService, RunLiveEventPublisher livePublisher) {
         this.messageMapper = messageMapper;
         this.approvalMapper = approvalMapper;
         this.ownerResolver = ownerResolver;
         this.sessions = sessions;
         this.configService = configService;
-        this.chatRunBus = chatRunBus;
+        this.livePublisher = livePublisher;
     }
 
     /** 最近一次扫描（时间、发现几条、接了几条、最后一次报错）。 */
@@ -108,7 +108,7 @@ public class OrphanTurnRunner {
             return 0;
         }
         // 回答行落库晚于真实生命周期：计划批准/长轮续跑期间消息表还没有 assistant 行，
-        // 但 TurnRegistry/chatRunBus 上明确有活轮。存活判定属于「是不是孤儿」的判据本身，
+        // 但 活动 Run 登记 上明确有活轮。存活判定属于「是不是孤儿」的判据本身，
         // 必须在计数之前剔除——否则每次扫描都报「发现 1 条、接续 0 条」的假告警。
         List<Message> orphans = new ArrayList<>();
         for (Message ask : candidates) {
@@ -118,8 +118,7 @@ public class OrphanTurnRunner {
             // 必须连别的副本一起看：轮跑在 A、扫描在 B 时，B 的本进程登记表是空的，
             // 只查本进程会把 A 上正在跑的一轮当孤儿重新接续，同一问跑出两条流水线。
             // 进程真的死过时本进程把手为空、注册表也已随宿主消失（或 30 分钟 TTL 到期），照旧立刻接。
-            boolean alive = com.wenqu.ai.agent.chat.TurnRegistry.handle(ask.getSessionId()) != null
-                    || chatRunBus.aliveAnywhere(ask.getSessionId());
+            boolean alive = livePublisher.aliveAnywhere(ask.getSessionId());
             if (alive) {
                 log.info("[RECOVER] 这一轮还在跑（可能卡在装配期），不按孤儿接: session={} turn={}",
                         ask.getSessionId(), ask.getTurnId());

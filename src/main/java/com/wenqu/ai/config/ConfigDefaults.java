@@ -97,7 +97,7 @@ public final class ConfigDefaults {
     public static final boolean AGENT_SPAWN_FORCE_SYNC = true;
     /**
      * agent.spawnSyncTimeoutSeconds：强制同步等待的秒数；0=自动，取
-     * {@code max(agent.consultTimeoutMs, chat.approvalTimeoutMs)/1000 + 60}，夹在 [60, 600]（框架上限）。
+     * 取 {@code agent.consultTimeoutMs/1000 + 60}，夹在 [60, 600]（框架上限）。
      */
     public static final int AGENT_SPAWN_SYNC_TIMEOUT_SECONDS = 0;
 

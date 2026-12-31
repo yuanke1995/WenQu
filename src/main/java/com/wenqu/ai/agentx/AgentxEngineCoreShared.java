@@ -40,7 +40,7 @@ public class AgentxEngineCoreShared {
         this.persister = new TurnPersister(depsA.sessionService(), depsB.qaLog());
         this.displayNames = new ToolDisplayNames(depsB.toolRegistry(), depsC.mcpToolLabelService());
         this.toolCardBuilder = new AgentxToolCardBuilder(displayNames);
-        this.askCardBuilder = new AgentxAskCard(depsA.configService());
+        this.askCardBuilder = new AgentxAskCard();
         this.eventTranslator = new AgentxEventTranslator(toolCardBuilder, depsB.skillStatsStore(),
                 state::steerQueueHooks);
         this.logDrain = new AgentxLogDrain(eventTranslator);

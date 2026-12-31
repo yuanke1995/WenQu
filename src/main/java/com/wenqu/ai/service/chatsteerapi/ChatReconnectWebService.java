@@ -6,8 +6,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.agent.chat.ChatRequestValidator;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
 import com.wenqu.ai.dto.ResultJson;
+import com.wenqu.ai.run.RunChatService;
 import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
@@ -19,14 +19,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ChatReconnectWebService {
 
-    private final ChatRunRuntime runtime;
+    private final RunChatService runChatService;
     private final ChatRequestValidator validator;
     private final SessionService sessionService;
     private final SessionLiveHub sessionLiveHub;
 
     public ResultJson<ChatRunStatusVo> chatRunStatus(String sessionId) {
         if (sessionId == null || sessionId.isBlank()){ return ResultJson.error("缺少会话 ID"); }
-        return ResultJson.ok(runtime.runStatus(sessionId.trim(), RequestUser.uid()));
+        return ResultJson.ok(runChatService.runStatus(sessionId.trim(), RequestUser.uid()));
     }
 
     public SseEmitter resumeChatTurn(String sessionId, HttpServletRequest httpRequest) {
@@ -36,7 +36,7 @@ public class ChatReconnectWebService {
             return emitter;
         }
         validator.rejectApiKeyForWorkspaceSession(httpRequest, sessionId.trim());
-        runtime.resumeTurn(sessionId.trim(), RequestUser.uid(), emitter);
+        runChatService.resume(sessionId.trim(), RequestUser.uid(), emitter);
         return emitter;
     }
 
@@ -53,7 +53,7 @@ public class ChatReconnectWebService {
         String sid = sessionId.trim();
         String uid = RequestUser.uid();
         sessionService.assertOwned(sid, uid);
-        ChatRunStatusVo status = runtime.runStatus(sid, uid);
+        ChatRunStatusVo status = runChatService.runStatus(sid, uid);
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("running", status.running());
         if (status.turnId() != null){ snapshot.put("turnId", status.turnId()); }

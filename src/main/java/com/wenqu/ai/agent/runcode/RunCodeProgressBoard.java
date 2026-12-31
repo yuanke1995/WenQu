@@ -12,7 +12,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.run.RunExecutionRegistry;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.sandbox.SandboxTools;
 import com.wenqu.ai.thread.ManagedPools;
@@ -44,11 +44,9 @@ class RunCodeProgressBoard {
     private static final long RUN_PROGRESS_INTERVAL_MS = 1000L;
 
     private final ConfigService configService;
-    private final ChatRunBus chatRunBus;
 
-    RunCodeProgressBoard(ConfigService configService, ChatRunBus chatRunBus) {
+    RunCodeProgressBoard(ConfigService configService) {
         this.configService = configService;
-        this.chatRunBus = chatRunBus;
     }
 
     /**
@@ -151,19 +149,13 @@ class RunCodeProgressBoard {
         payload.put("tool", SandboxTools.RUN_CODE_TOOL_NAME);
         payload.put("fanOut", buildFanOut(turn, true));
         String json = JSON.toJSONString(payload);
-        boolean sent = false;
-        try {
-            sent = chatRunBus.publishRaw(turn.emitter(), RunEventType.RUNCODE_PROGRESS.sseName(), json,
-                    turn.sessionId());
-        } catch (Exception e) {
-            log.debug("[P3B] 进度帧走总线失败，改直发: {}", e.getMessage());
-        }
-        if (sent) {
+        if (RunExecutionRegistry.emitToActive(turn.sessionId(), RunEventType.RUNCODE_PROGRESS.sseName(), json)) {
             return;
         }
         try {
             turn.emitter().send(SseEmitter.event().name(RunEventType.RUNCODE_PROGRESS.sseName())
-                    .data(ChatRunBus.rawFrame(RunEventType.RUNCODE_PROGRESS.sseName(), json, turn.sessionId())));
+                    .data(com.wenqu.ai.run.RunSseFrames.rawFrame(
+                            RunEventType.RUNCODE_PROGRESS.sseName(), json, turn.sessionId())));
         } catch (Exception e) {
             log.debug("[P3B] 进度帧下发失败（客户端可能已断开）: {}", e.getMessage());
         }

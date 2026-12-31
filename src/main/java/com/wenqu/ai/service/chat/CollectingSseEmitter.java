@@ -3,6 +3,7 @@ package com.wenqu.ai.service.chat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
@@ -53,6 +54,7 @@ public class CollectingSseEmitter extends SseEmitter {
     private volatile String lastError;
     private volatile String donePayload;
     private volatile boolean finished;
+    private final CopyOnWriteArrayList<Runnable> settledListeners = new CopyOnWriteArrayList<>();
     /**
      * 过程事件的转发口（分支实时下钻）：分支那一轮没有浏览器通道，但它正在跑哪一步
      * 是父轮卡片上唯一看不见的东西。登记后每帧过程事件（tool_status / tool_output）
@@ -104,7 +106,7 @@ public class CollectingSseEmitter extends SseEmitter {
 
     /**
      * 父轮不再等待（停止或超时）：让 {@link #awaitDone} 立即返回，分支执行器据此收尾。
-     * <p>只负责解除等待，真正叫停子轮由分支执行器调 {@code ChatRunRuntime.stopTurn}。
+     * <p>只负责解除等待，真正叫停子轮由分支执行器调 {@code RunLiveControl.stopTurn}。
      */
     public void cancel(String reason) {
         if (lastError == null || lastError.isBlank()){ lastError = reason == null ? "父轮已结束" : reason; }
@@ -167,9 +169,41 @@ public class CollectingSseEmitter extends SseEmitter {
     }
 
     private void settle() {
-        if (!finished) {
-            finished = true;
-            settled.countDown();
+        boolean fire = false;
+        synchronized (this) {
+            if (!finished) {
+                finished = true;
+                settled.countDown();
+                fire = true;
+            }
+        }
+        if (fire) {
+            for (Runnable cb : settledListeners) {
+                try {
+                    cb.run();
+                } catch (Exception e) {
+                    log.warn("[SCHEDULED] 收集通道收尾回调失败: {}", e.toString());
+                }
+            }
+            settledListeners.clear();
+        }
+    }
+
+    /** 非阻塞收尾回调：done/error/cancel 任一时刻到达后执行一次（已完成则立即执行）。 */
+    public void onSettled(Runnable callback) {
+        if (callback == null) {
+            return;
+        }
+        boolean runNow = false;
+        synchronized (this) {
+            if (finished) {
+                runNow = true;
+            } else {
+                settledListeners.add(callback);
+            }
+        }
+        if (runNow) {
+            callback.run();
         }
     }
 

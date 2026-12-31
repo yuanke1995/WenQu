@@ -2,7 +2,7 @@ package com.wenqu.ai.agentx.team;
 
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.agent.team.AgentTeamService;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
@@ -30,7 +30,7 @@ public class TeamWakeService {
     }
 
     private final SessionService sessionService;
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     /** 成员轮直播台：唤醒起的这一轮在无请求线程上跑，帧经它抄送给成员会话页里的观众。 */
     private final TeamMemberLiveFeed liveFeed;
     private final AgentTeamService teamService;
@@ -38,7 +38,7 @@ public class TeamWakeService {
     private final TeamLeadResolver leadResolver;
     private volatile TurnStarter runner;
 
-    public TeamWakeService(SessionService sessionService, ChatRunRuntime runtime, TeamMemberLiveFeed liveFeed,
+    public TeamWakeService(SessionService sessionService, RunLiveControl runtime, TeamMemberLiveFeed liveFeed,
                            AgentTeamService teamService, UserIdentityService userIdentityService,
                            TeamLeadResolver leadResolver) {
         this.sessionService = sessionService;

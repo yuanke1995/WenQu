@@ -1,6 +1,5 @@
 package com.wenqu.ai.service.workflow;
 
-import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +35,8 @@ final class WorkflowRecoveryService {
         WorkflowRun getRun(String workflowId, String runId);
 
         ToolApprovalMapper toolApprovalMapper();
+
+        WorkflowApprovalAdapter approvalAdapter();
 
         WorkflowDsl parseDsl(String dslText);
 
@@ -75,16 +76,10 @@ final class WorkflowRecoveryService {
         if (!RequestUser.uid().equals(run.getTriggeredBy())) {
             throw new BizException(403, "仅运行发起人可审批");
         }
-        ToolApproval rec = host.toolApprovalMapper().selectOne(new LambdaQueryWrapper<ToolApproval>()
-                .eq(ToolApproval::getSessionId, runId)
-                .eq(ToolApproval::getStatus, "PENDING")
-                .last("LIMIT 1"));
-        if (rec == null) {
-            throw new BizException("未找到待处理的审批记录（可能已超时回收）");
-        }
-        rec.setStatus(approved ? "APPROVED" : "REJECTED");
-        rec.setResolvedAt(LocalDateTime.now());
-        host.toolApprovalMapper().updateById(rec);
+        WorkflowApprovalAdapter.Decision decision =
+                host.approvalAdapter().answer(runId, approved, RequestUser.uid());
+        WorkflowApprovalAdapter.Decision consumed = host.approvalAdapter().consume(runId);
+        boolean decided = consumed == null ? decision.approved() : consumed.approved();
 
         Map<String, Object> snapshot = JSON.parseObject(run.getStateSnapshot() == null ? "{}" : run.getStateSnapshot());
         String pendingNode = snapshot.get("pendingNode") == null ? "" : String.valueOf(snapshot.get("pendingNode"));
@@ -93,7 +88,7 @@ final class WorkflowRecoveryService {
         host.attachStream(runId, ctx);
         // 快照回填：已完成节点输出短路回放；裁决传给审核节点路由
         restoreOutputs(snapshot, ctx, false);
-        ctx.approvalDecisions.put(pendingNode, approved);
+        ctx.approvalDecisions.put(pendingNode, decided);
         restoreTraces(run, ctx);
         try {
             host.engine().resolveModels(dsl, ctx);

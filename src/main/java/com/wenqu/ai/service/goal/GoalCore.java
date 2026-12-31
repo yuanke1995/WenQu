@@ -4,7 +4,6 @@ import com.wenqu.ai.agent.goal.GoalPromptBuilder;
 import com.wenqu.ai.agent.goal.GoalSettings;
 import com.wenqu.ai.mapper.GoalMapper;
 import com.wenqu.ai.mapper.GoalRoundMapper;
-import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.session.SessionEventService;
 import com.wenqu.ai.service.session.SessionService;
 
@@ -24,7 +23,7 @@ final class GoalCore {
     private final GoalRoundLifecycle lifecycle;
 
     GoalCore(GoalMapper goalMapper, GoalRoundMapper roundMapper,
-             SessionEventService sessionEventService, ChatRunBus chatRunBus,
+             SessionEventService sessionEventService,
              SessionService sessionService, GoalSettings settings, GoalPromptBuilder promptBuilder,
              GoalViewAssembler viewAssembler, GoalTerminalWriter terminalWriter,
              GoalAbortGuard abortGuard, GoalRoundSettler settler, GoalLeaseReclaimer reclaimer,

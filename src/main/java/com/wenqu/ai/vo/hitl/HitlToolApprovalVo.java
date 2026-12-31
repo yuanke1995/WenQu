@@ -19,8 +19,6 @@ public record HitlToolApprovalVo(
         @Schema(description = "工具用途提示（与实时审批卡同源）") String hint,
         @Schema(description = "调用参数（原始 JSON 文本，已截断）") String args,
         @Schema(description = "模型请求这次审批的原因说明（未提供时不返回）") String reason,
-        @Schema(description = "审批等待窗口（毫秒）") long timeoutMs,
-        @Schema(description = "剩余等待时间（毫秒）") long remainingMs,
         @Schema(description = "创建时刻（毫秒时间戳）") long createdAt,
-        @Schema(description = "唤醒句柄是否还在本进程（false=批准送不回模型）") boolean live) {
+        @Schema(description = "是否可裁决（PENDING 卡片持久可恢复）") boolean live) {
 }

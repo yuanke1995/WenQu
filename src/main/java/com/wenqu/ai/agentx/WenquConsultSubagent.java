@@ -1,6 +1,7 @@
 package com.wenqu.ai.agentx;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.agentscope.core.agent.Agent;
@@ -11,7 +12,6 @@ import io.agentscope.core.message.AssistantMessage;
 import io.agentscope.core.message.Msg;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
 
 /**
  * 一位「可咨询助手」在框架派遣体系里的登记形态（派遣改由框架 {@code agent_spawn} 驱使）。
@@ -32,8 +32,8 @@ import reactor.core.scheduler.Schedulers;
  * <p>{@code interrupt()} 仍是空实现，但<b>不会留下孤儿</b>：框架的
  * {@code AgentSpawnTool.interruptAgent} 只对 {@code ReActAgent} 调用 {@code interrupt()}
  * （本类只实现 {@code Agent}，调用不到），所以真正的叫停放在
- * {@code SubAgentBranchRuntime}——它按平台固定 5 分钟咨询预算与审批剩余预算收口，
- * 且强制同步等待的截止时间留出余量，保证父轮报超时之前这一支已经停下。
+ * {@code SubAgentBranchRuntime}——它按平台固定咨询预算收口机器耗时；子轮挂在人工裁决上时不设时限，
+ * 父轮同步挂起让出线程，裁决后子轮续跑并在收尾时唤醒父轮。
  *
  * @author yuanke
  */
@@ -42,23 +42,24 @@ final class WenquConsultSubagent implements Agent {
     /** 框架的 {@code agent_id}，逐字等于问渠的智能体 id：卡片归属、台账与提示词里的 id 才是同一个东西 */
     private final String agentId;
     private final String displayName;
-    /** 问题 → 给父轮模型的回报文本（预算、去重、引用编号回填都在 {@code SubAgentConsultService} 里） */
-    private final Function<String, String> consult;
+    /** 问题 → 给父轮模型的回报文本 future（预算、去重、引用编号回填都在 {@code SubAgentConsultService} 里） */
+    private final Function<String, CompletableFuture<String>> consult;
 
-    WenquConsultSubagent(String agentId, String displayName, Function<String, String> consult) {
+    WenquConsultSubagent(String agentId, String displayName,
+                         Function<String, CompletableFuture<String>> consult) {
         this.agentId = agentId;
         this.displayName = displayName;
         this.consult = consult;
     }
 
     /**
-     * 跑这一支。子轮是一条完整问答轮（模型 token、被咨询方自己的工具与写盘能力都在里面），
-     * 必须离开框架的事件线程去跑，否则整条引擎的流都被这一支占住。
+     * 跑这一支。子轮是一条完整问答轮（新 Run 异步执行）：立即返回 future 驱动的 Mono，
+     * 不占用框架线程也不保留同步等待线程——子轮挂卡/跑长流期间线程全部归还。
      */
     @Override
     public Mono<Msg> call(List<Msg> msgs) {
-        return Mono.<Msg>fromCallable(() -> new AssistantMessage(consult.apply(questionOf(msgs))))
-                .subscribeOn(Schedulers.boundedElastic());
+        return Mono.fromFuture(consult.apply(questionOf(msgs)))
+                .map(AssistantMessage::new);
     }
 
     @Override

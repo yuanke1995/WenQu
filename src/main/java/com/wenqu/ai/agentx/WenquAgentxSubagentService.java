@@ -83,7 +83,7 @@ class WenquAgentxSubagentService {
                     ignored -> {
                         var conversation = new SubagentConversation();
                         return new WenquConsultSubagent(a.getId(), name,
-                                consultRunner.consultRun(a.getId(), conversation, cmd, slot));
+                                consultRunner.consultRunAsync(a.getId(), conversation, cmd, slot));
                     }));
         }
         return out;

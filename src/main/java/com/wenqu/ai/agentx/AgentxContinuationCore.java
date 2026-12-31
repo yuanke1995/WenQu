@@ -17,7 +17,7 @@ public class AgentxContinuationCore {
         this.continuationOpener = new AgentxContinuationOpener(
                 new AgentxContinuationPrep(depsA.sessions(), depsA.tools(), depsA.modelRegistry(),
                         new AgentxResumeCommand(workspace.promptCtx(), depsA.tools()),
-                        shared.agentBinding(), shared.sandboxIntent(), depsC.chatService()::resolveTurnModel,
+                        shared.agentBinding(), shared.sandboxIntent(), depsC::resolveTurnModel,
                         c2 -> depsA.sandboxService().resolveWorkspace(c2.getSessionId(), c2.getUserId(), true)),
                 new AgentxContinuationSession(depsA.sessions(), depsA.tools(), depsC.goalService(),
                         shared.sessionGateway()),

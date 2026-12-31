@@ -55,7 +55,8 @@ public class AgentxContinuationPrep {
         boolean planFirst = req.planFirst();
         String agentOverride = req.agentOverride();
         if (sessionId == null || sessionId.isBlank()){ return null; }
-        ChatCommand cmd = resumeCommand.build(sessionId, userId, guestUid, planFirst, agentOverride);
+        ChatCommand cmd = resumeCommand.build(new AgentxResumeCommand.BuildReq(
+                sessionId, userId, guestUid, planFirst, agentOverride, turnId));
         ChatService.TurnModel turn = modelResolver.apply(cmd);
         String ref = turn.usable() ? turn.ref() : "";
         if (ref.isBlank()){ return null; }

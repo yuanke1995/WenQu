@@ -279,9 +279,9 @@ public class WorkflowService {
         return recoveryFacade.pendingApproval(workflowId, runId);
     }
 
-    /** 审批超时回收（ScheduleCenter 周期调用，语义见 {@link WorkflowApprovalReaper#reapTimeouts}）。 */
-    public int reapApprovalTimeouts() {
-        return triggerFacade.reapApprovalTimeouts();
+    /** 挂起审批的孤儿记录回收（ScheduleCenter 周期调用，语义见 {@link WorkflowApprovalReaper#reapOrphans}）。 */
+    public int reapApprovalOrphans() {
+        return triggerFacade.reapApprovalOrphans();
     }
 
     /** 运行记录超期物理清理（挂起审批的 run 不删）。 */

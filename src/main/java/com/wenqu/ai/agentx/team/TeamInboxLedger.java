@@ -14,7 +14,7 @@ import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.mapper.TeamInboxItemMapper;
 import com.wenqu.ai.model.TeamInboxItem;
 import com.wenqu.ai.service.chat.SessionLiveHub;
@@ -52,7 +52,7 @@ public class TeamInboxLedger {
 
     private final TeamInboxItemMapper mapper;
     private final WenquRedisMessageBus bus;
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     private final SessionLiveHub liveHub;
 
     /** 唯一投递入口：幂等落库 → 写 Redis inbox → 推实时投影。返回账本行（调用方随后唤醒调度）。 */

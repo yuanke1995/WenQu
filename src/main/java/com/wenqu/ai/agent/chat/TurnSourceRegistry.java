@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.retrieval.HybridRetrievalService;
 import com.wenqu.ai.service.retrieval.ImageUrlSigner;
@@ -54,7 +55,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
     private final ImageUrlSigner imageUrlSigner;
     private final SourceTypeResolver sourceTypeResolver;
     /** 投递与降级登记的出口（刀 5a：池不再借本轮状态袋的 Deps 拿运行时动作，方向仍然是池→运行时单向） */
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     private final String sessionId;
     /** 本轮问题：MCP 来源的相关度重排按它打分（与主链路同一口径） */
     private final String question;
@@ -102,7 +103,7 @@ public final class TurnSourceRegistry implements WebSearchTools.WebSearchSink {
 
     public TurnSourceRegistry(ConfigService configService, RerankService rerankService,
                               KbRetrievalParamService kbRetrievalParams,
-                              ImageUrlSigner imageUrlSigner, ChatRunRuntime runtime,
+                              ImageUrlSigner imageUrlSigner, RunLiveControl runtime,
                               SourceTypeResolver sourceTypeResolver, String sessionId, String question,
                                   SseEmitter emitter,
                               List<Map<String, Object>> sources, Map<Integer, String> imgIndex,

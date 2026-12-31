@@ -37,11 +37,11 @@ public class AgentxEngineCoreModel {
         this.modelConfig = new AgentxModelConfig(depsA.modelRegistry(), depsA.configService(),
                 depsA.sessions(), depsC.usageLedger(), depsB.orgService());
         this.turnUsage = new AgentxTurnUsage(depsA.keywordExtractor());
-        this.planCardSnapshot = new AgentxPlanCardSnapshot(depsA.sessions(), depsA.configService());
+        this.planCardSnapshot = new AgentxPlanCardSnapshot(depsA.sessions());
         this.turnSnapshotBuilder = new AgentxTurnSnapshot(shared.agentBinding(), depsA.artifactService(),
                 planCardSnapshot);
         this.turnSupport = new AgentxTurnSupport(depsA.attachments(), depsA.sessionService(),
-                depsA.sessions(), depsA.tools(), depsB.skillStatsStore(), depsA.configService());
+                depsA.tools(), depsB.skillStatsStore());
         this.turnPersister = new AgentxTurnPersister(depsB.turnChangeService(), turnUsage, shared.persister(),
                 depsA.artifactService(), depsC.goalService(), shared.agentBinding(),
                 depsC.agentWebhookService(), depsA.sessions(), depsA.sessionService(), depsA.tools(),

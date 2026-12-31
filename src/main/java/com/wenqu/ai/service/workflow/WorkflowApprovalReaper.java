@@ -3,7 +3,6 @@ package com.wenqu.ai.service.workflow;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.mapper.WorkflowRunMapper;
@@ -11,23 +10,17 @@ import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.model.WorkflowRun;
 
 /**
- * 审批挂起的回收与运行记录的清理（从 {@link WorkflowService} 抽出）。
+ * 审批挂起的状态兜底与运行记录的清理（从 {@link WorkflowService} 抽出）。
  *
- * <p>两块都是「后台兜底」，共同点是<b>宁可落终态也不留永久挂起</b>：
+ * <p>人工审核等待不设时限，挂起的 run 保持 {@code waiting_approval} 直到人工裁决或取消；
+ * 这里只处理异常态与历史膨胀：
  * <ul>
- *   <li><b>审批超时</b>：挂起超过节点 timeoutSeconds 的 run 落 timeout、审批记录落 TIMEOUT。
- *       审核等待是人在回路，没有自动恢复语义——超时即终止，重跑新开一轮；</li>
  *   <li><b>记录丢失</b>：状态还挂着 waiting_approval 但 PENDING 记录不见了（异常态），按记录丢失终止；</li>
  *   <li><b>超期清理</b>：dsl_snapshot/node_traces 是大字段，不清理会随运行次数无限膨胀；
  *       但<b>挂起审批的 run 不删</b>——审批表还引用着它，删了会丢人工裁决现场。</li>
  * </ul>
  */
 final class WorkflowApprovalReaper {
-
-    /** 审批超时下限：小于它一律按 30 秒算（节点登记 0/负数时不该立刻回收）。 */
-    private static final int MIN_TIMEOUT_SECONDS = 30;
-    /** 未登记超时时的默认值（与审批卡的默认提示一致）。 */
-    private static final int DEFAULT_TIMEOUT_SECONDS = 120;
 
     private final WorkflowRunMapper runMapper;
     private final ToolApprovalMapper toolApprovalMapper;
@@ -38,11 +31,11 @@ final class WorkflowApprovalReaper {
     }
 
     /**
-     * 审批超时回收（ScheduleCenter 周期调用）。
+     * 挂起审批的孤儿记录回收（ScheduleCenter 周期调用）：只收口 PENDING 记录已丢失的 run，不按时间判死。
      *
      * @return 本轮回收的 run 数
      */
-    int reapTimeouts() {
+    int reapOrphans() {
         List<WorkflowRun> waiting = runMapper.selectList(new LambdaQueryWrapper<WorkflowRun>()
                 .eq(WorkflowRun::getStatus, "waiting_approval")
                 .last("LIMIT 100"));
@@ -52,18 +45,7 @@ final class WorkflowApprovalReaper {
             if (rec == null) {
                 terminate(run, "failed", "审批记录丢失，运行终止", LocalDateTime.now());
                 reaped++;
-                continue;
             }
-            int timeoutSeconds = timeoutOf(rec);
-            LocalDateTime anchor = rec.getCreatedAt() == null ? LocalDateTime.now() : rec.getCreatedAt();
-            if (anchor.plusSeconds(Math.max(MIN_TIMEOUT_SECONDS, timeoutSeconds)).isAfter(LocalDateTime.now())) {
-                continue;
-            }
-            rec.setStatus("TIMEOUT");
-            rec.setResolvedAt(LocalDateTime.now());
-            toolApprovalMapper.updateById(rec);
-            terminate(run, "timeout", "人工审核超时（" + timeoutSeconds + " 秒未处理），运行终止", anchor);
-            reaped++;
         }
         return reaped;
     }
@@ -79,16 +61,10 @@ final class WorkflowApprovalReaper {
 
     private ToolApproval pendingOf(String runId) {
         return toolApprovalMapper.selectOne(new LambdaQueryWrapper<ToolApproval>()
-                .eq(ToolApproval::getSessionId, runId)
+                .eq(ToolApproval::getOwnerType, WorkflowApprovalAdapter.OWNER_TYPE)
+                .eq(ToolApproval::getOwnerId, runId)
                 .eq(ToolApproval::getStatus, "PENDING")
                 .last("LIMIT 1"));
-    }
-
-    /** 节点登记的 timeoutSeconds（未登记/非法 → 默认值）。 */
-    private static int timeoutOf(ToolApproval rec) {
-        Map<String, Object> args = WorkflowDslCodecs.parseJsonObject(rec.getRequestArgs());
-        Object ts = args.get("timeoutSeconds");
-        return ts instanceof Number num ? num.intValue() : DEFAULT_TIMEOUT_SECONDS;
     }
 
     /** 落终态：状态 + 原因 + 结束时刻 + 耗时（起点缺失时用 anchor 兜底，不留 null 耗时）。 */

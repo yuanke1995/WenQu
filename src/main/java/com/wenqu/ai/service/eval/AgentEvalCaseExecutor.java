@@ -8,7 +8,7 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.agent.chat.AgentTurnOverride;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.mapper.AgentEvalResultMapper;
 import com.wenqu.ai.model.AgentEvalCase;
 import com.wenqu.ai.model.AgentEvalResult;
@@ -95,8 +95,8 @@ class AgentEvalCaseExecutor {
             boolean timeout = !sink.awaitDone(timeoutMs);
             return new ChatAttempt(sink, replayPrefix, timeout);
         } finally {
-            // 收集型通道不触发 onCompletion，必须主动清登记，否则 ChatRunRuntime 的 ACTIVE_SSE 残留
-            ChatRunRuntime.forgetSseChannel(sink);
+            // 收集型通道不触发 onCompletion，必须主动清登记，否则 RunLiveControl 的 ACTIVE_SSE 残留
+            RunLiveControl.forgetSseChannel(sink);
         }
     }
 

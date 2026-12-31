@@ -5,7 +5,6 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.firstNonNull;
@@ -47,11 +46,11 @@ public class AgentxPendingAbandoner {
         // 用收尾那份权威快照，不再自己读一遍（pending() 全量回放在万级事件日志上要十几秒）
         Map<String, SessionEvent> pending = new LinkedHashMap<>(spec.pendingAtClose());
         if (pending.isEmpty()){ return; }
-        String why = stopped ? "本轮已停止" : "等待超时";
+        String why = stopped ? "本轮已停止" : "本轮未继续执行";
         // 结构性收口排在发帧之前：通道可能已经被停止/断开收掉了，那一帧发不出去是小事，
         // 结算没做才是大事（这条会话之后就再也起不动）。
         cancelFrameworkTurns(session, cmd, pending);
-        sessions.markPendingTerminal(sessions.key(cmd), stopped ? "STOPPED" : "TIMEOUT");
+        sessions.markPendingTerminalByIds(pending.keySet(), stopped ? "STOPPED" : "INTERRUPTED");
         for (Map.Entry<String, SessionEvent> entry : pending.entrySet()) {
             abandonOne(entry, cmd, channel, recording, why);
         }
@@ -75,40 +74,74 @@ public class AgentxPendingAbandoner {
         }
     }
 
-    /** 给一条还挂着的待办补终态：提问卡按「未作答」收、其它工具按失败收（给 ✓ 就是假装它跑完了）。 */
-    private void abandonOne(Map.Entry<String, SessionEvent> entry, ChatCommand cmd, RunChannel channel,
-                            AgentxTurnRecording recording, String why) {
+    /** 待办对应的工具调用：名字取不出来时回落到录制器最后一把，仍空返回 null。 */
+    private record Call(String name, String id) {
+    }
+
+    private static Call resolveCall(Map.Entry<String, SessionEvent> entry, AgentxTurnRecording recording) {
         Map<String, Object> data = entry.getValue().data() == null ? Map.of() : entry.getValue().data();
         Object call = firstNonNull(data.get("call"), data);
         String name = toolNameOf(call);
-        if (name.isBlank()){ name = recording.lastToolName; }
-        if (name.isBlank()){ return; }
-        // 已经出过终态的那一把不补（例如 plan_exit：确认是另一件事，工具结果早到了）
-        if (!recording.hasOpenTool(name)){ return; }
+        if (name.isBlank()) {
+            name = recording.lastToolName;
+        }
+        if (name.isBlank()) {
+            return null;
+        }
         String id = call instanceof Map<?, ?> cm && cm.get("id") != null
                 ? String.valueOf(cm.get("id")) : entry.getKey();
-        String callKey = AgentxTurnRecording.toolCallKey(id, name);
+        return new Call(name, id);
+    }
+
+    private static long elapsedMs(long beganAt, long covered) {
+        return beganAt <= 0L ? 0L : Math.max(0L, System.currentTimeMillis() - beganAt - covered);
+    }
+
+    /** 给一条还挂着的待办补终态：提问卡按「未作答」收、其它工具按失败收（给 ✓ 就是假装它跑完了）。 */
+    private void abandonOne(Map.Entry<String, SessionEvent> entry, ChatCommand cmd, RunChannel channel,
+                            AgentxTurnRecording recording, String why) {
+        Call c = resolveCall(entry, recording);
+        if (c == null) {
+            return;
+        }
+        // 已经出过终态的那一把不补（例如 plan_exit：确认是另一件事，工具结果早到了）
+        if (!recording.hasOpenTool(c.name())) {
+            return;
+        }
+        String callKey = AgentxTurnRecording.toolCallKey(c.id(), c.name());
         long beganAt = recording.takeToolStart(callKey);
         long covered = recording.takeToolWait(callKey);
         long charged = recording.takeToolCharge(callKey);
         String args = recording.toolInputByKey.remove(callKey);
-        if (args == null){ args = recording.lastToolInput; }
-        long elapsed = beganAt <= 0L ? 0L
-                : Math.max(0L, System.currentTimeMillis() - beganAt - covered);
-        boolean ask = AskUserTool.NAME.equals(name);
-        String status = TurnInteractionCoordinator.abandonStatus(ask);
-        String result = TurnInteractionCoordinator.abandonResult(ask, why);
+        if (args == null) {
+            args = recording.lastToolInput;
+        }
+        long elapsed = elapsedMs(beganAt, covered);
+        boolean ask = AskUserTool.NAME.equals(c.name());
+        String status = ask ? "done" : "error";
+        String result = ask ? "（用户未回答这一题（" + why + "））" : why + "，这一步没有执行";
         // 落库那份先写、无条件：刷新读的就是它（那句解释也要一起落，刷新后卡片才说得出为什么没跑）
         recording.toolCall(new AgentxTurnRecording.ToolCallInput(
-                name, status, args, elapsed, beganAt, charged, result));
+                c.name(), status, args, elapsed, beganAt, charged, result));
+        emitAbandonStatus(cmd, channel, recording, new AbandonStatus(c.name(), status, args,
+                elapsed, beganAt, charged, result));
+    }
+
+    /** 待办终态卡片所需的字段包（避免把八个散参一路传下去）。 */
+    private record AbandonStatus(String name, String status, String args, long elapsed,
+                                 long beganAt, long charged, String result) {
+    }
+
+    private void emitAbandonStatus(ChatCommand cmd, RunChannel channel, AgentxTurnRecording recording,
+                                   AbandonStatus a) {
         try {
             AgentxEmitUtil.emit(channel, RunEventType.TOOL_STATUS,
                     toolCardBuilder.toolCard(new AgentxToolCardBuilder.ToolCardSpec(
-                            recording.uid, name, status, elapsed, beganAt, charged, args, result, null,
-                            recording.hooks.step().index())));
+                            recording.uid, a.name(), a.status(), a.elapsed(), a.beganAt(), a.charged(),
+                            a.args(), a.result(), null, recording.hooks.step().index())));
         } catch (RuntimeException gone) {
             log.info("[agentx] 待办终态帧没发出去（通道已收），落库那份仍在: session={} tool={}",
-                    cmd.getSessionId(), name);
+                    cmd.getSessionId(), a.name());
         }
     }
 }

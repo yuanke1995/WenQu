@@ -6,11 +6,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TurnCloseoutTest {
 
     @Test
-    void interruptMarkerPrefersUserStopThenBudgetThenStallThenTimeout() {
+    void interruptMarkerPrefersUserStopThenStallThenTimeout() {
         assertThat(TurnCloseout.interruptMarker(true, true, true, true))
                 .isEqualTo(TurnRecorder.STOP_SUFFIX);
         assertThat(TurnCloseout.interruptMarker(false, true, true, true))
-                .isEqualTo(TurnRecorder.BUDGET_SUFFIX);
+                .isEqualTo(TurnRecorder.STALL_SUFFIX);
         assertThat(TurnCloseout.interruptMarker(false, true, false, true))
                 .isEqualTo(TurnRecorder.STALL_SUFFIX);
         assertThat(TurnCloseout.interruptMarker(false, true, false, false))
@@ -70,7 +70,7 @@ class TurnCloseoutTest {
         assertThat(TurnCloseout.earlyExitReason(
                 new TurnCloseout.EarlyExitInput(null, false, true, true, true, true))).contains("超时");
         assertThat(TurnCloseout.earlyExitReason(new TurnCloseout.EarlyExitInput(null, false, false, true, true, true)))
-                .isEqualTo(TurnRecorder.TURN_BUDGET_NOTE);
+                .isEqualTo(TurnRecorder.STALL_NOTE);
         assertThat(TurnCloseout.earlyExitReason(new TurnCloseout.EarlyExitInput(null, false, false, false, true, true)))
                 .isEqualTo(TurnRecorder.STALL_NOTE);
         assertThat(TurnCloseout.earlyExitReason(

@@ -5,11 +5,8 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
-import com.wenqu.ai.service.config.ConfigService;
 
 /**
  * 提问卡载荷：模型没给 topic 时不下发该字段，由前端回落中文默认标题——
@@ -18,9 +15,7 @@ import com.wenqu.ai.service.config.ConfigService;
 class AgentxAskCardTest {
 
     private AgentxAskCard card() {
-        ConfigService config = mock(ConfigService.class);
-        when(config.getLong("chat.askTimeoutMs", 3600000L)).thenReturn(3600000L);
-        return new AgentxAskCard(config);
+        return new AgentxAskCard();
     }
 
     @Test

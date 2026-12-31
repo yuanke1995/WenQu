@@ -18,7 +18,6 @@ import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.TenantRequest;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.model.WorkflowRun;
-import com.wenqu.ai.service.config.ConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -42,10 +41,6 @@ public class NotificationActionableEnricher {
     private final ToolApprovalMapper toolApprovalMapper;
     private final WorkflowRunMapper workflowRunMapper;
     private final TenantRequestMapper tenantRequestMapper;
-    private final ConfigService configService;
-
-    private static final String TOOL_ASK = "askUser";
-    private static final String TOOL_PLAN = "planApproval";
 
     /** 待处理条目需要查询的三类底层记录 id。 */
     private record PendingIds(Set<String> toolIds, Set<String> runIds, Set<String> requestIds) {
@@ -96,35 +91,16 @@ public class NotificationActionableEnricher {
     }
 
     /**
-     * 底层仍是 PENDING 且仍在等待窗口内的审批。
-     * <p>窗口过期后本轮已不再接受批准（pending 查询也不返回它），但数据库状态要等本轮收口才会落
-     * STOPPED/TIMEOUT；这段时间通知若只看 status 会继续显示「去处理」，点进去只会得到「已超时或已失效」。
+     * 底层仍是 PENDING 的审批（人在回路等待不设时限，卡片保持有效直到裁决/停止/会话失效）。
      */
     private Set<String> loadActiveTools(Set<String> ids) {
         Set<String> active = new HashSet<>();
         if (ids.isEmpty()){ return active; }
-        long now = System.currentTimeMillis();
         for (ToolApproval t : toolApprovalMapper.selectBatchIds(ids)) {
             if (t == null || !"PENDING".equals(t.getStatus())){ continue; }
-            if (approvalWithinWindow(t, now)){ active.add(t.getId()); }
+            active.add(t.getId());
         }
         return active;
-    }
-
-    private boolean approvalWithinWindow(ToolApproval t, long now) {
-        if (t.getCreatedAt() == null){ return true; }
-        long created = t.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
-        if (created <= 0L){ return true; }
-        return created + approvalWindowOf(t.getToolName()) > now;
-    }
-
-    private long approvalWindowOf(String toolName) {
-        String key = "chat.approvalTimeoutMs";
-        if (TOOL_ASK.equals(toolName)){ key = "chat.askTimeoutMs"; }
-        else if (TOOL_PLAN.equals(toolName)){ key = "chat.planTimeoutMs"; }
-        long t = configService.getLong(key);
-        if (t > 0L){ return t; }
-        return "chat.approvalTimeoutMs".equals(key) ? 120000L : 600000L;
     }
 
     private Map<String, String> loadRunStatus(Set<String> ids) {

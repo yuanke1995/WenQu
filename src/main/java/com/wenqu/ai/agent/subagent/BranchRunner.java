@@ -20,9 +20,13 @@ package com.wenqu.ai.agent.subagent;
  *
  * @author yuanke
  */
-@FunctionalInterface
 public interface BranchRunner {
 
-    /** 跑一条分支；返回回报（永不返回 null） */
+    /** 同步跑一条分支（仅单测/兼容入口；生产 Run 路径使用 {@link #runAsync}）。 */
     BranchReport run(BranchRequest request);
+
+    /** 异步跑一条分支：立即返回 future，子 Run 收尾回调完成，不占用等待线程。 */
+    default java.util.concurrent.CompletableFuture<BranchReport> runAsync(BranchRequest request) {
+        return java.util.concurrent.CompletableFuture.completedFuture(run(request));
+    }
 }

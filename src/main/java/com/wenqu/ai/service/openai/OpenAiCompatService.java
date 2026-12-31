@@ -11,7 +11,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.auth.ApiKeyService;
@@ -184,7 +184,7 @@ public class OpenAiCompatService {
                     completionId, turn.agentId(), content, usage));
         } finally {
             // 收集型通道不触发 onCompletion，必须主动清登记（评测线同一坑账）
-            ChatRunRuntime.forgetSseChannel(sink);
+            RunLiveControl.forgetSseChannel(sink);
         }
     }
 
@@ -363,7 +363,7 @@ public class OpenAiCompatService {
 
     /** 流式收尾：注销通道登记 + 删临时会话 + 留一条完成日志（与同步路径同一口径）。 */
     private void finishStream(CollectingSseEmitter sink, Turn turn) {
-        ChatRunRuntime.forgetSseChannel(sink);
+        RunLiveControl.forgetSseChannel(sink);
         deleteSessionQuietly(turn.uid(), turn.sessionId());
         log.info("[OPENAI-COMPAT] 流式完成: agent={} uid={} key={} 耗时={}ms",
                 turn.agentId(), turn.uid(), turn.apiKeyId() == null ? "-" : turn.apiKeyId(),

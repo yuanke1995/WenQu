@@ -66,7 +66,7 @@ class FrameworkAnswerService {
             return null;
         }
         AgentSession.Task task = h.resume(new FrameworkSessions.ResumeReq(row.getSessionId(), row.getUserId(),
-                row.getTurnId(), requestId, kind, approved, reason, answer));
+                row.getTurnId(), requestId, kind, approved, reason, answer, null));
         if (task == null) {
             return null;
         }
@@ -81,19 +81,52 @@ class FrameworkAnswerService {
     }
 
     /**
-     * 答复之后确认「有人把这一轮跟到收尾」，没有就补起一个。
+     * 答复之后把这一轮接起来：挂起中的轮走进程内快路径（复用上下文/原通道），
+     * 没有挂起上下文的（重启/被淘汰/跨副本）走冷路径补起一个跟随者。
+     * <p>调用方在答复前已占用会话轮锁（{@link LockState#OWNED}），锁的所有权随接管方延续。
      */
-    private void ensureFollowing(String requestId) {
+    private void wakeOrFollow(String requestId, AgentSession.Task task, LockState lock) {
         FrameworkSessions.ResumeHandler h = resumeHandler;
-        if (h == null || requestId == null) {
-            return;
-        }
         var row = cards.findApproval(requestId);
         if (row == null) {
             return;
         }
+        String sessionId = row.getSessionId();
+        String sessionKey = sessionKeyOf(row.getSessionId(), row.getUserId());
+        if (store.followers.containsKey(sessionKey)) {
+            // 本副本还有活着的跟随循环（刚答复的那一瞬间），它会继续跟到收尾并释放锁
+            return;
+        }
+        if (h == null) {
+            releaseIfOwned(lock, sessionId);
+            return;
+        }
         // 该不该起、能不能起（同一条会话不许两个循环对着跟）由引擎那侧的原子占坑决定，这里只负责问一声
-        h.follow(row.getSessionId(), row.getUserId(), row.getTurnId(), false, null);
+        if (lock == LockState.OWNED) {
+            h.followAfterAnswer(sessionId, row.getUserId(), row.getTurnId());
+        } else {
+            h.follow(sessionId, row.getUserId(), row.getTurnId(), false, null);
+        }
+    }
+
+    /** 答复前的会话互斥检查：本副本已有活循环时沿用其轮锁，否则自己抢；抢不到如实 BUSY。 */
+    private LockState acquireAnswerLock(String sessionId, String userId) {
+        String sessionKey = sessionKeyOf(sessionId, userId);
+        return store.followers.containsKey(sessionKey) ? LockState.ACTIVE : LockState.OWNED;
+    }
+
+    private void releaseIfOwned(LockState lock, String sessionId) {
+        // 会话互斥已交给 c_ai_run 唯一约束与 Run 内核，旧答复路径不再持有独立轮锁
+    }
+
+    private enum LockState {
+        OWNED,
+        ACTIVE,
+        BUSY
+    }
+
+    private static String sessionKeyOf(String sessionId, String userId) {
+        return (userId == null || userId.isBlank() ? "guest" : userId) + "|" + sessionId;
     }
 
     /**
@@ -197,26 +230,54 @@ class FrameworkAnswerService {
         log.info("[agentx] 本次会话都允许: scope={} tool={} approval={}", scope, tool, approvalId);
     }
 
+    /** 一次答复的归属与锁快照（拆小方法后按值传递）。 */
+    private record AnswerCtx(String approvalId, String sessionKey, String sessionId, LockState lock,
+                             boolean approved, String reason, boolean forSession) {
+    }
+
     private HitlDelivery respondLocal(String approvalId, boolean approved, String reason, boolean forSession) {
-        // 归属不先摘：会话正忙导致这次没投递出去时，用户再点一次还要靠它找回这条会话
-        String sessionKey = store.pendingOwner.get(approvalId);
-        var h = sessionKey == null ? null : store.held.get(sessionKey);
-        if (h == null) {
-            return resumeApproval(approvalId, sessionKey, approved, reason, forSession);
+        var row = cards.findApproval(approvalId);
+        if (row == null) {
+            return HitlDelivery.NOT_FOUND;
         }
-        Attempt attempt = deliverApproval(h.session(), approvalId, approved, reason, sessionKey);
+        var lock = acquireAnswerLock(row.getSessionId(), row.getUserId());
+        if (lock == LockState.BUSY) {
+            return HitlDelivery.BUSY;
+        }
+        String sessionKey = store.pendingOwner.get(approvalId);
+        if (sessionKey == null) {
+            sessionKey = sessionKeyOf(row.getSessionId(), row.getUserId());
+        }
+        AnswerCtx ctx = new AnswerCtx(approvalId, sessionKey, row.getSessionId(), lock,
+                approved, reason, forSession);
+        var h = store.held.get(sessionKey);
+        return h == null ? respondCold(ctx) : respondLive(ctx, h.session());
+    }
+
+    private HitlDelivery respondCold(AnswerCtx ctx) {
+        HitlDelivery cold = resumeApproval(ctx.approvalId(), ctx.sessionKey(), ctx.approved(),
+                ctx.reason(), ctx.forSession());
+        if (cold != HitlDelivery.DELIVERED) {
+            releaseIfOwned(ctx.lock(), ctx.sessionId());
+        }
+        return cold;
+    }
+
+    private HitlDelivery respondLive(AnswerCtx ctx, AgentSession session) {
+        Attempt attempt = deliverApproval(session, ctx.approvalId(), ctx.approved(),
+                ctx.reason(), ctx.sessionKey());
         if (attempt.outcome() != HitlDelivery.DELIVERED) {
+            releaseIfOwned(ctx.lock(), ctx.sessionId());
             return attempt.outcome();
         }
-        store.pendingOwner.remove(approvalId);
-        cards.transition(approvalId, "PENDING", approved ? "APPROVED" : "REJECTED", reason);
-        // 只在裁决真的投递进去之后登记会话级放行：投递失败时卡片仍挂着，用户还可能改点拒绝
-        if (forSession && approved) {
-            allowToolForSession(approvalId, sessionKey);
+        store.pendingOwner.remove(ctx.approvalId());
+        cards.transition(ctx.approvalId(), "PENDING", ctx.approved() ? "APPROVED" : "REJECTED", ctx.reason());
+        if (ctx.forSession() && ctx.approved()) {
+            allowToolForSession(ctx.approvalId(), ctx.sessionKey());
         }
         log.info("[agentx] 待办已答复 requestId={} approved={} → 接续任务={}",
-                approvalId, approved, attempt.task() == null ? "无" : attempt.task().commandId());
-        ensureFollowing(approvalId);
+                ctx.approvalId(), ctx.approved(), attempt.task() == null ? "无" : attempt.task().commandId());
+        wakeOrFollow(ctx.approvalId(), attempt.task(), ctx.lock());
         return attempt.task() != null ? HitlDelivery.DELIVERED : HitlDelivery.NOT_FOUND;
     }
 
@@ -315,21 +376,37 @@ class FrameworkAnswerService {
     }
 
     private HitlDelivery respondAskLocal(String askId, String answerText) {
+        var row = cards.findApproval(askId);
+        if (row == null) {
+            return HitlDelivery.NOT_FOUND;
+        }
+        var lock = acquireAnswerLock(row.getSessionId(), row.getUserId());
+        if (lock == LockState.BUSY) {
+            return HitlDelivery.BUSY;
+        }
+        String sessionId = row.getSessionId();
         String sessionKey = store.pendingOwner.get(askId);
-        var h = sessionKey == null ? null : store.held.get(sessionKey);
+        if (sessionKey == null) {
+            sessionKey = sessionKeyOf(row.getSessionId(), row.getUserId());
+        }
+        var h = store.held.get(sessionKey);
         if (h == null) {
-            return resume(askId, "ask", true, null, answerText) != null
-                    ? HitlDelivery.DELIVERED : HitlDelivery.NOT_FOUND;
+            boolean ok = resume(askId, "ask", true, null, answerText) != null;
+            if (!ok) {
+                releaseIfOwned(lock, sessionId);
+            }
+            return ok ? HitlDelivery.DELIVERED : HitlDelivery.NOT_FOUND;
         }
         Attempt attempt = deliverAsk(h.session(), askId, answerText, sessionKey);
         if (attempt.outcome() != HitlDelivery.DELIVERED) {
+            releaseIfOwned(lock, sessionId);
             return attempt.outcome();
         }
         store.pendingOwner.remove(askId);
         cards.transition(askId, "PENDING", "ANSWERED", answerText);
         log.info("[agentx] 提问已答复 askId={} → 接续任务={}",
                 askId, attempt.task() == null ? "无" : attempt.task().commandId());
-        ensureFollowing(askId);
+        wakeOrFollow(askId, attempt.task(), lock);
         return HitlDelivery.DELIVERED;
     }
 
@@ -367,12 +444,25 @@ class FrameworkAnswerService {
     }
 
     private HitlDelivery respondPlanLocal(String planApprovalId, boolean approved, String reason, String outcome) {
+        var row = cards.findApproval(planApprovalId);
+        if (row == null) {
+            return HitlDelivery.NOT_FOUND;
+        }
+        var lock = acquireAnswerLock(row.getSessionId(), row.getUserId());
+        if (lock == LockState.BUSY) {
+            return HitlDelivery.BUSY;
+        }
+        String sessionId = row.getSessionId();
         String sessionKey = pendingService.ownerOf(planApprovalId);
-        var live = sessionKey == null ? null : store.held.get(sessionKey);
+        if (sessionKey == null) {
+            sessionKey = sessionKeyOf(row.getSessionId(), row.getUserId());
+        }
+        var live = store.held.get(sessionKey);
         String why = reason == null || reason.isBlank() ? "用户未批准这版计划" : reason;
         if (live == null) {
             // 重启后接回：续跑起来才算裁决送达；界面终态按这条会话的归属键留下
-            if (sessionKey == null || resume(planApprovalId, "plan", approved, why, null) == null) {
+            if (resume(planApprovalId, "plan", approved, why, null) == null) {
+                releaseIfOwned(lock, sessionId);
                 return HitlDelivery.NOT_FOUND;
             }
             store.pendingOwner.remove(planApprovalId);
@@ -381,6 +471,7 @@ class FrameworkAnswerService {
         }
         Attempt attempt = deliverPlan(live.session(), planApprovalId, approved, why, sessionKey);
         if (attempt.outcome() != HitlDelivery.DELIVERED) {
+            releaseIfOwned(lock, sessionId);
             return attempt.outcome();
         }
         store.pendingOwner.remove(planApprovalId);
@@ -388,7 +479,7 @@ class FrameworkAnswerService {
                 : "supersede".equals(outcome) ? "SUPERSEDED" : "REJECTED", why);
         features.recordPlanOutcome(sessionKey, outcome, why);
         log.info("[agentx] 计划卡已裁决 id={} approved={} outcome={}", planApprovalId, approved, outcome);
-        ensureFollowing(planApprovalId);
+        wakeOrFollow(planApprovalId, attempt.task(), lock);
         return HitlDelivery.DELIVERED;
     }
 

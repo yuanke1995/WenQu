@@ -16,9 +16,8 @@ import java.time.Duration;
  * 百级并发长流不构成连接瓶颈，反而无需调优）。
  *
  * <h3>为什么流式路径不设响应/读超时</h3>
- * 流式回答的 HTTP 响应与生成等长（分钟级），连接器级超时会误杀正常长流——整轮截断由
- * 存活看门狗按「机器耗时」判定（ChatService.startTurnWatchdog，chat.sseTimeoutMs，人工等待不计），
- * 挂起的网关最多拖满一个看门狗预算。实体路径则无看门狗覆盖，必须显式给读超时。
+ * 流式回答的 HTTP 响应与生成等长（分钟级），连接器级超时会误杀正常长流；模型静默由
+ * 模型流静默超时（chat.modelStallTimeoutMs）单独兜底。实体路径无该保护，必须显式给读超时。
  *
  * @author yuanke
  */
@@ -27,8 +26,7 @@ public final class GatewayHttpClients {
     /** 连接建立超时：网关不可达时快速失败，不占着调用线程干等 */
     private static final int CONNECT_TIMEOUT_SECONDS = 10;
 
-    /** 实体调用读超时：对齐看门狗机器预算（chat.sseTimeoutMs 默认 300s）+ 30s 余量——
-     *  路由派遣（8s future 超时）、批量嵌入等一次性请求的挂起上界 */
+    /** 实体调用读超时：固定平台值（不随系统设置飘）——路由派遣、批量嵌入等一次性请求的挂起上界 */
     private static final int READ_TIMEOUT_SECONDS = 330;
 
     private GatewayHttpClients() {

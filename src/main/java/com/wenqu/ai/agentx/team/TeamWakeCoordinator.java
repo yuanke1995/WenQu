@@ -8,8 +8,8 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.stereotype.Component;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
-import com.wenqu.ai.agent.chat.TurnRegistry;
+import com.wenqu.ai.run.RunLiveControl;
+import com.wenqu.ai.run.RunExecutionRegistry;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.user.UserIdentityService;
@@ -41,7 +41,7 @@ public class TeamWakeCoordinator {
 
     private final TeamInboxLedger ledger;
     private final SessionService sessionService;
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     private final TeamWakeService wakeService;
     private final UserIdentityService userIdentityService;
 
@@ -56,7 +56,7 @@ public class TeamWakeCoordinator {
     /** 连续「起了轮却一项都没消费」的次数（防止故障时热循环）。 */
     private final Map<String, Integer> noProgress = new ConcurrentHashMap<>();
 
-    public TeamWakeCoordinator(TeamInboxLedger ledger, SessionService sessionService, ChatRunRuntime runtime,
+    public TeamWakeCoordinator(TeamInboxLedger ledger, SessionService sessionService, RunLiveControl runtime,
                                TeamWakeService wakeService, UserIdentityService userIdentityService) {
         this.ledger = ledger;
         this.sessionService = sessionService;
@@ -173,7 +173,7 @@ public class TeamWakeCoordinator {
     private void watchTurnEnd(String uid, String sessionId) {
         if (!watching.add(sessionId)){ return; }
         Runnable[] unsub = new Runnable[1];
-        unsub[0] = TurnRegistry.onTurnCleared(sessionId, () -> {
+        unsub[0] = RunExecutionRegistry.onCleared(sessionId, () -> {
             watching.remove(sessionId);
             reconcile(uid, sessionId, "turn-cleared");
         });

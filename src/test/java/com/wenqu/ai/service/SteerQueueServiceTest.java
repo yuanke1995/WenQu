@@ -13,7 +13,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
+import com.wenqu.ai.run.RunSteerControl;
 import com.wenqu.ai.mapper.SteerItemMapper;
 import com.wenqu.ai.model.SteerItem;
 import com.wenqu.ai.service.chat.ChatAttachmentService;
@@ -28,14 +29,14 @@ class SteerQueueServiceTest {
 
     private SteerItemMapper mapper;
     private SessionService sessions;
-    private ChatRunRuntime runtime;
+    private RunLiveControl runtime;
     private SteerQueueService service;
 
     @BeforeEach
     void setUp() {
         mapper = mock(SteerItemMapper.class);
         sessions = mock(SessionService.class);
-        runtime = mock(ChatRunRuntime.class);
+        runtime = mock(RunLiveControl.class);
         service = new SteerQueueService(mapper, sessions, runtime, mock(ChatAttachmentService.class));
     }
 
@@ -70,7 +71,7 @@ class SteerQueueServiceTest {
         when(mapper.claim(eq("i2"), isNull())).thenReturn(1);
         // 第一条送达成功（有收据），第二条框架不收（返回 null → 退回排队）
         when(runtime.steerTurnDetailed(eq("s1"), eq("u1"), eq("改方向"), any(), any()))
-                .thenReturn(new ChatRunRuntime.SteerOutcome("m1", "r1", "goal:g:1"), null);
+                .thenReturn(new RunSteerControl.SteerOutcome("m1", "r1", "goal:g:1"), null);
 
         service.drain("s1");
 

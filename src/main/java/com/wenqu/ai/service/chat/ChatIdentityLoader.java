@@ -44,13 +44,13 @@ public class ChatIdentityLoader {
     }
 
     /** 流水线线程是池化复用的：上一轮留下的身份/租户必须先清干净。 */
-    void resetThreadState() {
+    public void resetThreadState() {
         RequestUser.clear();
         TenantContext.clear();
     }
 
     /** 装载本轮租户、身份、个人覆盖与智能体检索开关覆盖（顺序与旧实现一致）。 */
-    void bindTurn(String userId, String agentId, AgentTurnOverride override) {
+    public void bindTurn(String userId, String agentId, AgentTurnOverride override) {
         bindTurnTenant(userId);
         loadIdentity(userId);
         // 个人配置覆盖（schema personal 字段）：随身份一次性载入，本轮内 configService.get 对
@@ -66,7 +66,7 @@ public class ChatIdentityLoader {
     }
 
     /** 清理本轮身份/租户/覆盖（池化线程复用必须清）。 */
-    void clearTurnState() {
+    public void clearTurnState() {
         // 身份与租户同生命周期：池化线程复用，必须清，否则下一轮会带着上一轮的身份
         // 判可见性、带着上一轮的租户去过滤别人的行（跨租户串读）。
         TenantContext.clear();

@@ -86,11 +86,6 @@ final class RunCodeSubCallTurnContexts {
         }
 
         @Override
-        public long approvalTimeoutMs() {
-            return base.approvalTimeoutMs();
-        }
-
-        @Override
         public ToolApprover approver() {
             return base.approver();
         }

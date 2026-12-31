@@ -2,28 +2,23 @@ package com.wenqu.ai.agentx;
 
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.service.chat.MessageWrite;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.agent.permission.SandboxMode;
-import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
 import com.wenqu.ai.agentx.turn.TurnPromptAssembler;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.chat.ChatAttachmentService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.skill.SkillStatsStore;
-import com.wenqu.ai.service.config.ConfigService;
-import static com.wenqu.ai.agentx.AgentxToolCardCodec.str;
-import io.agentscope.core.session.SessionEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 一轮里的几处通用小动作（从 AgentscopeChatEngine 抽出）：问题落库、提问超时回送 pending、
- * 取本轮挂载工具名、发点名技能命中帧。它们被 chat/followTurn 调用，各自依赖单一，收在一处。
+ * 一轮里的几处通用小动作（从 AgentscopeChatEngine 抽出）：问题落库、取本轮挂载工具名、
+ * 发点名技能命中帧。它们被 chat/followTurn 调用，各自依赖单一，收在一处。
  *
  * @author yuanke
  */
@@ -33,10 +28,8 @@ public class AgentxTurnSupport {
 
     private final ChatAttachmentService attachments;
     private final SessionService sessionService;
-    private final FrameworkSessions sessions;
     private final WenquAgentxTools tools;
     private final SkillStatsStore skillStatsStore;
-    private final ConfigService configService;
 
     public String appendQuestion(ChatCommand cmd, String turnId, List<String> userImgUrls) {
         String messageId = sessionService.appendMessage(MessageWrite.builder()
@@ -53,33 +46,6 @@ public class AgentxTurnSupport {
             sessionService.setMessageVariant(messageId, cmd.getEditVariantGroup());
         }
         return messageId;
-    }
-
-    public boolean answerTimedOutAsk(Map<String, SessionEvent> pending, ChatCommand cmd,
-        AgentxTurnRecording recording) {
-        String sessionKey = sessions.key(cmd);
-        for (Map.Entry<String, SessionEvent> e : pending.entrySet()) {
-            Map<String, Object> data = e.getValue().data() == null ? Map.of() : e.getValue().data();
-            if ("confirmation".equals(str(data.get("kind")))){ continue; }
-            String notice = TurnInteractionCoordinator.ASK_PENDING_NOTICE;
-            try {
-                if (sessions.respondRaw(sessionKey, new FrameworkSessions.ResumeReq(
-                        null, null, null, e.getKey(), "ask", true, null, notice)) == null) {
-                    continue;   // 这条待办接不动，试下一条
-                }
-            } catch (Exception ex) {
-                log.warn("[agentx] 提问超时回送 pending 失败 {} session={}: {}", e.getKey(),
-                        cmd.getSessionId(), ex.toString());
-                continue;
-            }
-            sessions.markAskContinued(e.getKey(), notice);
-            // 随后那条 tool/result 要带上「这张卡仍可答」，否则前端按终态把提问面板撤了
-            recording.markAskContinued(e.getKey());
-            log.info("[agentx] 提问前台等待结束，按 pending 送回模型继续本轮（卡片仍可答）: requestId={} session={}",
-                    e.getKey(), cmd.getSessionId());
-            return true;
-        }
-        return false;
     }
 
     public java.util.Set<String> mountedToolNames(ChatCommand cmd, ExecutionPolicy policy,
@@ -129,12 +95,4 @@ public class AgentxTurnSupport {
         }
     }
 
-    /** 各形态的等待预算：提问/计划/工具审批各走独立配置键（提问最需要人从容看完题面）。 */
-    public long pendingBudgetMs(com.wenqu.ai.agentx.turn.TurnInteractionCoordinator.PendingKind kind) {
-        return switch (kind) {
-            case PLAN -> configService.getLong("chat.planTimeoutMs", 3600000L);
-            case ASK -> configService.getLong("chat.askTimeoutMs", 3600000L);
-            case APPROVAL -> configService.getLong("chat.approvalTimeoutMs", 600000L);
-        };
-    }
 }

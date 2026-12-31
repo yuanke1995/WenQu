@@ -8,9 +8,7 @@ import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.agent.chat.RelatedPrompt;
 import com.wenqu.ai.agent.chat.TurnCloseout;
-import com.wenqu.ai.agent.chat.TurnHandle;
 import com.wenqu.ai.agent.chat.TurnRecorder;
-import com.wenqu.ai.agent.chat.TurnRegistry;
 import com.wenqu.ai.agent.context.CitationIntegrityService;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
@@ -140,9 +138,9 @@ public class AgentxTurnFinisher {
     private void computeTokens(AgentxTurnDraft c) {
         c.wallMs = System.currentTimeMillis() - c.startedAtMs;
         c.elapsedMs = Math.max(0L, c.wallMs - c.humanWaitMs);
-        TurnHandle handle = TurnRegistry.handle(c.cmd.getSessionId());
         c.framedTurnId = c.turnId != null && c.turnId.startsWith("goal:")
-                ? c.turnId : (handle == null ? c.turnId : handle.turnId());
+                ? c.turnId : (c.cmd.getTurnId() == null || c.cmd.getTurnId().isBlank()
+                        ? c.turnId : c.cmd.getTurnId());
         Map<String, Object> tokens = turnUsage.usageOf(c.session, c.historyBefore, c.pool, c.contextWindow);
         AgentxEmitUtil.closeThinkingFrame(c.channel, c.recording);
         tokens.put("thinkingChars", c.recording.thinking.length());

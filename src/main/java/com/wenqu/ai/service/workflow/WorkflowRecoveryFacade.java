@@ -15,12 +15,12 @@ final class WorkflowRecoveryFacade {
     private final WorkflowRecoveryService service = new WorkflowRecoveryService();
     private final WorkflowRecoveryService.Host host;
 
-    WorkflowRecoveryFacade(ToolApprovalMapper toolApprovalMapper, WorkflowRunReadService runReadService,
-                           WorkflowRunAssembler assembler, WorkflowRunSettler settler,
-                           WorkflowRunStreamService stream, WorkflowEngine engine,
-                           WorkflowGraphRunner graphRunner) {
-        this.host = new WorkflowRecoveryHost(toolApprovalMapper, runReadService, assembler, settler,
-                stream, engine, graphRunner);
+    WorkflowRecoveryFacade(ToolApprovalMapper toolApprovalMapper, WorkflowApprovalAdapter approvalAdapter,
+                           WorkflowRunReadService runReadService, WorkflowRunAssembler assembler,
+                           WorkflowRunSettler settler, WorkflowRunStreamService stream,
+                           WorkflowEngine engine, WorkflowGraphRunner graphRunner) {
+        this.host = new WorkflowRecoveryHost(toolApprovalMapper, approvalAdapter, runReadService, assembler,
+                settler, stream, engine, graphRunner);
     }
 
     /** 审批裁决并恢复续跑（挂起-快照-短路重放，语义见 {@link WorkflowRecoveryService#approve}）。 */

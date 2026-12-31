@@ -20,7 +20,6 @@ import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.service.chat.SessionLiveHub;
-import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.vo.hitl.HitlApprovalRecordVo;
 import com.wenqu.ai.vo.hitl.HitlAskCardVo;
@@ -44,18 +43,15 @@ public class HitlCardStore {
 
     private final ToolApprovalMapper toolApprovalMapper;
     private final ToolRegistry toolRegistry;
-    private final HitlTimeouts timeouts;
     private final SessionLiveHub sessionLiveHub;
     private final SessionService sessionService;
 
-    public HitlCardStore(ConfigService configService,
-                         ToolApprovalMapper toolApprovalMapper,
+    public HitlCardStore(ToolApprovalMapper toolApprovalMapper,
                          ToolRegistry toolRegistry,
                          SessionLiveHub sessionLiveHub,
                          SessionService sessionService) {
         this.toolApprovalMapper = toolApprovalMapper;
         this.toolRegistry = toolRegistry;
-        this.timeouts = new HitlTimeouts(configService);
         this.sessionLiveHub = sessionLiveHub;
         this.sessionService = sessionService;
     }
@@ -86,6 +82,9 @@ public class HitlCardStore {
             ToolApproval rec = new ToolApproval();
             rec.setId(p.id());
             rec.setSessionId(p.sessionId());
+            rec.setOwnerType("run");
+            rec.setOwnerId(p.turnId());
+            rec.setRunId(p.turnId());
             rec.setUserId(p.userId());
             rec.setTurnId(p.turnId());
             rec.setParentSessionId(p.parentSessionId());
@@ -187,6 +186,79 @@ public class HitlCardStore {
     /** 迟到作答：把 {@code CONTINUED} 那张卡收尾（答案只入审计，模型侧由客户端作为用户消息送出）。 */
     public boolean closeContinued(String id, String answersJson) {
         return transition(id, "CONTINUED", "ANSWERED", answersJson);
+    }
+
+    /**
+     * 这条会话（含归集到它的子分支卡）是否还有 PENDING 待办。
+     * <p>挂起期间会话轮锁已归还线程池，靠它挡住同会话的新消息与会话恢复竞态。
+     */
+    public boolean hasPendingForSession(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return false;
+        }
+        try {
+            return toolApprovalMapper.selectCount(new LambdaQueryWrapper<ToolApproval>()
+                    .eq(ToolApproval::getStatus, "PENDING")
+                    .and(w -> w.eq(ToolApproval::getSessionId, sessionId)
+                            .or().eq(ToolApproval::getParentSessionId, sessionId))) > 0;
+        } catch (Exception e) {
+            log.warn("[HITL] 查询会话待办失败（按有处理，保守拒绝新消息）session={}: {}", sessionId, e.getMessage());
+            return true;
+        }
+    }
+
+    /** 停止挂起中的轮：把该会话仍 PENDING 的卡统一收成终态（只动仍 PENDING 的行）。 */
+    public int markPendingForSession(String sessionId, String status) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return 0;
+        }
+        try {
+            return toolApprovalMapper.update(null, new LambdaUpdateWrapper<ToolApproval>()
+                    .eq(ToolApproval::getStatus, "PENDING")
+                    .and(w -> w.eq(ToolApproval::getSessionId, sessionId)
+                            .or().eq(ToolApproval::getParentSessionId, sessionId))
+                    .set(ToolApproval::getStatus, status)
+                    .set(ToolApproval::getResolvedAt, LocalDateTime.now()));
+        } catch (Exception e) {
+            log.warn("[HITL] 会话待办收口失败 session={} status={}: {}", sessionId, status, e.getMessage());
+            return 0;
+        }
+    }
+
+    /** 冷态停止（上下文已卸载/重启后无线索）：按归属确认本人仍有待办，避免越权停别人的会话。 */
+    public boolean hasPendingForUser(String sessionId, String userId) {
+        if (sessionId == null || sessionId.isBlank() || userId == null || userId.isBlank()) {
+            return false;
+        }
+        try {
+            return toolApprovalMapper.selectCount(new LambdaQueryWrapper<ToolApproval>()
+                    .eq(ToolApproval::getStatus, "PENDING")
+                    .eq(ToolApproval::getUserId, userId)
+                    .and(w -> w.eq(ToolApproval::getSessionId, sessionId)
+                            .or().eq(ToolApproval::getParentSessionId, sessionId))) > 0;
+        } catch (Exception e) {
+            log.warn("[HITL] 查询本人会话待办失败 session={}: {}", sessionId, e.getMessage());
+            return false;
+        }
+    }
+
+    /** 冷态停止：只收本人该会话下的 PENDING 待办。 */
+    public int markPendingForUser(String sessionId, String userId, String status) {
+        if (sessionId == null || sessionId.isBlank() || userId == null || userId.isBlank()) {
+            return 0;
+        }
+        try {
+            return toolApprovalMapper.update(null, new LambdaUpdateWrapper<ToolApproval>()
+                    .eq(ToolApproval::getStatus, "PENDING")
+                    .eq(ToolApproval::getUserId, userId)
+                    .and(w -> w.eq(ToolApproval::getSessionId, sessionId)
+                            .or().eq(ToolApproval::getParentSessionId, sessionId))
+                    .set(ToolApproval::getStatus, status)
+                    .set(ToolApproval::getResolvedAt, LocalDateTime.now()));
+        } catch (Exception e) {
+            log.warn("[HITL] 冷态停止收口失败 session={} status={}: {}", sessionId, status, e.getMessage());
+            return 0;
+        }
     }
 
     /**
@@ -337,38 +409,9 @@ public class HitlCardStore {
         }
     }
 
-    /**
-     * 这条会话还挂着的交互里，最长的一档还剩多少毫秒（0=没有）。分支轮超时判断用。
-     */
+    /** 会话待交互（人在回路等待不设时限，历史剩余预算口径已退役）。 */
     public long pendingInteractionRemainingMs(String sessionId, String uid) {
-        if (sessionId == null || sessionId.isBlank()) {
-            return 0L;
-        }
-        long now = System.currentTimeMillis();
-        long max = 0L;
-        try {
-            LambdaQueryWrapper<ToolApproval> q = new LambdaQueryWrapper<ToolApproval>()
-                    .eq(ToolApproval::getSessionId, sessionId)
-                    .eq(ToolApproval::getStatus, "PENDING");
-            if (uid != null && !uid.isBlank()) {
-                q.eq(ToolApproval::getUserId, uid);
-            }
-            for (ToolApproval rec : toolApprovalMapper.selectList(q)) {
-                long window = switch (rec.getToolName() == null ? "" : rec.getToolName()) {
-                    case TOOL_ASK -> timeouts.askTimeoutMs();
-                    case TOOL_PLAN -> timeouts.planTimeoutMs();
-                    default -> timeouts.approvalTimeoutMs();
-                };
-                long created = createdMs(rec);
-                long remain = created > 0 ? Math.max(0L, created + window - now) : window;
-                if (remain > max) {
-                    max = remain;
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[TOOL] 查询会话待交互剩余预算失败 session={}: {}", sessionId, e.getMessage());
-        }
-        return max;
+        return 0L;
     }
 
     // ==================== 查询：恢复列表（live 由调用方按框架句柄判定） ====================
@@ -384,7 +427,6 @@ public class HitlCardStore {
         if (sessionId == null || sessionId.isBlank() || uid == null || uid.isBlank()) {
             return out;
         }
-        long window = timeouts.approvalTimeoutMs();
         try {
             List<ToolApproval> rows = toolApprovalMapper.selectList(
                     new LambdaQueryWrapper<ToolApproval>()
@@ -396,7 +438,7 @@ public class HitlCardStore {
                             .notIn(ToolApproval::getToolName, TOOL_ASK, TOOL_PLAN)
                             .orderByAsc(ToolApproval::getCreatedAt));
             for (ToolApproval rec : rows) {
-                HitlToolApprovalVo row = pendingApprovalRow(rec, window, isLive);
+                HitlToolApprovalVo row = pendingApprovalRow(rec, isLive);
                 if (row != null) {
                     out.add(row);
                 }
@@ -410,13 +452,8 @@ public class HitlCardStore {
         return out;
     }
 
-    private HitlToolApprovalVo pendingApprovalRow(ToolApproval rec, long window, Predicate<String> isLive) {
+    private HitlToolApprovalVo pendingApprovalRow(ToolApproval rec, Predicate<String> isLive) {
         long createdMs = createdMs(rec);
-        // 审批窗口只有 120s（比提问/计划短得多）：过期就别再重建一张点了没反应的卡
-        long remaining = createdMs > 0 ? Math.max(0L, createdMs + window - System.currentTimeMillis()) : window;
-        if (remaining <= 0) {
-            return null;
-        }
         // request_args 可能是「args + 为什么问」的包装，两种形状都认
         String[] parts = splitApprovalRequestArgs(rec.getRequestArgs());
         // 展示名与实时审批卡同源（注册中心）
@@ -434,8 +471,6 @@ public class HitlCardStore {
                 display.get("hint") == null ? null : String.valueOf(display.get("hint")),
                 parts[0],
                 parts[1].isBlank() ? null : parts[1],
-                window,
-                remaining,
                 createdMs,
                 isLive.test(rec.getId()));
     }
@@ -448,7 +483,6 @@ public class HitlCardStore {
         if (sessionId == null || sessionId.isBlank()) {
             return out;
         }
-        long window = timeouts.askTimeoutMs();
         try {
             LambdaQueryWrapper<ToolApproval> q = new LambdaQueryWrapper<ToolApproval>()
                     .eq(ToolApproval::getSessionId, sessionId)
@@ -460,7 +494,7 @@ public class HitlCardStore {
                 q.eq(ToolApproval::getUserId, uid);
             }
             for (ToolApproval rec : toolApprovalMapper.selectList(q)) {
-                HitlAskCardVo card = pendingAskCard(rec, window, isLive);
+                HitlAskCardVo card = pendingAskCard(rec, isLive);
                 if (card != null) {
                     out.add(card);
                 }
@@ -474,25 +508,19 @@ public class HitlCardStore {
         return out;
     }
 
-    private HitlAskCardVo pendingAskCard(ToolApproval rec, long window, Predicate<String> isLive) {
+    private HitlAskCardVo pendingAskCard(ToolApproval rec, Predicate<String> isLive) {
         List<HitlAskCards.QItem> qs = HitlAskCards.parseQuestions(rec.getRequestArgs());
         if (qs.isEmpty()) {
             return null;
         }
-        boolean continued = "CONTINUED".equals(rec.getStatus());
         long createdMs = createdMs(rec);
-        long remaining = continued ? 0L
-                : (createdMs > 0 ? Math.max(0L, createdMs + window - System.currentTimeMillis()) : window);
+        boolean continued = "CONTINUED".equals(rec.getStatus());
         return new HitlAskCardVo(
                 rec.getId(),
                 // 归属轮次：恢复出来的卡片要挂回它自己那一轮的气泡（NULL=补列前的存量）
                 rec.getTurnId() == null ? "" : rec.getTurnId(),
                 HitlAskCards.questionsPayload(qs),
-                window,
-                remaining,
                 createdMs,
-                // 已过期但还没被超时路径收尾：不再当作可答卡片重建
-                !continued && remaining <= 0,
                 continued,
                 // CONTINUED 卡答了照样有人接：答案作为一条用户消息 steer 进会话
                 continued || isLive.test(rec.getId()));
@@ -507,7 +535,6 @@ public class HitlCardStore {
         if (sessionId == null || sessionId.isBlank()) {
             return out;
         }
-        long window = timeouts.planTimeoutMs();
         try {
             List<ToolApproval> rows = loadPlanRows(sessionId, uid);
             if (rows.isEmpty()) {
@@ -523,10 +550,6 @@ public class HitlCardStore {
                 return out;
             }
             long createdMs = createdMs(last);
-            long remaining = createdMs > 0 ? Math.max(0L, createdMs + window - System.currentTimeMillis()) : window;
-            if (remaining <= 0) {
-                return out;
-            }
             List<HitlPlanVersionVo> versions = buildPlanVersions(chain);
             if (versions.isEmpty()) {
                 return out;
@@ -542,10 +565,7 @@ public class HitlCardStore {
                     lineage.baseDone,
                     lineage.baseTotal,
                     lineage.baseFailed,
-                    window,
-                    remaining,
                     createdMs,
-                    false,
                     isLive.test(last.getId())));
         } catch (Exception e) {
             log.warn("[PLAN] 待批准计划查询失败 session={}: {}", sessionId, e.getMessage());
@@ -609,44 +629,7 @@ public class HitlCardStore {
         return lineage;
     }
 
-    // ==================== 清理 ====================
-
-    /**
-     * 启动期清理遗留 PENDING（进程重启后若框架也没接回，DB 中超时未裁决的记录置 TIMEOUT）。
-     * <p><b>必须按卡种分窗口</b>：三张卡的等待预算差 5 倍（工具审批 120s，提问卡与计划卡各 10 分钟）。
-     */
-    public void purgeStaleApprovals() {
-        try {
-            long askSec = timeouts.askTimeoutMs() / 1000 + 5;
-            long planSec = timeouts.planTimeoutMs() / 1000 + 5;
-            long approvalSec = timeouts.approvalTimeoutMs() / 1000 + 5;
-            purgeStale(TOOL_ASK, askSec);
-            purgeStale(TOOL_PLAN, planSec);
-            // 工具审批卡：明确排除上面两类，它们各有自己的窗口
-            purgeStale(null, approvalSec);
-        } catch (Exception e) {
-            log.warn("[TOOL] 遗留审批清理失败（可忽略，下次启动重试）: {}", e.getMessage());
-        }
-    }
-
-    private void purgeStale(String toolName, long windowSec) {
-        try {
-            LambdaUpdateWrapper<ToolApproval> q = new LambdaUpdateWrapper<ToolApproval>()
-                    .eq(ToolApproval::getStatus, "PENDING")
-                    .lt(ToolApproval::getCreatedAt, LocalDateTime.now().minusSeconds(windowSec))
-                    .set(ToolApproval::getStatus, "TIMEOUT")
-                    .set(ToolApproval::getResolvedAt, LocalDateTime.now());
-            if (toolName == null) {
-                q.notIn(ToolApproval::getToolName, TOOL_ASK, TOOL_PLAN);
-            } else {
-                q.eq(ToolApproval::getToolName, toolName);
-            }
-            toolApprovalMapper.update(null, q);
-        } catch (Exception e) {
-            log.warn("[TOOL] 遗留审批清理失败（可忽略，下次启动重试） card={}: {}", toolName, e.getMessage());
-        }
-    }
-
+    /** 卡片创建时刻（毫秒）；批次 2 清掉超时字段前供剩余时间展示换算用。 */
     private static long createdMs(ToolApproval rec) {
         return rec.getCreatedAt() == null ? 0L
                 : rec.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();

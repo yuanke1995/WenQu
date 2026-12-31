@@ -213,7 +213,7 @@ public class WorkflowController {
         return webService.runDetail(id, runId);
     }
 
-    @Operation(summary = "人工审核：待审批信息", description = "run 处于 waiting_approval 时返回审批卡内容（prompt/超时/挂起时刻）；无待审批返回 null")
+    @Operation(summary = "人工审核：待审批信息", description = "run 处于 waiting_approval 时返回审批卡内容（prompt/挂起时刻）；无待审批返回 null")
     @Permission("workflow:approve")
     @GetMapping("/{id}/run/{runId}/approval")
     public ResultJson<WorkflowApprovalVo> pendingApproval(@PathVariable("id") String id,

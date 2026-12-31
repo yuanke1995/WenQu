@@ -17,7 +17,7 @@ class ConfigSchemaRelaxTest {
     @Test
     @DisplayName("放宽后的 0/false 默认值通过保存校验（min 已同步降到 0）")
     void relaxedDefaultsPassValidate() {
-        assertThat(schema.validate("chat.sseTimeoutMs", "0")).isNull();
+        assertThat(schema.validate("chat.sseTimeoutMs", "0")).as("等待超时键已退役").isNotNull();
         assertThat(schema.validate("ratelimit.enabled", "false")).isNull();
     }
 

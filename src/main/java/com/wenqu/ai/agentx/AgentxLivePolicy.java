@@ -47,23 +47,47 @@ class AgentxLivePolicy {
                 return null;
             }
             ExecutionPolicy before = turn.policy();
-            ExecutionPolicy now = policyService.policyFor(cmd);
-            if (now == null || now.equals(before)) {
-                return before;
+            AutoCloseable identity = restoreIdentity(turn);
+            try {
+                ExecutionPolicy now = policyService.policyFor(cmd);
+                if (now == null || now.equals(before)) {
+                    return before;
+                }
+                if (!slot.switchPolicy(turn.turnId(), now)) {
+                    return before;
+                }
+                log.info("[PERM] 工具裁决前发现档位已切换 session={} turn={} {} → {}",
+                        cmd.getSessionId(), turn.turnId(),
+                        before == null ? "null" : before.describe(), now.describe());
+                if (!syncDerived(cmd, slot, now)) {
+                    slot.switchPolicy(turn.turnId(), before);
+                    log.warn("[PERM] 派生状态（含临时 PermissionEngine 反射补丁）同步失败，本轮沿用旧档位 session={}",
+                            cmd.getSessionId());
+                    return before;
+                }
+                return now;
+            } finally {
+                closeIdentity(identity);
             }
-            if (!slot.switchPolicy(turn.turnId(), now)) {
-                return before;
-            }
-            log.info("[PERM] 工具裁决前发现档位已切换 session={} turn={} {} → {}",
-                    cmd.getSessionId(), turn.turnId(),
-                    before == null ? "null" : before.describe(), now.describe());
-            if (!syncDerived(cmd, slot, now)) {
-                slot.switchPolicy(turn.turnId(), before);
-                log.warn("[PERM] 派生状态（含临时 PermissionEngine 反射补丁）同步失败，本轮沿用旧档位 session={}",
-                        cmd.getSessionId());
-                return before;
-            }
-            return now;
+        }
+    }
+
+    /** 工具裁决在框架弹性线程上跑：还原本轮身份，避免 resolveForTurn 读不到可读智能体而把审批档回落 ask。 */
+    private static AutoCloseable restoreIdentity(AgentxTurnSlot.Turn turn) {
+        if (turn == null || turn.hooks() == null || turn.hooks().identity() == null) {
+            return null;
+        }
+        return com.wenqu.ai.util.RequestUser.restore(turn.hooks().identity());
+    }
+
+    private static void closeIdentity(AutoCloseable identity) {
+        if (identity == null) {
+            return;
+        }
+        try {
+            identity.close();
+        } catch (Exception ignored) {
+            com.wenqu.ai.util.RequestUser.clear();
         }
     }
 

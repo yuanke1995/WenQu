@@ -27,6 +27,15 @@ public class ToolApproval {
     /** 归属会话 */
     private String sessionId;
 
+    /** 待办归属类型：run（默认）或 workflow_run */
+    private String ownerType;
+
+    /** 待办归属 ID：runId 或 workflowRunId */
+    private String ownerId;
+
+    /** 归属 Run（兼容读写） */
+    private String runId;
+
     /** 发起该轮问答的用户（仅本人可裁决） */
     private String userId;
 

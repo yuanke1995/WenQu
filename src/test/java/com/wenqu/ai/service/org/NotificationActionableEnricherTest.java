@@ -14,28 +14,21 @@ import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.mapper.WorkflowRunMapper;
 import com.wenqu.ai.model.Notification;
 import com.wenqu.ai.model.ToolApproval;
-import com.wenqu.ai.service.config.ConfigService;
 
-/** 待处理通知的实时状态补全：超时窗口已过的审批不能再显示「去处理」。 */
+/** 待处理通知的实时状态补全：人在回路等待不设时限，只看底层是否仍是 PENDING。 */
 class NotificationActionableEnricherTest {
-
-    private static final long APPROVAL_WINDOW = 300_000L;
 
     private final NotificationMapper notificationMapper = mock(NotificationMapper.class);
     private final ToolApprovalMapper toolApprovalMapper = mock(ToolApprovalMapper.class);
-    private final ConfigService configService = mock(ConfigService.class);
 
     private NotificationActionableEnricher enricher() {
-        when(configService.getLong("chat.approvalTimeoutMs")).thenReturn(APPROVAL_WINDOW);
-        when(configService.getLong("chat.askTimeoutMs")).thenReturn(600_000L);
-        when(configService.getLong("chat.planTimeoutMs")).thenReturn(600_000L);
         return new NotificationActionableEnricher(notificationMapper, toolApprovalMapper,
-                mock(WorkflowRunMapper.class), mock(TenantRequestMapper.class), configService);
+                mock(WorkflowRunMapper.class), mock(TenantRequestMapper.class));
     }
 
     @Test
-    @DisplayName("审批仍在窗口内：通知可处理")
-    void pendingApprovalWithinWindowIsActionable() {
+    @DisplayName("审批仍是 PENDING：通知可处理")
+    void pendingApprovalIsActionable() {
         Notification n = toolApprovalNotification("a-fresh");
         ToolApproval a = approval("a-fresh", "PENDING", LocalDateTime.now());
         when(toolApprovalMapper.selectBatchIds(anyCollection())).thenReturn(List.of(a));
@@ -47,18 +40,16 @@ class NotificationActionableEnricherTest {
     }
 
     @Test
-    @DisplayName("审批已过等待窗口但状态仍是 PENDING：通知也不能再给「去处理」")
-    void expiredPendingApprovalIsNotActionable() {
-        Notification n = toolApprovalNotification("a-expired");
-        ToolApproval a = approval("a-expired", "PENDING",
-                LocalDateTime.now().minusSeconds(APPROVAL_WINDOW / 1000 + 60));
+    @DisplayName("审批挂起很久仍 PENDING：等待不设时限，仍可处理")
+    void longPendingApprovalIsStillActionable() {
+        Notification n = toolApprovalNotification("a-old");
+        ToolApproval a = approval("a-old", "PENDING", LocalDateTime.now().minusDays(2));
         when(toolApprovalMapper.selectBatchIds(anyCollection())).thenReturn(List.of(a));
 
         enricher().enrich(List.of(n));
 
-        assertThat(n.getActionable()).isFalse();
-        assertThat(n.getReadFlag()).isEqualTo(1);
-        assertThat(n.getReadTime()).isNotNull();
+        assertThat(n.getActionable()).isTrue();
+        assertThat(n.getReadFlag()).isZero();
     }
 
     @Test
@@ -74,10 +65,10 @@ class NotificationActionableEnricherTest {
     }
 
     @Test
-    @DisplayName("askUser 提问卡沿用自己更长的等待窗口（不是审批的 5 分钟）")
-    void askUsesItsOwnLongerWindow() {
+    @DisplayName("askUser 提问卡同样只看 PENDING")
+    void askCardPendingIsActionable() {
         Notification n = notification(Notification.TYPE_TOOL_ASK, "a-ask");
-        ToolApproval a = approval("a-ask", "PENDING", LocalDateTime.now().minusMinutes(8));
+        ToolApproval a = approval("a-ask", "PENDING", LocalDateTime.now().minusHours(8));
         a.setToolName("askUser");
         when(toolApprovalMapper.selectBatchIds(anyCollection())).thenReturn(List.of(a));
 

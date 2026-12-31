@@ -30,7 +30,7 @@ public class ChatTurnModelResolver {
     }
 
     /** 解析本轮生效模型与需对用户交代的文案。 */
-    ChatService.TurnModel resolve(ChatCommand cmd) {
+    public ChatService.TurnModel resolve(ChatCommand cmd) {
         String uid = cmd.getUserId();
         User prefUser = identityLoader.loadPrefUser(uid);
         // 归属这条判据只在「问的就是请求者自己能不能用这个供应商」时才成立：游客对话用的是分享主登记的

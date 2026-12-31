@@ -101,20 +101,26 @@ public final class AgentxTextUtil {
         return cmd != null && cmd.getMemberSessionId() != null && !cmd.getMemberSessionId().isBlank();
     }
 
-    /** 本轮是否有可直接应答的用户交互通道（guest/API Key/团队成员轮都没有）。 */
+    /** 本轮是否有可直接应答的用户交互通道（guest/团队成员轮没有；OpenRun v1 通过审批接口可交互）。 */
     public static boolean canInteract(com.wenqu.ai.agent.chat.ChatCommand cmd) {
-        return cmd != null && !cmd.isGuestMode() && !cmd.isApiKey() && interactiveTurn(cmd);
+        if (cmd == null || cmd.isGuestMode()){ return false; }
+        if (TurnSource.OPENRUN.equalsIgnoreCase(cmd.getSource())) {
+            return interactiveTurn(cmd);
+        }
+        return !cmd.isApiKey() && interactiveTurn(cmd);
     }
 
     /**
-     * 本轮的「有可见交互」判定：空来源/用户/根团队轮为真；定时任务/工作流/评测/API Key/团队成员轮为 headless。
-     * 团队成员只能通过任务结果/消息把需要人判断的事交给 lead，不直接向用户提问或弹审批/计划卡（对齐 ZCode）。
+     * 本轮的「有可见交互」判定：空来源/用户/根团队轮/OpenRun 为真；定时任务/工作流/评测/团队成员轮为 headless。
+     * OpenRun 有独立的审批接口（POST /v1/runs/{id}/approvals）与 approval.required 事件，故按可交互处理；
+     * 普通 API Key 直连调用仍为 headless。
      */
     public static boolean interactiveTurn(com.wenqu.ai.agent.chat.ChatCommand cmd) {
         if (memberTurn(cmd)){ return false; }
         String src = cmd == null ? null : cmd.getSource();
         return src == null || src.isBlank()
                 || TurnSource.USER.equalsIgnoreCase(src)
-                || TurnSource.TEAM.equalsIgnoreCase(src);
+                || TurnSource.TEAM.equalsIgnoreCase(src)
+                || TurnSource.OPENRUN.equalsIgnoreCase(src);
     }
 }

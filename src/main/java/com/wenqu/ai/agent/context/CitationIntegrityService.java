@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.stereotype.Service;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.agent.chat.CitationConvention;
 import com.wenqu.ai.service.model.ModelRegistryService;
 import com.wenqu.ai.thread.ThreadPoolManager;
@@ -83,11 +83,11 @@ public class CitationIntegrityService {
     private static final long JUDGE_TIMEOUT_MS = 15_000L;
 
     private final ChatClient chatClient;
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     private final ModelRegistryService modelRegistry;
 
     public CitationIntegrityService(ChatClient chatClient,
-                                    ChatRunRuntime runtime,
+                                    RunLiveControl runtime,
                                     ModelRegistryService modelRegistry) {
         this.chatClient = chatClient;
         this.runtime = runtime;

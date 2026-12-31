@@ -3,7 +3,7 @@ package com.wenqu.ai.service.mcp;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.function.ServerRequest;
 import org.springframework.web.servlet.function.ServerResponse;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.mapper.McpCallLogMapper;
 import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.mapper.UserMapper;
@@ -68,7 +68,7 @@ public class McpServerService {
     private final SessionService sessionService;
     private final ChatService chatService;
     /** 超时要把那一轮真的叫停（见 {@link McpPlatformAsk} 与 {@link McpAgentAsk} 的超时分支） */
-    private final ChatRunRuntime runRuntime;
+    private final RunLiveControl runRuntime;
     private final RateLimitService rateLimitService;
     private final ModelRegistryService modelRegistryService;
     private final ConfigService configService;
@@ -83,7 +83,7 @@ public class McpServerService {
     private final UserRoleService userRoleService;
 
     public McpServerService(AgentShareService agentShareService, SessionService sessionService,
-                            ChatService chatService, ChatRunRuntime runRuntime,
+                            ChatService chatService, RunLiveControl runRuntime,
                             RateLimitService rateLimitService,
                             ModelRegistryService modelRegistryService, ConfigService configService,
                             ApiKeyService apiKeyService, UserMapper userMapper,
@@ -150,7 +150,7 @@ public class McpServerService {
         return chatService;
     }
 
-    ChatRunRuntime runRuntime() {
+    RunLiveControl runRuntime() {
         return runRuntime;
     }
 

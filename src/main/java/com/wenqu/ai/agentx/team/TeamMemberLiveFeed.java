@@ -32,7 +32,7 @@ import lombok.extern.slf4j.Slf4j;
  * </ul>
  *
  * <h2>为什么需要这一层</h2>
- * 主问答的直播靠两条东西：本轮那条 {@code SseEmitter}（观众在场时直接写）和 {@code ChatRunBus}
+ * 主问答的直播靠两条东西：本轮那条 {@code SseEmitter}（观众在场时直接写）和 运行直播通道
  * （断线/换设备的观众接回来）。成员轮两条都缺：它由框架的唤醒回调在无请求线程上起跑，
  * 用的是一次性的 {@code CollectingSseEmitter}——事件写进去就丢了，不落总线（总线只接真实响应），
  * 于是成员会话页只能等整轮跑完读历史，看到的是「一次性蹦出来的结果」。
@@ -116,7 +116,7 @@ public class TeamMemberLiveFeed {
     /**
      * 逐帧旁听口：key=会话 id，value=关心这一场的订阅者。
      * <p>与 SSE 观众不同，它是<b>进程内回调</b>——给「父轮要拿子轮正文」这类同进程消费方用。
-     * 为什么不复用 {@code ChatRunBus.tap}：那条路只在总线登记的轮上推送，而子轮/成员轮的出口是
+     * 为什么不复用 运行总线 tap：那条路只在总线登记的轮上推送，而子轮/成员轮的出口是
      * 收集型通道，压根不在总线上，tap 一帧都收不到（线上实测：12 个 subagent_step 全是 tool_status，
      * 正文 token 为 0）。直播台本来就是这些轮的帧汇聚点，从这里分出去才是对的。
      */
@@ -256,7 +256,7 @@ public class TeamMemberLiveFeed {
         List<Frame> replay;
         boolean finished;
         // 先登记再发快照：两步之间产生的帧会同时出现在积压里与实时推送上，前端按 seq 去重
-        // （与 ChatRunBus 同一套去重口径）
+        // （与主通道同一套去重口径）
         synchronized (f) {
             f.viewers.add(new Viewer(emitter, null));
             replay = new ArrayList<>(f.backlog);

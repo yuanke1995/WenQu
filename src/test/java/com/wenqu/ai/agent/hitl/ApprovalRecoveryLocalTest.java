@@ -19,7 +19,6 @@ import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.wenqu.ai.agent.tool.ToolRegistry;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.ToolApproval;
-import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.vo.hitl.HitlToolApprovalVo;
 
 /**
@@ -56,7 +55,7 @@ class ApprovalRecoveryLocalTest {
             insertApproval(mapper, "ap-2");
 
             HitlCardStore store = new HitlCardStore(
-                    mock(ConfigService.class), mapper, mock(ToolRegistry.class), null, null);
+                    mapper, mock(ToolRegistry.class), null, null);
 
             assertThat(store.getApproval("ap-1", "u1")).isNotNull();
             assertThat(store.getApproval("ap-1", "other")).as("非本人不可见").isNull();
@@ -65,7 +64,6 @@ class ApprovalRecoveryLocalTest {
             assertThat(live).hasSize(2);
             assertThat(live.get(0).approvalId()).isEqualTo("ap-1");
             assertThat(live.get(0).live()).as("框架句柄在则 live").isTrue();
-            assertThat(live.get(0).remainingMs()).isPositive();
 
             List<HitlToolApprovalVo> dead = store.listPendingApprovals("s1", "u1", id -> false);
             assertThat(dead).hasSize(2).allSatisfy(v -> assertThat(v.live()).isFalse());

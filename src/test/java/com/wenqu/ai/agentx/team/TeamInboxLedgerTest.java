@@ -17,7 +17,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.mapper.TeamInboxItemMapper;
 import com.wenqu.ai.model.TeamInboxItem;
 import com.wenqu.ai.service.chat.SessionLiveHub;
@@ -30,7 +30,7 @@ class TeamInboxLedgerTest {
 
     private TeamInboxItemMapper mapper;
     private WenquRedisMessageBus bus;
-    private ChatRunRuntime runtime;
+    private RunLiveControl runtime;
     private SessionLiveHub liveHub;
     private TeamInboxLedger ledger;
 
@@ -38,7 +38,7 @@ class TeamInboxLedgerTest {
     void setUp() {
         mapper = mock(TeamInboxItemMapper.class);
         bus = mock(WenquRedisMessageBus.class);
-        runtime = mock(ChatRunRuntime.class);
+        runtime = mock(RunLiveControl.class);
         liveHub = mock(SessionLiveHub.class);
         when(bus.inboxPush(anyString(), any())).thenReturn(Mono.empty());
         ledger = new TeamInboxLedger(mapper, bus, runtime, liveHub);

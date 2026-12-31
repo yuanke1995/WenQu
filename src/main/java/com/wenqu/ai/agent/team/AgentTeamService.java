@@ -5,12 +5,12 @@ import java.util.Comparator;
 import java.util.List;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.agentx.FrameworkSessions;
 import com.wenqu.ai.agentx.team.TeamWakeCoordinator;
 import com.wenqu.ai.model.Session;
-import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.run.RunLiveEventPublisher;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.chat.SessionLiveHub;
 import lombok.extern.slf4j.Slf4j;
@@ -39,15 +39,15 @@ public class AgentTeamService {
 
     private final SessionService sessionService;
     private final FrameworkSessions frameworkSessions;
-    private final ChatRunBus chatRunBus;
-    private final ChatRunRuntime chatRunRuntime;
+    private final RunLiveEventPublisher chatRunBus;
+    private final RunLiveControl chatRunRuntime;
     private final SessionLiveHub sessionLiveHub;
     private final TeamWakeCoordinator teamWakeCoordinator;
 
     public AgentTeamService(SessionService sessionService,
                             FrameworkSessions frameworkSessions,
-                            ChatRunBus chatRunBus,
-                            ChatRunRuntime chatRunRuntime,
+                            RunLiveEventPublisher chatRunBus,
+                            RunLiveControl chatRunRuntime,
                             SessionLiveHub sessionLiveHub,
                             @Lazy TeamWakeCoordinator teamWakeCoordinator) {
         this.sessionService = sessionService;

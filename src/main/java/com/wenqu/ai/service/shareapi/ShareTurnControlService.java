@@ -4,7 +4,7 @@ import java.util.List;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.agent.hitl.HitlCardService;
 import com.wenqu.ai.agent.hitl.HitlOutcome;
 import com.wenqu.ai.agent.hitl.PlanDecision;
@@ -29,7 +29,7 @@ public class ShareTurnControlService {
     private final RateLimitService rateLimitService;
     private final AgentShareService agentShareService;
     private final SessionService sessionService;
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     private final AuditService audit;
     private final HitlCardService cards;
 

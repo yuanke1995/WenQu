@@ -4,9 +4,10 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.agent.permission.ExecutionPolicy;
 import com.wenqu.ai.model.Agent;
+import com.wenqu.ai.run.RunExecutionRegistry;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.workspace.WorkspaceService;
 import com.wenqu.ai.service.config.ConfigService;
@@ -39,7 +40,7 @@ class WenquAgentxPolicyService {
     private final WorkspaceService projectService;
     private final ToolAssemblyService toolAssembly;
     private final ConfigService configService;
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     private final WorkflowToolService workflowToolService;
 
     /** 本轮的智能体行（无智能体绑定返回 null＝按平台默认档与使用者可见范围走）。 */
@@ -89,7 +90,7 @@ class WenquAgentxPolicyService {
         return a != null && Integer.valueOf(1).equals(a.getKnowledgeDisabled());
     }
 
-    public ChatRunRuntime runtime() {
+    public RunLiveControl runtime() {
         return runtime;
     }
 
@@ -179,13 +180,8 @@ class WenquAgentxPolicyService {
         return toolAssembly.maxToolSteps(agentOf(cmd), cmd.getSubagentDepth());
     }
 
-    /** 审批等待上限（审批卡挂起多久算超时）。 */
-    long approvalTimeoutMs() {
-        return configService.getInt("chat.approvalTimeoutMs", 600000);
-    }
-
     public boolean stopRequested(ChatCommand cmd) {
-        return runtime.turnStopRequested(cmd.getSessionId());
+        return RunExecutionRegistry.stopRequested(cmd.getSessionId());
     }
 
     /**

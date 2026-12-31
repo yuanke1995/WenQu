@@ -13,5 +13,11 @@ public interface ChatEngine {
 
     String name();
 
-    void chat(ChatCommand cmd, RunChannel channel);
+    /** 一轮的执行结局：正常收尾 / 因人在回路待办挂起（线程已归还，等裁决或停止唤醒）。 */
+    enum Outcome {
+        FINISHED,
+        SUSPENDED
+    }
+
+    Outcome chat(ChatCommand cmd, RunChannel channel);
 }

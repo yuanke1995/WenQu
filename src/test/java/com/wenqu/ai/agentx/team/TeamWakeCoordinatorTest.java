@@ -10,7 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.model.Session;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.user.UserIdentityService;
@@ -20,7 +20,7 @@ class TeamWakeCoordinatorTest {
 
     private TeamInboxLedger ledger;
     private SessionService sessionService;
-    private ChatRunRuntime runtime;
+    private RunLiveControl runtime;
     private TeamWakeService wakeService;
     private UserIdentityService userIdentityService;
     private TeamWakeCoordinator coordinator;
@@ -29,7 +29,7 @@ class TeamWakeCoordinatorTest {
     void setUp() {
         ledger = mock(TeamInboxLedger.class);
         sessionService = mock(SessionService.class);
-        runtime = mock(ChatRunRuntime.class);
+        runtime = mock(RunLiveControl.class);
         wakeService = mock(TeamWakeService.class);
         userIdentityService = mock(UserIdentityService.class);
         coordinator = new TeamWakeCoordinator(ledger, sessionService, runtime, wakeService, userIdentityService);

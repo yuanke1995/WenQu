@@ -4,9 +4,9 @@ import org.springframework.stereotype.Component;
 import com.wenqu.ai.mapper.AiDocumentMapper;
 import com.wenqu.ai.mapper.KnowledgeMapper;
 import com.wenqu.ai.service.webhook.AgentWebhookService;
-import com.wenqu.ai.service.chat.ChatRunBus;
 import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.service.chat.ChatService;
+import com.wenqu.ai.service.chat.ChatTurnModelResolver;
 import com.wenqu.ai.service.goal.GoalService;
 import com.wenqu.ai.service.mcp.McpToolLabelService;
 import com.wenqu.ai.service.chat.TurnNotifyService;
@@ -24,13 +24,12 @@ public class AgentxEngineDepsC {
     private final GoalService goalService;
     private final TurnNotifyService turnNotify;
     private final AgentWebhookService agentWebhookService;
-    private final ChatRunBus chatRunBus;
     private final SessionLiveHub sessionLiveHub;
     private final McpToolLabelService mcpToolLabelService;
     private final JournalRotation journalRotation;
     private final KnowledgeMapper knowledgeMapper;
     private final AiDocumentMapper documentMapper;
-    private final ChatService chatService;
+    private final ChatTurnModelResolver modelResolver;
 
     public UsageLedgerService usageLedger() {
         return usageLedger;
@@ -46,10 +45,6 @@ public class AgentxEngineDepsC {
 
     public AgentWebhookService agentWebhookService() {
         return agentWebhookService;
-    }
-
-    public ChatRunBus chatRunBus() {
-        return chatRunBus;
     }
 
     public SessionLiveHub sessionLiveHub() {
@@ -72,7 +67,7 @@ public class AgentxEngineDepsC {
         return documentMapper;
     }
 
-    public ChatService chatService() {
-        return chatService;
+    public ChatService.TurnModel resolveTurnModel(com.wenqu.ai.agent.chat.ChatCommand cmd) {
+        return modelResolver.resolve(cmd);
     }
 }

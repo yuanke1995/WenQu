@@ -68,6 +68,8 @@ public class AgentxPendingAnnouncer {
         if (pending.isEmpty()){ return; }
         String sessionKey = sessions.key(cmd);
         sessions.notePending(sessionKey, pending);
+        // 子分支的卡：给父会话留一个进程内信号，父轮跟随循环据此挂起让出线程（不查库）
+        com.wenqu.ai.run.RunExecutionRegistry.markChildPending(cmd.getSessionId(), cmd.getParentSessionId());
         for (Map.Entry<String, SessionEvent> entry : pending.entrySet()) {
             if (!announced.add(entry.getKey())){ continue; }
             announceOne(new PendingCtx(entry, cmd, channel, sessionKey, turnId, recording));
@@ -127,9 +129,19 @@ public class AgentxPendingAnnouncer {
         String planText = PlanCopy.stripInternalPaths(rawPlan, planInternalRoots());
         planCard.put("planApprovalId", entry.getKey());
         planCard.put("plan", planText);
-        planCard.put("timeoutMs", configService.getInt("chat.planTimeoutMs", 3600000));
         // 血缘随 deep_plan_approval 一起下发：断线接流/换设备时没有原始 userMsg，只能靠帧自身带
         putPlanBase(planCard, cmd);
+        // 先落库再发帧：同一条待办被两个跟随者（或挂起唤醒后再次播报）各宣布一次时，靠插入结果去重
+        Map<String, Object> pendingArgs = new LinkedHashMap<>();
+        pendingArgs.put("plan", planText);
+        putPlanBase(pendingArgs, cmd);
+        boolean inserted = sessions.recordPending(new FrameworkSessions.PendingReq(cmd, sessionKey, turnId,
+                entry.getKey(), "planApproval", JSON.toJSONString(pendingArgs), null));
+        if (!inserted) {
+            log.info("[AGENTX] 计划卡已存在，跳过重复下发: session={} approval={}",
+                    cmd.getSessionId(), entry.getKey());
+            return;
+        }
         if (recording != null) {
             // 产出这一版的意见就是用户上一次「退回重出」提交的正文；首次计划没有意见
             String produceFeedback = sessions.peekPlanFeedback(sessionKey);
@@ -138,13 +150,7 @@ public class AgentxPendingAnnouncer {
             sessions.markPlanPending(sessionKey);
         }
         channel.emit(RunEventType.DEEP_PLAN_APPROVAL, JSON.toJSONString(planCard));
-        // 落同一张 c_ai_tool_approval（tool_name=planApproval）：不落刷新后取不回来，血缘也存进 request_args
-        Map<String, Object> pendingArgs = new LinkedHashMap<>();
-        pendingArgs.put("plan", planText);
-        putPlanBase(pendingArgs, cmd);
-        sessions.recordPending(new FrameworkSessions.PendingReq(cmd, sessionKey, turnId,
-                entry.getKey(), "planApproval", JSON.toJSONString(pendingArgs), null));
-        // 计划卡等人拍板是有时限的：屏幕外的人看不见那张卡，只能靠这一句把人叫回来
+        // 屏幕外的人看不见那张卡，只能靠这一句把人叫回来
         turnNotify.onPlanPending(cmd, entry.getKey());
     }
 
@@ -168,9 +174,14 @@ public class AgentxPendingAnnouncer {
         Map<String, Object> data = ctx.data();
         Object call = firstNonNull(data.get("call"), data);
         String askPayload = askCardBuilder.askCard(entry.getKey(), toolInputOf(call));
-        channel.emit(RunEventType.ASK_USER, askPayload);
-        sessions.recordPending(new FrameworkSessions.PendingReq(cmd, sessionKey, turnId,
+        boolean inserted = sessions.recordPending(new FrameworkSessions.PendingReq(cmd, sessionKey, turnId,
                 entry.getKey(), "askUser", askPayload, null));
+        if (!inserted) {
+            log.info("[AGENTX] 提问卡已存在，跳过重复下发: session={} ask={}",
+                    cmd.getSessionId(), entry.getKey());
+            return;
+        }
+        channel.emit(RunEventType.ASK_USER, askPayload);
         // 通知正文带第一题的题面：手机上「在等你回答」不说明在等什么，人得先点进来才知道
         turnNotify.onAskPending(cmd, entry.getKey(), firstAskText(toolInputOf(call)));
     }
@@ -187,7 +198,6 @@ public class AgentxPendingAnnouncer {
         approvalCard.put("approvalId", entry.getKey());
         approvalCard.put("tool", tool);
         approvalCard.put("args", args);
-        approvalCard.put("timeoutMs", configService.getInt("chat.approvalTimeoutMs", 600000));
         String reason = approvalReason(cmd, tool, firstNonNull(toolInputOf(data.get("call")),
                 firstNonNull(toolInputOf(data.get("toolUse")), toolInputOf(data))));
         if (!reason.isEmpty()){ approvalCard.put("reason", reason); }
@@ -196,7 +206,6 @@ public class AgentxPendingAnnouncer {
         if (!approvalCard.containsKey("hint")) {
             approvalCard.put("hint", "执行前请确认这一步");
         }
-        channel.emit(RunEventType.APPROVAL_REQUIRED, JSON.toJSONString(approvalCard));
         // 先落库、只有真的插入了才发帧：同一 approvalId 两个跟随者各宣布一次时靠返回值去重
         boolean inserted = sessions.recordPending(new FrameworkSessions.PendingReq(cmd, sessionKey, turnId,
                 entry.getKey(), tool, args, reason));
@@ -205,6 +214,7 @@ public class AgentxPendingAnnouncer {
                     cmd.getSessionId(), entry.getKey());
             return;
         }
+        channel.emit(RunEventType.APPROVAL_REQUIRED, JSON.toJSONString(approvalCard));
         turnNotify.onApprovalPending(cmd, entry.getKey(), str(approvalCard.get("label")));
     }
 

@@ -3,7 +3,7 @@ package com.wenqu.ai.service.mcp;
 import java.util.List;
 import java.util.Map;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.config.ConfigDefaults;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
@@ -98,8 +98,8 @@ final class McpAgentAsk {
         try {
             return runChat(ask, timeoutMs, sink);
         } finally {
-            // 收集型通道不触发 onCompletion，必须主动清登记，否则 ChatRunRuntime 的 ACTIVE_SSE 残留
-            ChatRunRuntime.forgetSseChannel(sink);
+            // 收集型通道不触发 onCompletion，必须主动清登记，否则 RunLiveControl 的 ACTIVE_SSE 残留
+            RunLiveControl.forgetSseChannel(sink);
         }
     }
 

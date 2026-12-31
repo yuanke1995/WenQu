@@ -46,8 +46,7 @@ public class SubAgentBranchRuntime {
     public static int spawnSyncTimeoutSeconds(ConfigService configService) {
         int configured = ConfigDefaults.AGENT_SPAWN_SYNC_TIMEOUT_SECONDS;
         if (configured > 0){ return Math.min(600, Math.max(30, configured)); }
-        long budget = Math.max((long) ConfigDefaults.AGENT_CONSULT_TIMEOUT_MS,
-                configService.getLong("chat.approvalTimeoutMs", 600_000L));
+        long budget = (long) ConfigDefaults.AGENT_CONSULT_TIMEOUT_MS;
         return (int) Math.min(600L, Math.max(60L, budget / 1000L + 60L));
     }
 

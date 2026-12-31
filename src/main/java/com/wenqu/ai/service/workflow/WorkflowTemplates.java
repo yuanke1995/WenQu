@@ -113,7 +113,6 @@ public final class WorkflowTemplates {
         // approval：approve/reject 两分支必须声明且都连线（校验器强制）
         nodes.add(node("approval_1", "approval", 3, linkedMap(
                 "prompt", "请审核以下待发出的回答（来自知识库检索作答）：\n\n{{llm_1.answer}}",
-                "timeoutSeconds", 120,
                 "branches", List.of(
                         branch("approve", "审核通过"),
                         branch("reject", "审核不通过")))));

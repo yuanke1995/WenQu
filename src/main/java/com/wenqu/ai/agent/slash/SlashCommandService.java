@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import com.wenqu.ai.common.BizException;
-import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.run.RunLiveEventPublisher;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.vo.slash.SlashCommandVo;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +22,7 @@ public class SlashCommandService {
 
     private final SlashCommandRegistry registry;
     private final SessionService sessionService;
-    private final ChatRunBus chatRunBus;
+    private final RunLiveEventPublisher livePublisher;
 
     /** 目录：requiresSession 命令在无会话时不下发。 */
     public List<SlashCommandVo> catalog(SlashCommandContext ctx) {
@@ -58,7 +58,7 @@ public class SlashCommandService {
             } catch (BizException e) {
                 return SlashCommandResult.error(e.getMessage());
             }
-            if (def.mutates() && chatRunBus.running(sid) != null) {
+            if (def.mutates() && livePublisher.hasActive(sid)) {
                 return SlashCommandResult.error("本轮生成中，请等回答结束后再执行");
             }
         }

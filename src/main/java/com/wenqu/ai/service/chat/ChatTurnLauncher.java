@@ -11,6 +11,7 @@ import com.wenqu.ai.agent.chat.ChatTurnAdmission;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.model.Session;
+import com.wenqu.ai.run.RunChatService;
 import com.wenqu.ai.service.agents.PlanLineageService;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.util.RequestUser;
@@ -33,6 +34,7 @@ import lombok.extern.slf4j.Slf4j;
 public class ChatTurnLauncher {
 
     private final ChatService chatService;
+    private final RunChatService runChatService;
     private final SessionService sessionService;
     private final PlanLineageService planLineage;
     private final ChatTurnAdmission admission;
@@ -64,9 +66,9 @@ public class ChatTurnLauncher {
 
         // 不设容器级 SSE 超时：那是一条从请求开始一路走到头的墙钟，且 async 启动后不可续期——
         // 人在回路的提问卡/审批等待会被算进去，用户在第二张卡上选完答案整轮已被掐断。
-        // 整轮截断改由 ChatRunRuntime 的存活看门狗按「机器耗时」判定（chat.sseTimeoutMs，人工等待不计入）。
+        // 整轮不再设机器耗时节流上限；人在回路等待走挂起-复活，不占线程。
         SseEmitter emitter = new SseEmitter(0L);
-        chatService.chat(buildCommand(new LaunchCommand(request, prepared, httpRequest, userId, sessionId,
+        runChatService.start(buildCommand(new LaunchCommand(request, prepared, httpRequest, userId, sessionId,
                 receivedAtMs, question, images, attachments, variables)), emitter);
         return emitter;
     }
@@ -142,6 +144,7 @@ public class ChatTurnLauncher {
                 .sessionId(sessionId).question(question).userId(userId)
                 .receivedAtMs(receivedAtMs)
                 .apiKey(httpRequest.getAttribute(com.wenqu.ai.config.SecurityConfig.ATTR_API_KEY_ID) != null)
+                .apiKeyId((String) httpRequest.getAttribute(com.wenqu.ai.config.SecurityConfig.ATTR_API_KEY_ID))
                 .userImages(images).attachments(attachments).skills(request.getSkills())
                 .mentions(prepared.mentions()).historyRefs(prepared.historyRefs())
                 .deepThink(request.isDeepThink()).agentId(prepared.effectiveAgentId())

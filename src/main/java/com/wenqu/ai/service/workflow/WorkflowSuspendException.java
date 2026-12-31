@@ -15,7 +15,7 @@ public class WorkflowSuspendException extends RuntimeException {
     public final String approvalId;
     /** 挂起的审核节点 id */
     public final String nodeId;
-    /** 审批卡展示信息（prompt/approvalId/timeoutSeconds，进 trace 的 waiting 条目） */
+    /** 审批卡展示信息（prompt/approvalId，进 trace 的 waiting 条目） */
     public final transient Object traceOutput;
 
     public WorkflowSuspendException(String approvalId, String nodeId, Object traceOutput) {

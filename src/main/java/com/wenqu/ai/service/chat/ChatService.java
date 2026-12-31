@@ -6,6 +6,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.model.User;
+import com.wenqu.ai.run.RunChatService;
 import com.wenqu.ai.vo.hitl.HitlSessionEventsVo;
 import com.wenqu.ai.service.session.SessionService;
 
@@ -14,7 +15,7 @@ import com.wenqu.ai.service.session.SessionService;
  * 会话轮级互斥、断线续跑总线、身份/偏好装载、分派（单一 AgentScope 框架引擎）。
  * <p>推理循环、工具派发、上下文压缩、计划工具面已全部由 AgentScope 框架引擎（{@code agentx} 包）
  * 原生接管；本类不再持有任何生成侧状态，只保留轮级外壳（互斥、把手、看门狗、断线接流，
- * 经 {@link ChatRunRuntime}）。
+ * 经 {@link RunLiveControl}）。
  * <p>检索执行在 {@code HybridRetrievalService}/{@code RerankService}，卡片在
  * {@code HitlCardService}，会话状态在框架侧——本类只回答「这一轮谁来做」。
  *
@@ -40,29 +41,34 @@ public class ChatService {
     private final ChatTurnModelResolver modelResolver;
     private final ChatSessionEventReplay sessionEventReplay;
     private final ChatRejectionRecorder rejectionRecorder;
-    private final ChatTurnRunner turnRunner;
+    private final RunChatService runChatService;
 
     public ChatService(SessionService sessionService, ChatIdentityLoader identityLoader,
                        ChatTurnModelResolver modelResolver, ChatSessionEventReplay sessionEventReplay,
-                       ChatRejectionRecorder rejectionRecorder, ChatTurnRunner turnRunner) {
+                       ChatRejectionRecorder rejectionRecorder, RunChatService runChatService) {
         this.sessionService = sessionService;
         this.identityLoader = identityLoader;
         this.modelResolver = modelResolver;
         this.sessionEventReplay = sessionEventReplay;
         this.rejectionRecorder = rejectionRecorder;
-        this.turnRunner = turnRunner;
+        this.runChatService = runChatService;
     }
 
     /**
-     * 处理用户问题（可含上传图片与附件），通过 SSE 流式返回（委托轮次外壳执行器）。
+     * 处理用户问题（可含上传图片与附件），通过 SSE 流式返回（统一走 Run 状态机；无旧内存轮次链路）。
      */
     public void chat(ChatCommand cmd, SseEmitter emitter) {
-        turnRunner.chat(cmd, emitter);
+        runChatService.start(cmd, emitter);
     }
 
-    /** 团队收件箱唤醒的起轮入口：抢不到轮锁返回 false（不落拒绝气泡）；队列由调度器保留。 */
+    /** 团队收件箱唤醒的起轮入口：当前实现直接入 Run 队列并返回 true。 */
     public boolean tryTeamWake(ChatCommand cmd, SseEmitter emitter) {
-        return turnRunner.tryTeamWake(cmd, emitter);
+        try {
+            runChatService.start(cmd, emitter);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /**

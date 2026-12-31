@@ -110,17 +110,13 @@ class FrameworkPendingService {
     }
 
     /**
-     * 这张待办此刻是否真能被答（进程内还持有那条会话）。
-     * <p>恢复端点的 {@code live=false} 语义是「卡片取回也没人能唤醒」（进程重启/多副本在别的实例上）；
-     * 框架待办的唤醒句柄在 {@code AgentSession} 上，所以存活判据是这里而不是旧通道的内存表。
+     * 这张待办此刻是否可答：卡片行持久在 {@code c_ai_tool_approval}、框架会话状态持久在 Redis stateStore，
+     * 进程重启/实例被淘汰后答复都能从库里取回归属、重建会话续跑。所以不再以「进程内还持有实例」判死；
+     * 真接不动时由答复入口返回 NOT_FOUND 并把卡片收成 INTERRUPTED。
      */
     public boolean isLive(String requestId) {
-        String sessionKey = ownerOf(requestId);
-        if (sessionKey == null) {
-            return false;
-        }
-        // 「答了有没有人接着跑」要跨副本答：实例在别的副本上也一样能唤醒这张卡
-        return store.held.containsKey(sessionKey) || cluster.heldBy(sessionKey) != null;
+        var rec = cards.findApproval(requestId);
+        return rec != null && "PENDING".equals(rec.getStatus());
     }
 
     /**
@@ -166,6 +162,22 @@ class FrameworkPendingService {
             return;
         }
         markPendingTerminal((userId == null || userId.isBlank() ? "guest" : userId) + "|" + sessionId, status);
+    }
+
+    /** 这条会话（含子分支归集到父会话的卡）是否还有 PENDING 待办。 */
+    public boolean hasPendingForSession(String sessionId) {
+        return cards.hasPendingForSession(sessionId);
+    }
+
+    /** 按待办 ID 收口：重启后 pendingOwner 已丢，仍能按会话快照里的 requestId 把行落成终态。 */
+    public void markPendingTerminal(Collection<String> requestIds, String status) {
+        if (requestIds == null || requestIds.isEmpty()) {
+            return;
+        }
+        cards.markPendingTerminal(requestIds, status);
+        for (String id : requestIds) {
+            store.pendingOwner.remove(id);
+        }
     }
 
     public void markPendingTerminal(String sessionKey, String status) {

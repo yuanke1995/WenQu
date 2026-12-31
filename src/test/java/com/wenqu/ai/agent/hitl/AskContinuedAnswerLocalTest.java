@@ -18,10 +18,9 @@ import static org.mockito.Mockito.mock;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.wenqu.ai.agent.tool.ToolRegistry;
-import com.wenqu.ai.agentx.FrameworkSessions;
+import com.wenqu.ai.run.RunAnswerService;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.ToolApproval;
-import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.vo.hitl.HitlAskCardVo;
 
 /**
@@ -54,15 +53,14 @@ class AskContinuedAnswerLocalTest {
                     sqlSessionFactory(new DriverManagerDataSource(dbUrl, USER, PASSWORD)));
             ToolApprovalMapper mapper = template.getMapper(ToolApprovalMapper.class);
             HitlCardStore store = new HitlCardStore(
-                    mock(ConfigService.class), mapper, mock(ToolRegistry.class), null, null);
-            HitlCardService service = new HitlCardService(store, mock(FrameworkSessions.class));
+                    mapper, mock(ToolRegistry.class), null, null);
+            HitlCardService service = new HitlCardService(store, mock(RunAnswerService.class));
 
             insertAsk(mapper, "ask-1");
             insertAsk(mapper, "ask-2");
 
             HitlAskCardVo before = store.listPendingAsks("s1", "u1", id -> true).get(0);
             assertThat(before.continued()).isFalse();
-            assertThat(before.remainingMs()).isPositive();
             assertThat(before.live()).as("框架句柄在则 live").isTrue();
 
             assertThat(store.markContinued("ask-1", "（前台等待已结束…）")).isTrue();
@@ -71,9 +69,7 @@ class AskContinuedAnswerLocalTest {
             List<HitlAskCardVo> after = store.listPendingAsks("s1", "u1", id -> false);
             HitlAskCardVo continued = after.stream().filter(x -> "ask-1".equals(x.askId())).findFirst().orElseThrow();
             assertThat(continued.continued()).isTrue();
-            assertThat(continued.expired()).as("仍可答，不是过期卡").isFalse();
             assertThat(continued.live()).as("答了有人接：作为新发言送达").isTrue();
-            assertThat(continued.remainingMs()).isEqualTo(0L);
             assertThat(statusOf(dbUrl, "ask-1")).isEqualTo("CONTINUED");
             assertThat(resolvedAtOf(dbUrl, "ask-1")).as("还没裁决").isNull();
 

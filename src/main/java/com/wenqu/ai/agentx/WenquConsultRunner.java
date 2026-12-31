@@ -1,6 +1,7 @@
 package com.wenqu.ai.agentx;
 
 import java.util.LinkedHashMap;
+import java.util.concurrent.CompletableFuture;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -12,7 +13,6 @@ import com.wenqu.ai.agent.subagent.SubAgentConsultService;
 import com.wenqu.ai.agent.subagent.SubagentConversation;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.engine.RunEventType;
-import com.wenqu.ai.model.Agent;
 import com.wenqu.ai.service.agents.AgentService;
 import com.wenqu.ai.service.session.SessionService;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +41,26 @@ class WenquConsultRunner {
         return question -> consultOnce(childAgentId, conversation, cmd, slot, question);
     }
 
+    /** 非阻塞咨询入口（框架 agent_spawn 用）：返回 future，由子 Run 收尾回调完成。 */
+    Function<String, CompletableFuture<String>> consultRunAsync(String childAgentId,
+                                                                 SubagentConversation conversation,
+                                                                 ChatCommand cmd, AgentxTurnSlot slot) {
+        return question -> consultOnceAsync(childAgentId, conversation, cmd, slot, question);
+    }
+
+    private CompletableFuture<String> consultOnceAsync(String childAgentId, SubagentConversation conversation,
+                                                       ChatCommand cmd, AgentxTurnSlot slot, String question) {
+        var t = slot.require();
+        var hooks = t.hooks();
+        var ctx = buildContext(childAgentId, cmd, t, hooks);
+        Function<String, Runnable> intoText = buildStreamBridge(childAgentId, cmd, t);
+        var runner = buildBranchRunner(cmd, t, intoText);
+        return callerSupport.asCaller(hooks,
+                () -> consultService.consultAsync(new SubAgentConsultService.ConsultReq(
+                        hooks.consultLedger(), ctx, runner, t.pool()::registerConsultedSources,
+                        childAgentId, question, conversation)));
+    }
+
     private String consultOnce(String childAgentId, SubagentConversation conversation, ChatCommand cmd,
                                AgentxTurnSlot slot, String question) {
         var t = slot.require();
@@ -63,7 +83,7 @@ class WenquConsultRunner {
         boolean teamMode = sessionService.isTeamEnabled(parentSession) || cmd.isTeamMode();
         String rootId = cmd.getTeamRootSessionId() != null && !cmd.getTeamRootSessionId().isBlank()
                 ? cmd.getTeamRootSessionId() : parentSession;
-        Agent childAgent = agentService.resolveForTurn(childAgentId, null);
+        var childAgent = agentService.resolveForTurn(childAgentId, null);
         String memberName = childAgent == null ? null : childAgent.getName();
         // 团队嵌套：孙代成员名带父路径（reviewer/checker），保证全树唯一与可寻址。
         if (memberName != null && cmd.getMemberSessionId() != null

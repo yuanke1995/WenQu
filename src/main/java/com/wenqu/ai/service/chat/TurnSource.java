@@ -19,6 +19,8 @@ public final class TurnSource {
     public static final String TEAM = "team";
     /** 智能体评测回归的一轮。 */
     public static final String EVAL = "eval";
+    /** 开放运行协议（OpenRun v1）发起的一轮：与普通 API Key 无头调用不同，支持审批/提问挂起。 */
+    public static final String OPENRUN = "openrun";
 
     private TurnSource() {
     }

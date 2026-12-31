@@ -6,7 +6,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Component;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.agentx.FrameworkSessions;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import com.wenqu.ai.service.session.SessionService;
@@ -25,7 +25,7 @@ public class SubAgentBranchRegistry {
 
     private final SessionService sessionService;
     private final FrameworkSessions frameworkSessions;
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
 
     /** 一支正在跑的分支（叫停所需的最小身份） */
     private record BranchHandle(String childSession, String userId, CollectingSseEmitter sink) {

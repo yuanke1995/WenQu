@@ -42,21 +42,21 @@ public class WorkflowApprovalNode {
             }
             String prompt = WorkflowExprSupport.render(WorkflowNodeConfig.cfgStr(n, "prompt", true),
                     ref -> WorkflowExprSupport.resolveRef(ref, ctx, state));
-            int timeoutSeconds = WorkflowNodeConfig.cfgInt(n, "timeoutSeconds", 120, 30, 86_400);
             ToolApproval rec = new ToolApproval();
             rec.setId(UUID.randomUUID().toString());
-            rec.setSessionId(ctx.runId);                 // 审批记录的 sessionId 语义 = 工作流运行 id
+            rec.setSessionId(ctx.runId);                 // 兼容旧查询：工作流运行 id
+            rec.setOwnerType(WorkflowApprovalAdapter.OWNER_TYPE);
+            rec.setOwnerId(ctx.runId);
+            rec.setRunId(null);
             rec.setUserId(ctx.uid);                      // 仅运行发起人可裁决
             rec.setToolName("workflow:" + n.getId());
             rec.setStatus("PENDING");
-            rec.setRequestArgs(com.alibaba.fastjson2.JSON.toJSONString(
-                    Map.of("prompt", prompt, "timeoutSeconds", timeoutSeconds)));
+            rec.setRequestArgs(com.alibaba.fastjson2.JSON.toJSONString(Map.of("prompt", prompt)));
             rec.setCreatedAt(LocalDateTime.now());
             toolApprovalMapper.insert(rec);
             Map<String, Object> traceOut = new LinkedHashMap<>();
             traceOut.put("prompt", prompt);
             traceOut.put("approvalId", rec.getId());
-            traceOut.put("timeoutSeconds", timeoutSeconds);
             throw new WorkflowSuspendException(rec.getId(), n.getId(), traceOut);
         };
     }

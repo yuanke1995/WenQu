@@ -6,7 +6,7 @@ package com.wenqu.ai.engine;
  * 问答这一轮往前端推的事件词汇表，也是前后端事件契约的唯一真源。
  *
  * <p>每条事件自带：SSE 名、前端回调名、账本展示文案/色调、是否进 SSE 账本、是否进断线镜像。
- * {@code ChatRunRuntime} 的 ledger 名单、{@code ChatRunBus} 的 mirror 名单、前端
+ * {@code RunSseSupport} 的 ledger 名单、{@code RunEventChannel} 的 mirror 名单、前端
  * {@code CHAT_EVENT_CB / SSE_LABELS / SSE_TONES} 都由本枚举派生——新增事件只改这里，
  * 再跑一次契约生成器。
  *
@@ -125,7 +125,7 @@ public enum RunEventType {
         return null;
     }
 
-    /** 进 SSE 账本的事件名集合（ChatRunRuntime 用）。 */
+    /** 进 SSE 账本的事件名集合（RunLiveControl 用）。 */
     public static java.util.Set<String> sseLedgerNames() {
         return java.util.Arrays.stream(values())
                 .filter(RunEventType::sseLedger)
@@ -133,7 +133,7 @@ public enum RunEventType {
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
-    /** 进断线镜像的事件名集合（ChatRunBus 用）。 */
+    /** 进断线镜像的事件名集合（Run 事件通道用）。 */
     public static java.util.Set<String> mirrorNames() {
         return java.util.Arrays.stream(values())
                 .filter(RunEventType::mirror)

@@ -31,8 +31,6 @@ class AgentxFollowCtxWiringContractTest {
         assertThat(source)
                 .contains("c.loop = new TurnFollowLoop()")
                 .contains("c.mirror = new AgentxTurnMirror()")
-                .contains("c.interactions = new TurnInteractionCoordinator(")
-                .contains("c.machineBudgetMs =")
                 .contains("c.turnModel =")
                 .contains("c.abruptBefore =")
                 .contains("c.modelErrBefore =")
@@ -48,7 +46,7 @@ class AgentxFollowCtxWiringContractTest {
         String source = Files.readString(TURN_SETTER);
         assertThat(source)
                 .contains("c.pendingAtClose = c.session.pending()")
-                .contains("c.superseded = planOutcome ==")
+                .contains("c.superseded = \"supersede\".equals(")
                 .contains("c.planOutcomeRaw = sessions.takePlanOutcome(")
                 .contains("c.answer = c.recording.answerText()")
                 .contains("c.failure = AgentxHistoryText.runFailure(")

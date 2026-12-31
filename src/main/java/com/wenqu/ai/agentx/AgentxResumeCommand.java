@@ -3,6 +3,7 @@ package com.wenqu.ai.agentx;
 import com.wenqu.ai.agent.chat.ChatCommand;
 import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.SseRunEventChannel;
+import com.wenqu.ai.run.RunExecutionRegistry;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import lombok.RequiredArgsConstructor;
 
@@ -23,20 +24,29 @@ public class AgentxResumeCommand {
     private final AgentxPromptContext promptCtx;
     private final WenquAgentxTools tools;
 
-    public ChatCommand build(String sessionId, String userId, String guestUid, boolean planFirst,
-                             String agentOverride) {
-        String resolvedAgentId = agentOverride == null || agentOverride.isBlank()
-                ? promptCtx.agentIdOfSession(sessionId) : agentOverride;
-        return ChatCommand.builder().sessionId(sessionId).question("")
-                .userId(userId == null || userId.isBlank() ? "guest" : userId)
+    /** 续跑命令构造参数包。 */
+    public record BuildReq(String sessionId, String userId, String guestUid, boolean planFirst,
+                           String agentOverride, String turnId) {
+    }
+
+    public ChatCommand build(BuildReq req) {
+        String sessionId = req.sessionId();
+        String resolvedAgentId = req.agentOverride() == null || req.agentOverride().isBlank()
+                ? promptCtx.agentIdOfSession(sessionId) : req.agentOverride();
+        return ChatCommand.builder().sessionId(sessionId).turnId(req.turnId()).question("")
+                .userId(req.userId() == null || req.userId().isBlank() ? "guest" : req.userId())
                 .agentId(resolvedAgentId)
-                .guestMode(guestUid != null && !guestUid.isBlank())
-                .planMode(planFirst)
-                .guestUid(guestUid)
+                .guestMode(req.guestUid() != null && !req.guestUid().isBlank())
+                .planMode(req.planFirst())
+                .guestUid(req.guestUid())
                 .build();
     }
 
     public RunChannel channel(String sessionId) {
+        RunChannel active = RunExecutionRegistry.channel(sessionId);
+        if (active != null) {
+            return active;
+        }
         return new SseRunEventChannel(tools.runtime(), new CollectingSseEmitter(), sessionId);
     }
 }

@@ -29,9 +29,10 @@ public class AgentxBuildCore {
                 workspace.promptCtx(), shared.infra(), livePolicy);
         this.agentBuilderFactory = new AgentxAgentBuilder(modelCore.modelConfig(), shared.infra(), depsA.tools(),
                 shared.agentBinding(), modelCore.turnSupport(), depsB.skillRepository(), depsA.artifactService(),
-                workspace.promptCtx(), defaults::turnSeconds, defaults::maxItersForTurn,
+                workspace.promptCtx(), defaults::modelCallTimeoutSeconds, defaults::maxItersForTurn,
                 new AgentxMiddlewareSet(),
-                new AgentxModelWiring(modelCore.modelConfig(), defaults::turnSeconds, defaults::maxItersForTurn));
+                new AgentxModelWiring(modelCore.modelConfig(), defaults::modelCallTimeoutSeconds,
+                        defaults::maxItersForTurn));
         this.agentFinalize = new AgentxAgentFinalize(
                 new AgentxMemoryGate(modelCore.modelConfig(), depsB.projectService()),
                 new AgentxTeamMode(), shared.infra(), depsA.tools(), shared.agentBinding(),

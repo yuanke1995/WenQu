@@ -8,7 +8,7 @@ import com.wenqu.ai.mapper.GoalMapper;
 import com.wenqu.ai.mapper.GoalRoundMapper;
 import com.wenqu.ai.model.Goal;
 import com.wenqu.ai.service.agents.ArtifactService;
-import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.run.RunLiveEventPublisher;
 import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.service.session.SessionEventService;
 import com.wenqu.ai.service.session.SessionService;
@@ -104,14 +104,14 @@ public class GoalService extends GoalServiceBase {
     }
 
     public GoalService(GoalMapper goalMapper, GoalRoundMapper roundMapper,
-                       SessionEventService sessionEventService, ChatRunBus chatRunBus,
+                       SessionEventService sessionEventService, RunLiveEventPublisher chatRunBus,
                        SessionService sessionService, ArtifactService artifactService,
                        GoalSettings settings, GoalPromptBuilder promptBuilder,
                        GoalViewAssembler viewAssembler,
                        GoalTerminalWriter terminalWriter, GoalAbortGuard abortGuard,
                        GoalRoundSettler settler, GoalLeaseReclaimer reclaimer,
                        GoalRoundLauncher launcher, SessionLiveHub sessionLiveHub) {
-        super(new GoalCore(goalMapper, roundMapper, sessionEventService, chatRunBus, sessionService,
+        super(new GoalCore(goalMapper, roundMapper, sessionEventService, sessionService,
                 settings, promptBuilder, viewAssembler, terminalWriter, abortGuard, settler,
                 reclaimer, launcher,
                 new GoalStateRuntime(goalMapper, viewAssembler, sessionEventService, chatRunBus,

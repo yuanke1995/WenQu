@@ -11,7 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.mock;
 import org.springframework.ai.chat.client.ChatClient;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.service.model.ModelRegistryService;
 
 /**
@@ -28,7 +28,7 @@ class CitationIntegrityImageInvariantTest {
 
     private static CitationIntegrityService service() {
         // 用例的 sources 恒为空列表，LLM 自检（来源非空才触发）不会走到，只需纯字符串检查
-        return new CitationIntegrityService(mock(ChatClient.class), mock(ChatRunRuntime.class),
+        return new CitationIntegrityService(mock(ChatClient.class), mock(RunLiveControl.class),
                 mock(ModelRegistryService.class));
     }
 

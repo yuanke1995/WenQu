@@ -6,7 +6,7 @@ import java.util.concurrent.RejectedExecutionException;
 import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.mapper.ScheduledJobMapper;
 import com.wenqu.ai.mapper.ScheduledRunMapper;
 import com.wenqu.ai.mapper.SessionMapper;
@@ -202,8 +202,8 @@ class ScheduledJobExecutor {
             run.setStatus("succeeded");
             run.setAnswer(trimTo(sink.answer(), ANSWER_PREVIEW));
         } finally {
-            // 收集型通道不触发 onCompletion，必须主动清登记，否则 ChatRunRuntime 的 ACTIVE_SSE 残留
-            ChatRunRuntime.forgetSseChannel(sink);
+            // 收集型通道不触发 onCompletion，必须主动清登记，否则 RunLiveControl 的 ACTIVE_SSE 残留
+            RunLiveControl.forgetSseChannel(sink);
         }
     }
 

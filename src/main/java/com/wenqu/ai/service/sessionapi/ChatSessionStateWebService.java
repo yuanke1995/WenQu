@@ -4,7 +4,7 @@ import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.agentx.FrameworkSessions;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.dto.ChatSessionCompactRequest;
@@ -26,7 +26,7 @@ public class ChatSessionStateWebService {
     private final FrameworkSessions frameworkSessions;
     private final TodoBridge todoBridge;
     private final SessionEventService sessionEvents;
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     private final SessionService sessionService;
     private final RateLimitService rateLimitService;
 

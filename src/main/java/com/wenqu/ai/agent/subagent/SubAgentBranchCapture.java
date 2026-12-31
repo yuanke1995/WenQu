@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.chat.CollectingSseEmitter;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +34,7 @@ class SubAgentBranchCapture {
      */
     private static final int RUN_FRAME_MAX = 240;
 
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     private final BranchRequest req;
     private final CollectingSseEmitter sink;
     private final SseEmitter parentEmitter;
@@ -48,7 +48,7 @@ class SubAgentBranchCapture {
     private final Set<String> seenRunKeys = Collections.synchronizedSet(new HashSet<>());
     private boolean firstFrame;
 
-    SubAgentBranchCapture(ChatRunRuntime runtime, BranchRequest req, CollectingSseEmitter sink,
+    SubAgentBranchCapture(RunLiveControl runtime, BranchRequest req, CollectingSseEmitter sink,
                           SseEmitter parentEmitter, String parentSessionId, int branchIndex) {
         this.runtime = runtime;
         this.req = req;

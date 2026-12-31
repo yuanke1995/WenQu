@@ -10,7 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * 插话收据台账：按 <b>turnId</b> 分桶，不挂轮次把手。
- * <p><b>为什么不能挂把手</b>：目标轮的续跑轮（{@code goal:…}）不登记 {@link TurnHandle}，而插话照样能送进
+ * <p><b>为什么不能挂把手</b>：目标轮的续跑轮（{@code goal:…}）不登记 进程内轮次把手，而插话照样能送进
  * 它那一跑。收据挂把手的话，目标轮即使收下了这句，{@code inbox/applied} 时也找不到它——回答时间线里的
  * steer 段与收尾 {@code pendingSteers} 对账会一起丢。
  * <p>turnId 全局唯一（用户轮是随机 UUID，目标轮是 {@code goal:{goalId}:{n}}），所以不需要会话命名空间。

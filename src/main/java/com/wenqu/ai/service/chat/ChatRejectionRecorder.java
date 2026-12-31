@@ -6,7 +6,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
+import com.wenqu.ai.run.RunSseDispatcher;
 import com.wenqu.ai.dto.ChatRequest;
 import com.wenqu.ai.service.session.SessionEventService;
 import com.wenqu.ai.service.session.SessionService;
@@ -30,11 +31,11 @@ public class ChatRejectionRecorder {
     private final ChatAttachmentService chatAttachments;
     /** 被挡下的那一问也要带回图片，故与引擎一样持有图片落盘口（字段名不叫 userImages：本类里那是提问入参的惯用局部名） */
     private final UserImageService userImageService;
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
 
     public ChatRejectionRecorder(SessionService sessionService, SessionEventService sessionEventService,
                                  ChatAttachmentService chatAttachments, UserImageService userImageService,
-                                 ChatRunRuntime runtime) {
+                                 RunLiveControl runtime) {
         this.sessionService = sessionService;
         this.sessionEventService = sessionEventService;
         this.chatAttachments = chatAttachments;
@@ -50,7 +51,7 @@ public class ChatRejectionRecorder {
                 ? UUID.randomUUID().toString().replace("-", "") : turnId;
         appendRejectedQuestion(cmd, sessionId, tid);
         log.warn("[FAIL-LOUD] 本轮不发起: session={} turn={} {}", sessionId, tid, message);
-        runtime.sendSseEvent(new ChatRunRuntime.SseEvent(
+        runtime.sendSseEvent(new RunSseDispatcher.SseEvent(
                 emitter, "error", message, sessionId, userId, tid, true));
         runtime.completeEmitter(emitter);
     }

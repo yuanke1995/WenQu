@@ -6,7 +6,6 @@ import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.goal.GoalService;
 import com.wenqu.ai.agentx.turn.TurnFollowLoop;
-import com.wenqu.ai.agentx.turn.TurnInteractionCoordinator;
 import com.wenqu.ai.agentx.turn.TurnSessionGateway;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.harness.agent.session.AgentSession;
@@ -33,13 +32,10 @@ private final String turnId;
 private final int historyBefore;
 private final int contextWindow;
 private final AgentxTurnRecording recording;
-private final long startedAt;
-private final TurnInteractionCoordinator interactions;
 private final TurnFollowLoop loop;
 private final AgentxTurnMirror mirror;
 private final AgentxTurnUsage turnUsage;
 private final AgentxPendingAnnouncer pendingAnnouncer;
-private final AgentxTurnSupport turnSupport;
 private final AgentxLogDrain logDrain;
 private final FrameworkSessions sessions;
 private final WenquAgentxTools tools;
@@ -47,12 +43,6 @@ private final GoalService goalService;
         @Override
         public long now() {
             return System.currentTimeMillis();
-        }
-
-        @Override
-        public long machineMs() {
-            return AgentxTextUtil.machineMs(startedAt, interactions.humanWaitMs(),
-                    interactions.waitingOnHuman(), interactions.waitBeganAt());
         }
 
         @Override
@@ -129,7 +119,7 @@ private final GoalService goalService;
 
         @Override
         public boolean stopRequested() {
-            // 用户轮的停止把手 + 目标轮自己的叫停判据。目标轮没有 TurnHandle（后台起跑），
+            // 用户轮的停止把手 + 目标轮自己的叫停判据。目标轮没有进程内 Run 登记（后台起跑），
             // 只读用户那把手会让「取消目标」永远停不下来——线上那条取消后又跑了 4 分钟就是它。
             return tools.stopRequested(cmd) || goalService.goalTurnAborted(turnId);
         }
@@ -169,6 +159,11 @@ private final GoalService goalService;
         }
 
         @Override
+        public boolean descendantPending() {
+            return com.wenqu.ai.run.RunExecutionRegistry.hasChildPending(cmd.getSessionId());
+        }
+
+        @Override
         public Map<String, SessionEvent> pendingSnapshot() {
             return mirror.pendingSnapshot();
         }
@@ -176,21 +171,6 @@ private final GoalService goalService;
         @Override
         public Map<String, SessionEvent> pending() {
             return session.pending();
-        }
-
-        @Override
-        public boolean answerTimedOutAsk(Map<String, SessionEvent> pending) {
-            return turnSupport.answerTimedOutAsk(pending, cmd, recording);
-        }
-
-        @Override
-        public void beginHumanWait(Map<String, SessionEvent> pending) {
-            AgentxEmitUtil.beginHumanWait(channel, recording, pending);
-        }
-
-        @Override
-        public void endHumanWait() {
-            AgentxEmitUtil.endHumanWait(channel, recording);
         }
 
         @Override

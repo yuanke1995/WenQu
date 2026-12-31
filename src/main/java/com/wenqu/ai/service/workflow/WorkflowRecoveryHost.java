@@ -13,6 +13,7 @@ import com.wenqu.ai.util.RequestUser;
 final class WorkflowRecoveryHost implements WorkflowRecoveryService.Host {
 
     private final ToolApprovalMapper toolApprovalMapper;
+    private final WorkflowApprovalAdapter approvalAdapter;
     private final WorkflowRunReadService runReadService;
     private final WorkflowRunAssembler assembler;
     private final WorkflowRunSettler settler;
@@ -20,11 +21,12 @@ final class WorkflowRecoveryHost implements WorkflowRecoveryService.Host {
     private final WorkflowEngine engine;
     private final WorkflowGraphRunner graphRunner;
 
-    WorkflowRecoveryHost(ToolApprovalMapper toolApprovalMapper, WorkflowRunReadService runReadService,
-                         WorkflowRunAssembler assembler, WorkflowRunSettler settler,
-                         WorkflowRunStreamService stream, WorkflowEngine engine,
-                         WorkflowGraphRunner graphRunner) {
+    WorkflowRecoveryHost(ToolApprovalMapper toolApprovalMapper, WorkflowApprovalAdapter approvalAdapter,
+                         WorkflowRunReadService runReadService, WorkflowRunAssembler assembler,
+                         WorkflowRunSettler settler, WorkflowRunStreamService stream,
+                         WorkflowEngine engine, WorkflowGraphRunner graphRunner) {
         this.toolApprovalMapper = toolApprovalMapper;
+        this.approvalAdapter = approvalAdapter;
         this.runReadService = runReadService;
         this.assembler = assembler;
         this.settler = settler;
@@ -41,6 +43,11 @@ final class WorkflowRecoveryHost implements WorkflowRecoveryService.Host {
     @Override
     public ToolApprovalMapper toolApprovalMapper() {
         return toolApprovalMapper;
+    }
+
+    @Override
+    public WorkflowApprovalAdapter approvalAdapter() {
+        return approvalAdapter;
     }
 
     @Override

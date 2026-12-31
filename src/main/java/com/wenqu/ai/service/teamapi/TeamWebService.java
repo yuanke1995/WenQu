@@ -159,7 +159,7 @@ public class TeamWebService {
         for (AgentTeamService.Member m : teamService.listMembers(rootId, uid)) {
             for (HitlToolApprovalVo v : hitlCards.listPendingApprovals(m.sessionId(), uid)) {
                 items.add(new TeamPendingItemVo(v.approvalId(), m.sessionId(), m.name(), v.tool(),
-                        v.label(), v.hint(), v.args(), v.reason(), v.createdAt(), v.remainingMs(), v.live()));
+                        v.label(), v.hint(), v.args(), v.reason(), v.createdAt(), v.live()));
             }
         }
         items.sort(Comparator.comparingLong(TeamPendingItemVo::createdAt).reversed());

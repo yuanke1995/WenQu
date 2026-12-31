@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import com.alibaba.cloud.ai.graph.OverAllState;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.wenqu.ai.agent.chat.ChatCommand;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.model.Agent;
@@ -72,7 +72,7 @@ public class WorkflowSubagentNode {
                         n, ctx, agentId, prompt, modelRef, agent, timeoutMs, sessionId, sink));
             } finally {
                 // 收集型通道不触发 onCompletion，必须主动清登记；临时会话随手删（软删，审计留痕）
-                ChatRunRuntime.forgetSseChannel(sink);
+                RunLiveControl.forgetSseChannel(sink);
                 try {
                     sessionService.deleteSession(ctx.uid, sessionId);
                 } catch (Exception ignored) {

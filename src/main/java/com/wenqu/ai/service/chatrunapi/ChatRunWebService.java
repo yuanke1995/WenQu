@@ -1,7 +1,7 @@
 package com.wenqu.ai.service.chatrunapi;
 
 import org.springframework.stereotype.Service;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunChatService;
 import com.wenqu.ai.dto.ChatStopRequest;
 import com.wenqu.ai.dto.ResultJson;
 import com.wenqu.ai.util.RequestUser;
@@ -14,12 +14,12 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ChatRunWebService {
 
-    private final ChatRunRuntime runtime;
+    private final RunChatService runChatService;
 
     public ResultJson<ChatStopTurnVo> stopChatTurn(ChatStopRequest body) {
         String sessionId = body == null ? null : body.getSessionId();
         if (sessionId == null || sessionId.isBlank()){ return ResultJson.error("缺少会话 ID"); }
-        boolean stopped = runtime.stopTurn(sessionId.trim(), RequestUser.uid());
+        boolean stopped = runChatService.stop(sessionId.trim(), RequestUser.uid());
         return ResultJson.ok(new ChatStopTurnVo(stopped));
     }
 }

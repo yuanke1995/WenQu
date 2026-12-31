@@ -1,7 +1,7 @@
 package com.wenqu.ai.agentx;
 
 import org.springframework.stereotype.Component;
-import com.wenqu.ai.agent.chat.ChatRunRuntime;
+import com.wenqu.ai.run.RunLiveControl;
 import com.wenqu.ai.agentx.team.TeamMemberLiveFeed;
 import com.wenqu.ai.agentx.team.TeamInboxLedger;
 import com.wenqu.ai.agentx.team.TeamWakeCoordinator;
@@ -34,9 +34,10 @@ public class AgentxEngineWiring {
     private final ChatService chatService;
     private final SteerQueueService steerQueueService;
     private final GoalService goalService;
-    private final ChatRunRuntime runtime;
+    private final RunLiveControl runtime;
     private final FrameworkSessions sessions;
     private final ModelRegistryService modelRegistry;
+    private final AgentxFollowService followService;
 
     public void wire(AgentscopeChatEngine engine) {
         // 后台轮直播：成员轮（框架唤醒）与子助手分支（分支执行器）都是 headless 轮，
@@ -59,7 +60,7 @@ public class AgentxEngineWiring {
         // 走 submitGoalTurn 而非 continueGoalTurn 直接绑：把实例冷启动装配（sessions.open 同步重建
         // AgentScope 实例，沙盒供给/MCP/索引可达数十秒）挪出 POST /deep 请求线程，建行即回包、界面立刻可见，
         // 后台轮就绪后登记总线、前端 2.5s 轮询接流
-        goalService.bindTurnDriver(engine::submitGoalTurn);
+        goalService.bindTurnDriver(followService::submitGoalTurn);
         // 目标轮与用户轮共用同一把会话轮锁（对齐 DSH「自动轮只在整个 agent 空闲时起跑」）：
         // 抢不到就让位重试，绝不并行——并行正是「插话后两轮同时输出、同一审批卡发两次」的根因。
         goalService.bindSessionGate(new GoalService.SessionGate() {
@@ -79,7 +80,7 @@ public class AgentxEngineWiring {
         // stateStore 里，续跑是做得到的事，不该回一句「已批准」然后什么都不发生
         sessions.bindResume(engine);
         // 运行中插话走框架自己的会话 steer（送达点在下一次调模型之前，没收到的本轮不收尾）。
-        // 按登记方向留口而不是让 agent.chat 反过来依赖本包：引擎已经用 ChatCommand/TurnRegistry 这套上层类型
+        // 按登记方向留口而不是让 agent.chat 反过来依赖本包：引擎已经用 ChatCommand/Run 执行登记这套上层类型
         // 图片能不能进模型由这里判：判据是「这条会话常驻实例所用的模型」，与正常轮 visionCapableOf 同源
         runtime.bindSteer((uid, sid, text, imgs) -> sessions.steer(uid, sid, text, imgs,
                 imgs != null && !imgs.isEmpty() && modelRegistry.visionCapableOf(sessions.modelRefOf(uid, sid))));

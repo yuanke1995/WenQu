@@ -5,7 +5,7 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 import com.wenqu.ai.agent.team.TeamTaskEventService;
 import com.wenqu.ai.service.agents.AgentService;
-import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.run.RunLiveEventPublisher;
 import com.wenqu.ai.service.chat.SessionLiveHub;
 import com.wenqu.ai.service.session.SessionService;
 import com.wenqu.ai.service.user.UserIdentityService;
@@ -38,7 +38,7 @@ public class WenquTeamGateway {
     private final TeamMessagingOperations messaging;
 
     public WenquTeamGateway(WenquMysqlBaseStore store, SessionService sessionService,
-                            TeamTaskEventService taskEvents, ChatRunBus chatRunBus,
+                            TeamTaskEventService taskEvents, RunLiveEventPublisher chatRunBus,
                             AgentService agentService,
                             TeamDelivery teamDelivery,
                             UserIdentityService userIdentityService,

@@ -28,18 +28,18 @@ public class AgentxFollowCore {
         this.turnSettler = new AgentxTurnSettler(modelCore.finisher(), depsA.sessions(),
                 depsC.goalService(), depsC.turnNotify(), defaults::maxItersForTurn, shared.pendingAbandoner());
         this.loopRunner = new AgentxLoopRunner(depsA.sessions(), depsA.tools(), depsC.goalService(),
-                modelCore.turnUsage(), shared.pendingAnnouncer(), modelCore.turnSupport(),
-                modelCore.turnSnapshotBuilder(), shared.logDrain(), defaults::askBudgetMs, defaults::turnSeconds);
+                modelCore.turnUsage(), shared.pendingAnnouncer(),
+                modelCore.turnSnapshotBuilder(), shared.logDrain());
         this.followRunner = new AgentxFollowRunner(depsA.sessions(), depsA.tools(), depsC.goalService(),
                 depsC.turnNotify(), modelCore.turnUsage(), shared.pendingAnnouncer(), shared.pendingAbandoner(),
                 modelCore.turnSupport(), modelCore.turnSnapshotBuilder(), shared.logDrain(), modelCore.finisher(),
-                turnSettler, defaults::askBudgetMs, defaults::turnSeconds, defaults::maxItersForTurn, loopRunner);
+                turnSettler, defaults::maxItersForTurn, loopRunner);
         this.resumeStarter = new AgentxResumeStarter(depsA.sessions(), depsA.tools(), depsC.goalService(),
                 state.backgroundGoalTurns(), AgentxEnginePools.RESUME_POOL,
                 followRunner::followTurn);
         this.resumeHandler = new AgentxResumeHandler(depsA.sessions(),
                 continuationCore.continuationOpener(), resumeStarter);
-        this.goalRunner = new AgentxGoalRunner(depsA.sessions(), depsC.goalService(), depsC.chatRunBus(),
+        this.goalRunner = new AgentxGoalRunner(depsA.sessions(), depsC.goalService(),
                 workspace.promptCtx(), AgentxEnginePools.GOAL_RETRY, continuationCore.continuationOpener(),
                 resumeStarter, state.backgroundGoalTurns(), AgentxEnginePools.GOAL_KICK);
         this.turnLauncher = new AgentxTurnLauncher(depsA.sessions(), depsC.goalService(),

@@ -55,9 +55,6 @@ public interface ToolTurnContext {
     /** 该工具本轮是否需要用户批准（有副作用工具名单；由注册中心判定后落到本轮快照） */
     boolean requiresApproval(String toolName);
 
-    /** 审批等待上限（毫秒） */
-    long approvalTimeoutMs();
-
     /** 审批通道；null = 本轮没有人可应答（后台续跑、工作流节点、定时任务） */
     ToolApprover approver();
 

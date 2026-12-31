@@ -32,6 +32,8 @@ public final class ChatCommand {
 
     /** 会话 ID（为空则由流水线新建会话） */
     final String sessionId;
+    /** 本轮 Run ID（等于 turnId）：由 Run 调度层在开轮前写入，引擎全程只认它，不查进程内登记表 */
+    final String turnId;
     /** 用户问题原文 */
     final String question;
     /** 本轮上传图片 */

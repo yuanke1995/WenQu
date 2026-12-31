@@ -24,7 +24,7 @@ import com.wenqu.ai.vo.artifact.ArtifactRowVo;
 import com.wenqu.ai.vo.artifact.ArtifactSignVo;
 import com.wenqu.ai.vo.artifact.ArtifactStatsVo;
 import com.wenqu.ai.util.PreviewTypes;
-import com.wenqu.ai.service.chat.ChatRunBus;
+import com.wenqu.ai.run.RunExecutionRegistry;
 import com.wenqu.ai.service.retrieval.ImageUrlSigner;
 import lombok.extern.slf4j.Slf4j;
 
@@ -63,7 +63,6 @@ public class ArtifactService {
     private final ArtifactRepository artifactRepository;
     private final ImageUrlSigner imageUrlSigner;
     /** 运行总线：产物事件也要扇给「接流回来的观众」，直发原发起通道在断线后就送不到了 */
-    private final ChatRunBus chatRunBus;
 
     /** 会话级 emitter 注册表：问答开始时登记，结束清理；供工具在流式执行中实时下发产物事件 */
     private static final ConcurrentHashMap<String, SseEmitter> EMITTERS = new ConcurrentHashMap<>();
@@ -77,13 +76,12 @@ public class ArtifactService {
 
     public ArtifactService(ArtifactFileStore fileStore, ArtifactViewMapper viewMapper,
                            ArtifactWriter artifactWriter, ArtifactRepository artifactRepository,
-                           ImageUrlSigner imageUrlSigner, ChatRunBus chatRunBus) {
+                           ImageUrlSigner imageUrlSigner) {
         this.fileStore = fileStore;
         this.viewMapper = viewMapper;
         this.artifactWriter = artifactWriter;
         this.artifactRepository = artifactRepository;
         this.imageUrlSigner = imageUrlSigner;
-        this.chatRunBus = chatRunBus;
     }
 
     /** 取（必要时新建）会话产物清单（供写入协作者登记）。 */
@@ -708,9 +706,9 @@ public class ArtifactService {
      */
     public void publish(String sessionId, String eventType, String payload) {
         if (sessionId == null){ return; }
-        // 总线优先：本轮的执行与那条通道已经解耦，产物卡片要送到「此刻挂着的每个观众」——
-        // 只发登记时那条 emitter，刷新/换设备接流回来的人会缺一整段产物（done 才补上，中间像丢了东西）
-        if (chatRunBus.publishToSession(sessionId, eventType, payload)){ return; }
+        if (RunExecutionRegistry.emitToActive(sessionId, eventType, payload)) {
+            return;
+        }
         SseEmitter emitter = EMITTERS.get(sessionId);
         if (emitter == null){ return; }
         try {
