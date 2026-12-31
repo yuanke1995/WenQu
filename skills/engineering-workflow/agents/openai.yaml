@@ -1,0 +1,4 @@
+interface:
+  display_name: "Engineering Workflow"
+  short_description: "Plan, design, code, test, and hand off changes"
+  default_prompt: "Use $engineering-workflow to handle this engineering task with the right workflow depth, documentation, tests, and delivery notes."
