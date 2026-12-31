@@ -3,7 +3,7 @@
 // 引擎值、页面动作与 DOM 全局全部经 ctx 注入；纯判据在 deepAsk.js。
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, getCurrentInstance } from 'vue'
 import { goalEntryAllowed, goalStartText, goalEditKeydownIntent, askOptionParts, curAskAt,
-         askTimeState, askNeedsTicker, askAutoSubmitReady, nextAskPage, askPickGuard,
+         askTimeState, askAutoSubmitReady, nextAskPage, askPickGuard,
          shouldAdvanceCustom, askPanelKeydownIntent, askCustomKeydownIntent, askPanelPlaceholder,
          normalizeCsumInstr, recompactShouldClose } from './deepAsk.js'
 
@@ -14,7 +14,7 @@ const read = v => typeof v === 'function' ? v()
 const stubDocument = { querySelector: () => null, activeElement: null, addEventListener: () => {}, removeEventListener: () => {} }
 const stubWindow = { addEventListener: () => {}, removeEventListener: () => {} }
 
-const createAskPanel = ({ ctx, doc, messages, isNarrow, now, setTicker, clearTicker }) => {
+const createAskPanel = ({ ctx, doc, messages, isNarrow, now, clearTicker }) => {
   // 当前会话存在挂起中的提问时，底部聊天输入框整块让位给提问面板（模型在等答案，此刻也没法发新消息）；
   // 答复提交成功后再留一拍「已提交」，面板即撤下、输入框回归（见 askActions#ASK_ANSWERED_SETTLE_MS），
   // 不干等后端那条 askUser 终态帧。键盘在「选项+自定义输入行」间循环
@@ -45,21 +45,14 @@ const createAskPanel = ({ ctx, doc, messages, isNarrow, now, setTicker, clearTic
     const a = pendingAsk.value?.ask
     return a ? ctx.askHintText(a, askPage.value) : ''
   })
-  const askRemaining = computed(() => askTimeState(pendingAsk.value?.ask, askNow.value).remaining)
-  const askExpired = computed(() => askTimeState(pendingAsk.value?.ask, askNow.value).expired)
-  const askCountdownText = computed(() => askTimeState(pendingAsk.value?.ask, askNow.value).text)
+  const askRemaining = computed(() => askTimeState().remaining)
+  const askExpired = computed(() => askTimeState().expired)
+  const askCountdownText = computed(() => askTimeState().text)
 
-  watch(() => pendingAsk.value?.ask, a => {
+  watch(() => pendingAsk.value?.ask, () => {
     askPage.value = 0
     askHi.value = null
-    // 仅在有 deadline 时启心跳；归零后停止（由 onToolStatus 收卡，或用户已提交）
-    if (askNeedsTicker(a)) {
-      // 挂卡的这一刻就先对表：后台标签页里 1s 心跳会被节流到分钟级，不校准则首屏倒计时按旧值算
-      askNow.value = now()
-      if (!timer.id) timer.id = setTicker(() => { askNow.value = now() }, 1000)
-    } else if (timer.id) {
-      clearTicker(timer.id); timer.id = null
-    }
+    // 等待不设时限：不再启用倒计时心跳
     nextTick(() => { const el = askCustomRef.value; if (el && el.focus) el.focus() })
   }, { flush: 'post' })
   // 手动翻页 / 自动跳题后清掉键盘高亮，避免高亮行号与新题不符
@@ -224,7 +217,6 @@ export const useDeepAsk = ctx => {
   const TA = ctx.HTMLTextAreaElement ||
     (typeof HTMLTextAreaElement !== 'undefined' ? HTMLTextAreaElement : null)
   const now = ctx.now || (() => Date.now())
-  const setTicker = ctx.setInterval || ((fn, ms) => setInterval(fn, ms))
   const clearTicker = ctx.clearInterval || (id => clearInterval(id))
   const rawNotify = ctx.notify || ctx.message || {}
   const notify = typeof rawNotify === 'function'
@@ -314,7 +306,7 @@ export const useDeepAsk = ctx => {
     askTimer, curAsk, askPanelHint, askRemaining, askExpired, askCountdownText,
     focusAskRow, onPick, commitCustomAt, advanceAfterSelect,
     onAskCustomKeydown, onAskPanelKeydown, disposeAskTimer
-  } = createAskPanel({ ctx, doc, messages, isNarrow, now, setTicker, clearTicker })
+  } = createAskPanel({ ctx, doc, messages, isNarrow, now, clearTicker })
 
   // ==================== 摘要弹窗的「带要求重新压缩」 ====================
   const csumInstrOpen = ref(false)

@@ -21,11 +21,6 @@ const applySessionScopeResult = (r, approved, scope, a, ctx) => {
 export const resolveApproval = async (m, card, approved, ctx, scope) => {
   const a = resolveApprovalTarget(m, card)
   if (!a || a.busy) return
-  // 倒计时已到点：后端马上按拒绝收尾，不再发必然失败的请求
-  if (a.deadline && ctx.approvalLeftSec(a) <= 0) {
-    ctx.notify.warning('这个审批已超时，本轮将按拒绝继续')
-    return
-  }
   a.busy = true
   // 恢复态卡：本设备没有这一轮的流，批准后后台生成，轮询到落库再重载
   const background = !!a.restored && !(ctx.chatStreams.get(ctx.currentSid())?.msg === m)

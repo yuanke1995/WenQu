@@ -48,8 +48,6 @@ const normalizePlanCard = (prev, raw) => {
   }
   if (card.revising && !card.revisingStarted) {
     card.deadline = 0
-  } else if (card.status === 'pending' && typeof raw.remainingMs === 'number') {
-    card.deadline = raw.remainingMs > 0 ? Date.now() + raw.remainingMs : Date.now()
   }
   if (prev && prev.busy && card.status === 'pending') card.busy = true
   return card

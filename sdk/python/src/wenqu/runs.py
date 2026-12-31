@@ -24,11 +24,11 @@ _ROOT = "/api/ai/v1"
 # 冻结的事件名与稳定错误码（与服务端 OpenRunEmitter / OpenRunErrorCode 对齐）
 RUN_EVENT_NAMES = (
     "run.started", "token", "tool.status", "plan.updated",
-    "approval.required", "artifact.created", "approval.timed_out",
+    "approval.required", "artifact.created",
     "run.done", "run.error",
 )
 RUN_ERROR_CODES = (
-    "internal_error", "resume_expired", "approval_timeout",
+    "internal_error", "resume_expired",
     "rate_limited", "agent_not_found", "invalid_request",
 )
 
@@ -176,7 +176,6 @@ class RunsNamespace:
                on_plan: Optional[Callable[[Any], None]] = None,
                on_approval_required: Optional[Callable[[Dict[str, Any]], None]] = None,
                on_artifact: Optional[Callable[[Dict[str, Any]], None]] = None,
-               on_approval_timed_out: Optional[Callable[[Dict[str, Any]], None]] = None,
                on_done: Optional[Callable[[Dict[str, Any]], None]] = None,
                on_error: Optional[Callable[[Dict[str, Any]], None]] = None,
                on_fallback: Optional[Callable[[Dict[str, Any]], None]] = None,
@@ -214,8 +213,6 @@ class RunsNamespace:
                 on_approval_required(d)
             elif ev.event == "artifact.created" and on_artifact:
                 on_artifact(d)
-            elif ev.event == "approval.timed_out" and on_approval_timed_out:
-                on_approval_timed_out(d)
             elif ev.event == "run.done":
                 if on_done:
                     on_done(d)

@@ -8,7 +8,7 @@ import { resolveApproval as resolveApprovalImpl } from './approvalActions.js'
 export const useChatRouting = ({
   route, hooks, currentSessionId, historyLoads, switchSession, handleApprovalDeepLink,
   createNewSession, autoPick, takeNewChatIntent, sessionStore,
-  chatStreams, messages, notify, emitNotifChanged, pollRestoredAnswer, approveToolCall, approvalLeftSecOf,
+  chatStreams, messages, notify, emitNotifChanged, pollRestoredAnswer, approveToolCall,
 }) => {
   // 路由 query.sid 驱动：只处理"切到某个会话"；sid 清空（新建/删除当前会话）由 tick 信号接管，
   // 避免两条链路同时触发 autoPick / createNew 的竞态
@@ -43,7 +43,7 @@ export const useChatRouting = ({
   const resolveApproval = (m, card, approved, scope) => resolveApprovalImpl(m, card, approved, {
     chatStreams, currentSid: () => currentSessionId.value, notify, emitNotifChanged,
     pollRestoredAnswer: sid => pollRestoredAnswer(sid), scrollSoft: () => hooks.scrollSoft?.(),
-    approveApi: approveToolCall, approvalLeftSec: approvalLeftSecOf,
+    approveApi: approveToolCall, approvalLeftSec: () => 0,
     // 「本会话都允许」时后端会一并批准同工具的其它挂起卡；把它们的卡从所有气泡里摘掉
     dropApprovals: ids => {
       const set = new Set((ids || []).map(String))

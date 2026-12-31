@@ -15,7 +15,6 @@
       <span class="sa-q">{{ cur.question }}</span>
       <span v-if="cur.multi" class="sa-multi">可多选</span>
       <span v-if="answered" class="sa-state ok">已提交，模型继续中…</span>
-      <span v-else-if="expired" class="sa-state warn">已超时，智能体将自行判断…</span>
       <span v-else-if="!live" class="sa-state warn">这一轮已失效（本轮已结束或服务已重启），作答送不到了</span>
       <span v-if="questions.length > 1" class="sa-pager">
         <button class="sa-page" type="button" :disabled="page <= 0 || busy" @click="page--">‹</button>
@@ -56,7 +55,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 
 const props = defineProps({
-  // { askId, questions:[{topic?,question,options[],multi?}], timeoutMs, remainingMs, expired, live }
+  // { askId, questions:[{topic?,question,options[],multi?}], live }
   ask: { type: Object, required: true }
 })
 const emit = defineEmits(['submit', 'ignore'])
@@ -70,9 +69,8 @@ const picks = reactive({})
 const questions = computed(() => (Array.isArray(props.ask.questions) ? props.ask.questions : []))
 const cur = computed(() => questions.value[page.value] || { question: '', options: [] })
 const options = computed(() => (Array.isArray(cur.value.options) ? cur.value.options : []))
-const expired = computed(() => !!props.ask.expired)
 const live = computed(() => props.ask.live !== false)
-const locked = computed(() => busy.value || answered.value || expired.value || !live.value)
+const locked = computed(() => busy.value || answered.value || !live.value)
 
 function slot () {
   const k = page.value

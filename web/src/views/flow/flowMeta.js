@@ -75,7 +75,7 @@ export const BLANK_CONFIGS = {
   http: { method: 'GET', url: '', headers: [], body: '', timeoutMs: 15000 },
   code: { language: 'python', code: '', timeoutSeconds: 60 },
   subagent: { agentId: '', prompt: '', modelRef: '' },
-  approval: { prompt: '', timeoutSeconds: 120, branches: [{ key: 'approve' }, { key: 'reject' }] },
+  approval: { prompt: '', branches: [{ key: 'approve' }, { key: 'reject' }] },
   loop: { maxLoops: 5, branches: [{ key: 'retry', expr: '' }, { key: 'done', expr: '' }] },
   template: { template: '' },
   skill: { skills: [] },

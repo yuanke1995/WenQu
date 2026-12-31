@@ -370,7 +370,7 @@ const summary = await client.runs.stream(run.runId, {
 - 事件流缓冲过期（服务端回 `run.error(code=resume_expired)`）时，SDK 自动重拉
   `GET /v1/runs/{id}` 并通过 `onFallback` 交回状态，**不会把过期伪装成一条从 id=1 开始的新流**。
 - 冻结事件：`run.started / token / tool.status / plan.updated / approval.required /
-  artifact.created / approval.timed_out / run.done / run.error`。未知事件由 `onEvent` 统一交出，
+  artifact.created / run.done / run.error`。未知事件由 `onEvent` 统一交出，
   契约只增不删新增事件不会打断订阅。
 - 其余端点：`get(runId)`、`artifacts(runId)`（当场换发 1 小时签名 URL）、
   `approve(runId, {approvalId, decision, ...})`、`steer(runId, text)`、`stop(runId)`（幂等）。

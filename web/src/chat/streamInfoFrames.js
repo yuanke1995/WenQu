@@ -48,13 +48,11 @@ export const applySkillHitFrame = (msg, raw, onScroll = () => {}) => {
 export const applyApprovalCardFrame = (msg, raw, onScroll = () => {}) => {
   // 工具执行审批（人在回路）：卡片挂到当前 AI 气泡，批准/拒绝后模型继续走。
   // 多卡：父轮自己的审批与子助手分支上翻的审批可能同时挂起，按 id 去重、同一气泡内堆叠。
-  // deadline 让卡片自己走真实倒计时（timeoutMs 是事件下发那一刻的整窗，不能当剩余秒数用）
   try {
     const j = typeof raw === 'string' ? JSON.parse(raw) : raw
-    const timeoutMs = Number(j.timeoutMs) || 120000
     const card = { id: j.approvalId, tool: j.tool, label: j.label, hint: j.hint, args: j.args,
       reason: j.reason || '',
-      subagent: j.subagent || null, timeoutMs, deadline: Date.now() + timeoutMs, busy: false }
+      subagent: j.subagent || null, busy: false }
     const list = (Array.isArray(msg.approvals) ? msg.approvals : []).filter(x => x && x.id !== card.id)
     list.push(card)
     msg.approvals = list

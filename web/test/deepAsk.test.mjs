@@ -55,25 +55,13 @@ test('分页：取当前题、越界回退末题、无题给空占位', () => {
   assert.deepEqual(curAskAt({ questions: [] }, 0), blank)
 })
 
-test('倒计时：无 deadline 不计时；mm:ss、过期、已答三态', () => {
-  assert.deepEqual(askTimeState({ deadline: 0 }, 1000), { remaining: 0, expired: false, text: '' })
-  assert.deepEqual(askTimeState(null, 1000), { remaining: 0, expired: false, text: '' })
-  const live = askTimeState({ deadline: 65000, answered: false }, 0)
-  assert.equal(live.remaining, 65000)
-  assert.equal(live.text, '01:05')
-  assert.equal(live.expired, false)
-  const exp = askTimeState({ deadline: 1000, answered: false }, 2000)
-  assert.equal(exp.remaining, 0)
-  assert.equal(exp.expired, true)
-  assert.equal(exp.text, '00:00')
-  const done = askTimeState({ deadline: 1000, answered: true }, 2000)
-  assert.equal(done.expired, false)
-  assert.equal(done.text, '')
+test('倒计时：等待不设时限，三态恒为不计时/未过期/无文本', () => {
+  assert.deepEqual(askTimeState(), { remaining: 0, expired: false, text: '' })
+  assert.deepEqual(askTimeState(), { remaining: 0, expired: false, text: '' })
 })
 
 test('心跳/自动提交/跳题/受理/自定义跳题判据', () => {
-  assert.equal(askNeedsTicker({ deadline: 10 }), true)
-  assert.equal(askNeedsTicker({ deadline: 0 }), false)
+  assert.equal(askNeedsTicker(), false)
   assert.equal(askAutoSubmitReady({ busy: false, answered: false }, false, true), true)
   assert.equal(askAutoSubmitReady({ busy: true, answered: false }, false, true), false)
   assert.equal(askAutoSubmitReady({ busy: false, answered: false }, true, true), false)
@@ -342,22 +330,15 @@ test('提问面板取数：最后一条挂起卡、队列数、分页当前题�
   assert.equal(log.askHintText.at(-1)[0], a)
 })
 
-test('倒计时三态 computed 与窄屏占位文案', () => {
+test('倒计时三态恒空与窄屏占位文案', () => {
   const { e, state } = build()
-  const proxy = withAsk(state, askCard({ deadline: 65000 }))
-  assert.equal(e.askRemaining.value, 65000)
-  assert.equal(e.askCountdownText.value, '01:05')
+  withAsk(state, askCard())
+  assert.equal(e.askRemaining.value, 0)
+  assert.equal(e.askCountdownText.value, '')
   assert.equal(e.askExpired.value, false)
   assert.equal(e.askCustomPlaceholder.value, '输入你的回答…（Enter 确认）')
   state.isNarrow = true
   assert.equal(e.askCustomPlaceholder.value, '输入你的回答…')
-  e.askNow.value = 66000
-  assert.equal(e.askRemaining.value, 0)
-  assert.equal(e.askExpired.value, true)
-  assert.equal(e.askCountdownText.value, '00:00')
-  proxy.answered = true
-  assert.equal(e.askExpired.value, false)
-  assert.equal(e.askCountdownText.value, '')
 })
 
 test('点选项：单选记录并跳下一未答题、多选留在本题、忙时不受理', () => {
@@ -467,16 +448,14 @@ test('自动提交 watch：整卡可自动提交时只触发一次', async () =>
   assert.equal(log.askSubmitAll.length, 1)
 })
 
-test('提问卡心跳：有 deadline 启表并对表，撤卡后停表', async () => {
-  const { e, state, log } = build()
-  withAsk(state, askCard({ deadline: 5000 }))
+test('提问卡不启用倒计时心跳', async () => {
+  const { state, log } = build()
+  withAsk(state, askCard())
   await nextTick()
-  assert.equal(log.tickers.length, 1)
-  assert.equal(log.tickers[0].ms, 1000)
-  assert.equal(e.askNow.value, 0)
+  assert.equal(log.tickers.length, 0)
   state.msgs = []
   await nextTick(); await nextTick()
-  assert.deepEqual(log.cleared, [1])
+  assert.deepEqual(log.cleared, [])
 })
 
 test('收尾 watch：开始回答收思考面板、结束解除 Esc', async () => {

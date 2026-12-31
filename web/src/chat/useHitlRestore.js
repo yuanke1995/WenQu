@@ -5,14 +5,13 @@
 // 依赖全部显式注入；reactive 从 vue 引入。
 import { reactive } from 'vue'
 
-/** 单张审批卡的恢复态载荷。timeoutMs 传「还剩多少」而不是整窗（卡片倒计时直接读 deadline）。 */
+/** 单张审批卡的恢复态载荷（等待不设时限，不再带倒计时字段）。 */
 function buildApprovalCard (item) {
-  const remainMs = Number(item.remainingMs) || 0
   return {
     id: item.approvalId, tool: item.tool, label: item.label, hint: item.hint, args: item.args,
     reason: item.reason || '',
     subagent: item.subagent || (item.parentSessionId ? { kind: 'subagent', agent: '子助手' } : null),
-    timeoutMs: remainMs, deadline: remainMs > 0 ? Date.now() + remainMs : 0, busy: false, restored: true
+    busy: false, restored: true
   }
 }
 
@@ -57,7 +56,7 @@ export const useHitlRestore = ({
     try {
       const r = await listPendingApprovals(sid)
       items = (r && r.data && Array.isArray(r.data.items)) ? r.data.items : []
-    } catch (e) { return 'error' }   // 拉不动不提示：审批自己有超时兜底，不该打断正常浏览
+    } catch (e) { return 'error' }   // 拉不动不提示：不该打断正常浏览
     if (currentSessionId.value !== sid) return 'none'   // 快速切会话：晚到响应不覆盖当前视图
     const matched = items.filter(x => x && x.approvalId && (!onlyId || x.approvalId === onlyId))
     const alive = matched.filter(x => x.live)

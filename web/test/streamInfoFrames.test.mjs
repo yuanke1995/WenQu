@@ -48,19 +48,19 @@ test('技能命中：按名字去重，后到的 picked 升级、model 不降级
   assert.equal(msg.skillHits.length, 1)
 })
 
-test('审批卡：按 id 去重追加，deadline 从下发时刻起算', () => {
+test('审批卡：按 id 去重追加，不再带倒计时字段', () => {
   const msg = {}
   const before = Date.now()
   applyApprovalCardFrame(msg, { approvalId: 'a', tool: 'write', timeoutMs: 1000 })
   assert.equal(msg.approvals.length, 1)
   assert.equal(msg.approvals[0].id, 'a')
-  assert.ok(msg.approvals[0].deadline >= before + 1000)
+  assert.equal(msg.approvals[0].deadline, undefined)
   applyApprovalCardFrame(msg, { approvalId: 'a', tool: 'write' })
   assert.equal(msg.approvals.length, 1)
   applyApprovalCardFrame(msg, { approvalId: 'b', tool: 'shell', subagent: { id: 1 } })
   assert.equal(msg.approvals.length, 2)
   assert.deepEqual(msg.approvals[1].subagent, { id: 1 })
-  assert.equal(msg.approvals[1].timeoutMs, 120000)
+  assert.equal(msg.approvals[1].timeoutMs, undefined)
 })
 
 test('脚本进度：挂到进行中的 run_code 卡与消息总览；无卡/无 fanOut 忽略', () => {

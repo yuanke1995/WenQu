@@ -258,9 +258,6 @@
                         :options="refGroups" show-search option-filter-prop="label"
                         placeholder="+ 插入上游引用（选节点 · 输出键）" @change="v => insertRef('prompt', v, '\n')" />
             </div>
-            <div class="wf-form-item"><label>超时（秒，超时按拒绝终止本轮运行）</label>
-              <a-input-number v-model:value="editConfig.timeoutSeconds" :min="30" :max="86400" style="width: 160px" />
-            </div>
             <div class="wf-hint">
               分支固定为 <code>approve</code> / <code>reject</code>，各连一条出边（批准走 approve、拒绝走 reject）。
               运行到此挂起，在运行详情的审批卡上裁决后从断点续跑（已完成节点不重复执行）。

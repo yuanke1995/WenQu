@@ -1,11 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { turnMarker, TURN_STOP_SUFFIX, TURN_BUDGET_SUFFIX, TURN_TIMEOUT_SUFFIX, TURN_TRUNC_SUFFIX } from '../src/chat/turnStatus.js'
+import { turnMarker, TURN_STOP_SUFFIX, TURN_TIMEOUT_SUFFIX, TURN_TRUNC_SUFFIX } from '../src/chat/turnStatus.js'
 import { degradationItems, degradationWarn } from '../src/chat/degradation.js'
 
 test('终态标注：按整串字面量识别，优先级互斥', () => {
   assert.equal(turnMarker({ content: '答案' + TURN_STOP_SUFFIX }), 'stopped')
-  assert.equal(turnMarker({ content: '答案' + TURN_BUDGET_SUFFIX }), 'budget')
   assert.equal(turnMarker({ content: '答案' + TURN_TIMEOUT_SUFFIX }), 'timeout')
   assert.equal(turnMarker({ content: '答案' + TURN_TRUNC_SUFFIX }), 'truncated')
   assert.equal(turnMarker({ content: '普通答案' }), '')

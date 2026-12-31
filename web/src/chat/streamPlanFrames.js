@@ -87,8 +87,6 @@ export const applyPlanApproval = (msg, raw, { userMsg = null, messages = [], onS
     // 非字符串直接透传会让卡片渲染成 [object Object]
     c.plan = planText(j.plan) || c.plan
     finishApprovedRevising(c)
-    c.timeoutMs = Number(j.timeoutMs) || 0
-    c.deadline = c.timeoutMs > 0 ? Date.now() + c.timeoutMs : 0
     c.status = 'pending'
     c.busy = false                   // 解锁裁决控件（防御：极端情况下残留的 busy 不卡死面板）
     c.auto = !!j.auto                // 按消息意图自动开启（卡片标「自动开启」）

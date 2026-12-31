@@ -16,7 +16,6 @@
       <span class="sp-tag">执行计划</span>
       <span class="sp-title">模型拟按下面这份计划执行，等你裁决</span>
       <span v-if="answered" class="sp-state ok">已提交，模型继续中…</span>
-      <span v-else-if="expired" class="sp-state warn">已超时，本轮终止</span>
       <span v-else-if="!live" class="sp-state warn">这一轮已失效（本轮已结束或服务已重启），裁决送不到了</span>
     </div>
 
@@ -43,7 +42,7 @@
 import { computed, ref } from 'vue'
 
 const props = defineProps({
-  // { planApprovalId, plan, timeoutMs, remainingMs, expired, live }
+  // { planApprovalId, plan, live }
   plan: { type: Object, required: true }
 })
 const emit = defineEmits(['resolve'])
@@ -58,9 +57,8 @@ const plan = computed(() => {
   if (typeof p === 'string') return p
   return p == null ? '（模型没有给出计划正文）' : JSON.stringify(p, null, 2)
 })
-const expired = computed(() => !!props.plan.expired)
 const live = computed(() => props.plan.live !== false)
-const locked = computed(() => busy.value || answered.value || expired.value || !live.value)
+const locked = computed(() => busy.value || answered.value || !live.value)
 const needOpinion = computed(() => true)
 
 function resolve (payload) {

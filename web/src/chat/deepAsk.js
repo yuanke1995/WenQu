@@ -36,20 +36,11 @@ export const curAskAt = (a, page) => {
   return a.questions[p] || emptyQuestion()
 }
 
-const pad2 = n => String(n).padStart(2, '0')
+/** 提问等待不设时限：不再有剩余时间/超时/倒计时文本三态。 */
+export const askTimeState = () => ({ remaining: 0, expired: false, text: '' })
 
-/** 倒计时三态：剩余毫秒、是否已超时、mm:ss 文本。无 deadline 不计时；已答不显示文本、不算超时。 */
-export const askTimeState = (a, now) => {
-  if (!a || !a.deadline) return { remaining: 0, expired: false, text: '' }
-  const remaining = Math.max(0, a.deadline - now)
-  const expired = !a.answered && remaining <= 0
-  const s = Math.ceil(remaining / 1000)
-  const text = a.answered ? '' : pad2(Math.floor(s / 60)) + ':' + pad2(s % 60)
-  return { remaining, expired, text }
-}
-
-/** 挂卡是否启心跳：有 deadline 才需要；归零后由收卡或提交停表。 */
-export const askNeedsTicker = a => !!(a && a.deadline)
+/** 挂卡不需要倒计时心跳。 */
+export const askNeedsTicker = () => false
 
 /** 整卡自动提交准入：未忙、未答、未过期，且引擎判定整卡可自动提交。 */
 export const askAutoSubmitReady = (a, expired, submittable) =>

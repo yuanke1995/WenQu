@@ -410,26 +410,22 @@
                   <span v-if="a.subagent && a.subagent.agent" class="approval-src">{{ a.subagent.agent }}</span>
                   <span class="approval-tool" :title="store.toolDesc(a.tool, a.hint)">{{ store.toolLabel(a.tool, a.label) }}</span>
                   <code v-if="a.label && a.label !== a.tool" class="approval-raw">{{ a.tool }}</code>
-                  <span class="approval-clock" :class="{ over: store.approvalLeftSecOf(a) <= 0 }">
-                    <clock-circle-outlined />
-                    {{ store.approvalLeftSecOf(a) > 0 ? '剩 ' + store.approvalLeftSecOf(a) + ' 秒' : '已超时' }}
-                  </span>
                 </div>
                 <!-- 「为什么问」：读过外部内容后的强制确认 / 审批档要求，与守卫同源；没有就不占行 -->
                 <p v-if="a.reason" class="approval-why">{{ a.reason }}</p>
                 <pre v-if="store.approvalArgsText(a.args)" class="approval-args">{{ store.approvalArgsText(a.args) }}</pre>
                 <div class="approval-actions">
-                  <span class="approval-hint">{{ store.approvalLeftSecOf(a) > 0 ? '批准后立即执行这一步' : '已超时，本轮将按拒绝继续' }}</span>
-                  <button class="app-btn ghost small" :disabled="a.busy || store.approvalLeftSecOf(a) <= 0"
+                  <span class="approval-hint">批准后立即执行这一步</span>
+                  <button class="app-btn ghost small" :disabled="a.busy"
                           @click="store.resolveApproval(m, a, false)">拒绝</button>
                   <!-- 「批准执行」带下拉：主键是默认动作（只批这一步），箭头里多一档「本次会话都允许」——
                        同一工具后续不再弹卡；箭头单独成键，点主键不会误开菜单 -->
                   <span class="approval-approve-split">
-                    <button class="app-btn small" :disabled="a.busy || store.approvalLeftSecOf(a) <= 0"
+                    <button class="app-btn small" :disabled="a.busy"
                             @click="store.resolveApproval(m, a, true)">批准执行</button>
                     <a-dropdown :trigger="['click']" placement="bottomRight">
                       <button class="app-btn small approval-caret" type="button"
-                              :disabled="a.busy || store.approvalLeftSecOf(a) <= 0"
+                              :disabled="a.busy"
                               title="更多批准方式" aria-label="更多批准方式"><down-outlined /></button>
                       <template #overlay>
                         <a-menu @click="() => store.resolveApproval(m, a, true, 'session')">

@@ -382,10 +382,8 @@ const { resolveApproval } = useChatRouting({
   createNewSession, autoPick, takeNewChatIntent, sessionStore, chatStreams, messages,
   notify: message, emitNotifChanged, pollRestoredAnswer: sid => pollRestoredAnswer(sid),
   approveToolCall,
-  // 这两个由本函数后面的 useHitlRestore / useApprovalClock 装配，此处直接传标识符会 TDZ。
-  // useChatRouting 只在路由 watcher 与点击时调用它们，惰性包装等价。
+  // 它由本函数后面的 useHitlRestore 装配，此处直接传标识符会 TDZ；惰性包装等价。
   handleApprovalDeepLink: (...a) => handleApprovalDeepLink(...a),
-  approvalLeftSecOf: (...a) => approvalLeftSecOf(...a),
 })
 
 // 待批准计划卡与倒计时已抽到 usePendingPlan.js。这里解构接回同名符号。
@@ -442,7 +440,6 @@ const {
  */
 // 提问卡勾选/自定义/提示口径在 ./askUser.js（纯模块）。
 /** 造一张提问卡（SSE 实时下发与刷新/换设备后重建共用这份形状）。
- * @param remainingMs 倒计时剩余毫秒；不传则按 j.timeoutMs 从此刻起算（实时路径没有时差）
  * j.restored=true 表示这张卡是从服务端待答记录重建的：本设备没有这一轮的流式通道，答完后回答在
  * 后台生成，完成由会话级推送 turn_finished 触发历史重载（pollRestoredAnswer 只挂久等提示）。
  */

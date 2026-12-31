@@ -19,12 +19,12 @@ const ROOT = "/api/ai/v1";
 /** 冻结的 v1 事件名（真源：服务端 OpenRunEmitter.EVENTS + run.started 手写帧） */
 export type RunEventName =
   | "run.started" | "token" | "tool.status" | "plan.updated"
-  | "approval.required" | "artifact.created" | "approval.timed_out"
+  | "approval.required" | "artifact.created"
   | "run.done" | "run.error";
 
 /** 稳定错误码（真源：服务端 OpenRunErrorCode） */
 export type RunErrorCode =
-  | "internal_error" | "resume_expired" | "approval_timeout"
+  | "internal_error" | "resume_expired"
   | "rate_limited" | "agent_not_found" | "invalid_request";
 
 export interface RunDetail {
@@ -131,7 +131,6 @@ export interface RunStreamHandlers {
   onPlan?: (d: unknown) => void;
   onApprovalRequired?: (d: Record<string, unknown>) => void;
   onArtifact?: (d: Record<string, unknown>) => void;
-  onApprovalTimedOut?: (d: Record<string, unknown>) => void;
   onDone?: (d: RunDoneData) => void;
   onError?: (d: RunErrorData) => void;
   /** 回放缓冲过期：SDK 已自动降级重拉 GET /runs/{id}，这里交回那份状态 */
@@ -289,7 +288,6 @@ export class Runs {
             case "plan.updated": handlers.onPlan?.(data.plan); break;
             case "approval.required": handlers.onApprovalRequired?.(data); break;
             case "artifact.created": handlers.onArtifact?.(data); break;
-            case "approval.timed_out": handlers.onApprovalTimedOut?.(data); break;
             case "run.done": {
               const d = data as unknown as RunDoneData;
               handlers.onDone?.(d);

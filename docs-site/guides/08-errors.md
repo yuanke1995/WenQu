@@ -28,7 +28,7 @@ lead: v1 的错误体只有一种形状，`code` 可编程、`message` 说人话
 | 401 | `authentication_error` | 没带有效 `X-Api-Key`，或登录门禁拦下 |
 | 403 | `permission_error` | 三种可能：Key 无效；端点在拒绝名单；v1 端点未登记进开放契约。文案会点名 |
 | 404 | `not_found_error` | 资源不存在**或不在可见范围**（刻意同码，避免拿 403/404 差异探测别人的 runId） |
-| 409 | `api_error` | 审批卡已处理或已失效（可能已超时）。重拉事件流取新的 `approvalId` |
+| 409 | `api_error` | 审批卡已处理或已失效。重拉事件流取新的 `approvalId` |
 | 429 | `rate_limit_error` | 限频，窗口 60 秒。退避重试，或让管理员调 `ratelimit.chatPerMinute` |
 | 500 | `internal_error` | 服务端异常。拿 `request_id` 对日志，别只贴一句「500 了」 |
 
@@ -36,7 +36,6 @@ lead: v1 的错误体只有一种形状，`code` 可编程、`message` 说人话
 
 | `code` | 出现在 | 含义 |
 |---|---|---|
-| `approval_timeout` | `approval.timed_out`（过程事件） | 审批卡超时：这一步未执行，本轮仍以 `run.done` 收口。要当失败处理由集成方自己判定 |
 | `resume_expired` | `run.error` | 事件回放缓冲过期（保留 10 分钟），改拉 `GET /runs/{id}` 取终态与输出 |
 | `run_interrupted` | `run.error` | 运行已中断（服务重启 / 副本切换 / 进程被杀）：状态由 `GET /runs/{id}` 在超过 30 分钟且回放缓冲不可用时收敛，不会永远 `running` |
 | `invalid_request` / `authentication_error` / `permission_error` / `not_found` / `rate_limit_error` | HTTP 错误体 | 与状态码一一对应 |

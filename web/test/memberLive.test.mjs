@@ -52,7 +52,7 @@ test('直播态：审批帧挂上可点的审批卡（成员页要能就地批�
   }))
   const card = state.current().approvals[0]
   assert.equal(card.id, 'call_1')
-  assert.ok(card.deadline > Date.now(), '卡片要自带倒计时截止点')
+  assert.equal(card.deadline, undefined, '等待不设时限，不再带倒计时截止点')
 })
 
 test('直播态：recognized 以外的帧静默跳过，不打断整条直播', () => {

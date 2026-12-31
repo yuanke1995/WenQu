@@ -367,21 +367,17 @@
             <span v-if="a.subagent && a.subagent.agent" class="approval-src">{{ a.subagent.agent }}</span>
             <span class="approval-tool">{{ toolLabel(a.tool, a.label) }}</span>
             <code v-if="a.label && a.label !== a.tool" class="approval-raw">{{ a.tool }}</code>
-            <span class="approval-clock" :class="{ over: approvalLeftOf(a) <= 0 }">
-              <clock-circle-outlined />
-              {{ approvalLeftOf(a) > 0 ? '剩 ' + approvalLeftOf(a) + ' 秒' : '已超时' }}
-            </span>
           </div>
           <p v-if="a.reason" class="approval-why">{{ a.reason }}</p>
           <pre v-if="approvalArgsText(a.args)" class="io-pre">{{ approvalArgsText(a.args) }}</pre>
           <div class="approval-actions">
-            <span class="approval-hint">{{ approvalLeftOf(a) > 0 ? '批准后立即执行这一步' : '已超时，本轮将按拒绝继续' }}</span>
-            <button class="btn-ghost" :disabled="a.busy || approvalLeftOf(a) <= 0" @click.stop="$emit('approve', m, a, false)">拒绝</button>
-            <button class="btn-primary" :disabled="a.busy || approvalLeftOf(a) <= 0" @click.stop="$emit('approve', m, a, true)">批准执行</button>
+            <span class="approval-hint">批准后立即执行这一步</span>
+            <button class="btn-ghost" :disabled="a.busy" @click.stop="$emit('approve', m, a, false)">拒绝</button>
+            <button class="btn-primary" :disabled="a.busy" @click.stop="$emit('approve', m, a, true)">批准执行</button>
           </div>
           <!-- 触屏没有下拉箭头的位置：会话级放行做成动作行下面的一行弱链接（同一工具后续不再弹卡） -->
           <button class="approval-allowall" type="button"
-                  :disabled="a.busy || approvalLeftOf(a) <= 0"
+                  :disabled="a.busy"
                   @click.stop="$emit('approve', m, a, true, 'session')">本次会话都允许</button>
         </div>
 
@@ -464,7 +460,7 @@ import {
   LoadingOutlined, DownOutlined, ApiOutlined, BulbOutlined, GlobalOutlined, ClockCircleOutlined
 } from '@ant-design/icons-vue'
 import { resolveImg } from '../utils/markdown'
-import { approvalArgsText, approvalLeftSec } from '../chat/approval'
+import { approvalArgsText } from '../chat/approval'
 import { pendingAnswerText } from '../chat/askUser'
 // 跑轮中簇帽体的贴底跟随与上下边缘渐隐（与 PC 共用同一份指令）
 import { vFollowBottom, vEdgeFade } from '../chat/followBottom'
@@ -536,8 +532,6 @@ const props = defineProps({
   fresh: { type: Boolean, default: false },
   /** 当前目标的交付包（终态卡上的「查看交付」入口用） */
   goalDelivery: { type: Object, default: null },
-  /** 审批倒计时基准（引擎每秒推进的 approvalNow）：与 PC 的 approvalLeftSecOf 同一份口径 */
-  approvalNow: { type: Number, default: 0 },
   /** 计划卡执行进度（planExecProgress 的产物；无清单/不属于本轮时 null） */
   progress: { type: Object, default: null },
   /** 本轮调整记录（执行中插话） */
@@ -556,7 +550,6 @@ const terminalGoal = computed(() => {
   return goalTerminalCardOf(props.goal) ? props.goal : null
 })
 
-const approvalLeftOf = card => approvalLeftSec(card, props.approvalNow)
 
 // 操作行的出现条件（触屏没有 hover）：选中那条、或最后一条回答。
 // 目标指令回声撤的只是里面的动作键（见 showUserActs），行本身照挂——时间要看得见

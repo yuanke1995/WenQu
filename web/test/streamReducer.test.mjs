@@ -44,7 +44,7 @@ test('快照：时间线在工具清单之后重建；思考全文无段时补�
   assert.equal(onlyText.timeline[0].kind, 'think')
 })
 
-test('快照：计划卡 pending 用 remainingMs 换算 deadline，保留用户 busy 与意见', () => {
+test('快照：计划卡 pending 不再换算 deadline，保留用户 busy 与意见', () => {
   const msg = { planCard: { busy: true, editText: '我的意见' } }
   applyTurnSnapshot(msg, {
     running: true,
@@ -52,7 +52,7 @@ test('快照：计划卡 pending 用 remainingMs 换算 deadline，保留用户 
   }, 's1', ctx())
   assert.equal(msg.planCard.busy, true)
   assert.equal(msg.planCard.editText, '我的意见')
-  assert.ok(msg.planCard.deadline > Date.now())
+  assert.equal(msg.planCard.deadline, 0)
   assert.deepEqual(msg.planCard.versions, [{ plan: 'p', feedback: 'f' }])
   // 只有 planRecord 时走派生函数
   const m2 = {}

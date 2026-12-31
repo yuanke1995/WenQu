@@ -1,7 +1,7 @@
 // @ts-check
-// 待批准的计划卡 + 倒计时（从 useChatEngine 抽出）。
-// 倒着找最后一条还挂着 pending/revising 计划的助手消息；仅待确认卡挂 deadline 时走 1 秒心跳。
-import { ref, computed, watch, onUnmounted } from 'vue'
+// 待批准的计划卡（从 useChatEngine 抽出）。
+// 倒着找最后一条还挂着 pending/revising 计划的助手消息；等待不设时限，无倒计时心跳。
+import { computed } from 'vue'
 
 export const usePendingPlan = ({ messages }) => {
 
@@ -21,24 +21,8 @@ const pendingPlan = computed(() => {
   return null
 })
 const curPlanCard = computed(() => pendingPlan.value?.planCard || null)
-// 倒计时心跳（仅待确认卡挂 deadline 时走表，与提问卡的 askNow 同一套节奏）
-const planNow = ref(Date.now())
-let planTimer = null
-watch(() => messages.value.some(m => m.planCard && m.planCard.status === 'pending' && m.planCard.deadline), v => {
-  if (v && !planTimer) planTimer = setInterval(() => { planNow.value = Date.now() }, 1000)
-  if (!v && planTimer) { clearInterval(planTimer); planTimer = null }
-})
-onUnmounted(() => { if (planTimer) clearInterval(planTimer) })
-// 已过 deadline（后端超时收尾的 plan_cancelled 马上到）：操作锁住，避免批准必然失败的那一下
-const planExpired = computed(() => {
-  const c = curPlanCard.value
-  return !!(c && c.deadline && planNow.value >= c.deadline)
-})
-const planCountdownText = computed(() => {
-  const c = curPlanCard.value
-  if (!c || !c.deadline) return ''
-  const s = Math.max(0, Math.ceil((c.deadline - planNow.value) / 1000))
-  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0')
-})
+// 等待不设时限：永不过期、无倒计时文本（保留导出名避免模板与对账大改）
+const planExpired = computed(() => false)
+const planCountdownText = computed(() => '')
   return { pendingPlan, curPlanCard, planExpired, planCountdownText }
 }

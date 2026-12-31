@@ -142,5 +142,4 @@ test('终态：askContinued 的提问卡不撤，转成仍可答的 continued �
   applyToolStatus(msg, { name: 'askUser', status: 'done', askContinued: true }, ctx)
   assert.equal(calls.retired, 0)
   assert.equal(msg.ask.continued, true)
-  assert.equal(msg.ask.deadline, 0)
 })

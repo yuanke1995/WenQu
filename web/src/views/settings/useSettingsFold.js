@@ -263,37 +263,7 @@ export function useSettingsFold({
   const showEngineSwitch = computed(() => engineHiddenCount.value > 0
     && (current.value !== 'maintenance' || isMaintConfig.value))
 
-  /* ==================== 超时档位卡落点 ==================== */
-  const timeoutSectionTitle = () => {
-    const f = FIELDS.find(x => x.backendKey === 'chat.sseTimeoutMs')
-    const p = PANELS.find(x => x.key === 'chat')
-    return f && p && f.section >= 0 ? p.sections[f.section] : null
-  }
-  /** 档位卡：先挂到那一节的标题块下；整节被收起时按节次把「节头 + 档位卡」插回原位 */
-  const formBlocks = computed(() => {
-    const panel = activeFormPanel.value
-    const list = blocksOf(panel, form.value, showEngine.value)
-    const anchor = timeoutSectionTitle()
-    if (!anchor) return list
-    const p = PANELS.find(x => x.key === panel)
-    const anchorIdx = p ? p.sections.indexOf(anchor) : -1
-    const out = []
-    let inserted = false
-    for (const blk of list) {
-      if (!inserted && anchorIdx >= 0 && blk.type === 'sub'
-          && p.sections.indexOf(blk.title) > anchorIdx) {
-        out.push({ type: 'sub', title: anchor }, { type: 'timeoutPreset' })
-        inserted = true
-      }
-      out.push(blk)
-      if (blk.type === 'sub' && blk.title === anchor) {
-        out.push({ type: 'timeoutPreset' })
-        inserted = true
-      }
-    }
-    if (!inserted && anchorIdx >= 0) out.push({ type: 'sub', title: anchor }, { type: 'timeoutPreset' })
-    return out
-  })
+  const formBlocks = computed(() => blocksOf(activeFormPanel.value, form.value, showEngine.value))
 
   const groups = createGroups({
     current, activeFormPanel, form, showEngine, isMaintConfig, taskOwnedKeys, scheduleTasks, formBlocks, engineHiddenCount

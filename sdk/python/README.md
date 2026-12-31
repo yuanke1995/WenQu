@@ -210,7 +210,7 @@ summary = client.runs.stream(
 需要逐帧自行处理的场景用 `client.runs.iter_events(run_id)`（生成器，产出 `RunEvent(id, event, data)`）。
 
 冻结事件：`run.started / token / tool.status / plan.updated / approval.required /
-artifact.created / approval.timed_out / run.done / run.error`。未知事件仍交给 `on_event`。
+artifact.created / run.done / run.error`。未知事件仍交给 `on_event`。
 
 其余端点：`get(run_id)`、`artifacts(run_id)`、`approve(run_id, approval_id, decision, **fields)`、
 `steer(run_id, text)`、`stop(run_id)`。

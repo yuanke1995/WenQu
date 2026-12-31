@@ -118,7 +118,7 @@ export { turnOpen, toggleTurn, turnExpandable, turnWarn } from './turnFold.js'
 import { turnShow as foldShow, turnToggleable as foldToggleable } from './turnFold.js'
 
 // 终态标注与识别在 ./turnStatus.js（纯模块），这里只转出并供本模块内部使用。
-export { TURN_STOP_SUFFIX, TURN_TRUNC_SUFFIX, TURN_BUDGET_SUFFIX, TURN_TIMEOUT_SUFFIX, turnMarker } from './turnStatus.js'
+export { TURN_STOP_SUFFIX, TURN_TRUNC_SUFFIX, TURN_TIMEOUT_SUFFIX, turnMarker } from './turnStatus.js'
 
 const turnShow = m => foldShow(m, turnElapsedMs(m))
 const turnToggleable = m => foldToggleable(m, turnElapsedMs(m))

@@ -37,12 +37,9 @@
       </div>
       <template v-if="isFoldOpen(g.title)">
         <template v-for="(blk, i) in g.blocks" :key="i">
-          <!-- 超时档位：一次写齐四个超时，避免单项调整配出自相矛盾的组合 -->
-          <TimeoutPreset v-if="blk.type === 'timeoutPreset'" :form="form" @apply="applyTimeoutTier" />
-
           <!-- 常规字段（SchemaField 全量复用：类型控件/条件显隐/参数说明）。
                MCP 的管理界面在「智能体」页的个人 Tab -->
-          <template v-else-if="blk.type === 'field'">
+          <template v-if="blk.type === 'field'">
             <SchemaField :field="blk.field" :form="form" :tips="TIPS"
                          :source="sources[blk.field.backendKey]" :secret-hints="secretHints">
               <template v-if="probeKey(blk.field)" #extra>
@@ -67,7 +64,6 @@
 <script setup>
 import { inject } from 'vue'
 import SchemaField from '../../components/SchemaField.vue'
-import TimeoutPreset from '../../components/TimeoutPreset.vue'
 import { SearchOutlined } from '@ant-design/icons-vue'
 // 配置字段折叠视图（从 SettingsPage.vue 抽出）：按 schema 分节折叠 + 搜索 + 工程参数占位行。
 // 只做渲染；分组计算在 useSettingsFold，字段控件复用 SchemaField。
@@ -80,9 +76,6 @@ const {
 } = inject('setPageCtx')
 
 /** 耐心档位控件不直接改 prop，由父级把档位值写回表单 */
-const applyTimeoutTier = values => {
-  if (form?.chat) Object.assign(form.chat, values)
-}
 </script>
 
 <style scoped src="./SettingsPage.css"></style>

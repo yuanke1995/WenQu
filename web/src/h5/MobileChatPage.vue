@@ -106,7 +106,7 @@
           :variant-switching="variantSwitching" :goal="sessionGoal"
           :delivery="deliveryCardOfMessage(m)" :goal-delivery="goalDelivery"
           :pending="artifactPendingOf(m)" :fresh="freshDeliveryOf(m)"
-          :approval-now="approvalNow" :progress="planExecProgressOf(m)"
+          :progress="planExecProgressOf(m)"
           :adjusts="planAdjustsOfMsg(m)"
           @activate="activeIdx = $event"
           @adjust="openPlanAdjust({ m, index: i })"
@@ -359,7 +359,6 @@ const {
   pendingPlan, curPlanCard, planExpired, planCountdownText,
   // 批准后调整（A/B）与执行进度/调整记录：与 PC 同一份引擎口径
   adjustPlanAfterApproval, planExecProgressOf, planAdjustsOfMsg,
-  approvalNow,
   // 目标模式：摘要条常驻在输入卡上方，改原文开底部 sheet，目标卡在「状态与来源」sheet。
   // 词汇、显隐、动作可用性与编辑字段全在引擎侧（与 PC 共用一份），本页只画形状。
   // 没有待确认/验收/倒计时那一档——目标建好就直接跑，跑到头由助手自己停。
@@ -501,35 +500,12 @@ const mAskHint = computed(() => {
   if (a.answered) return '已提交，模型继续中…'
   return askHintText(a, mAskPage.value)
 })
-const mAskNow = ref(Date.now())
-let mAskTimer = null
-const mAskRemaining = computed(() => {
-  const a = pendingAsk.value?.ask
-  if (!a || !a.deadline) return 0
-  return Math.max(0, a.deadline - mAskNow.value)
-})
-const mAskExpired = computed(() => {
-  const a = pendingAsk.value?.ask
-  return !!(a && a.deadline && !a.answered && mAskRemaining.value <= 0)
-})
-const mAskCountdownText = computed(() => {
-  const a = pendingAsk.value?.ask
-  if (!a || !a.deadline || a.answered) return ''
-  const s = Math.ceil(mAskRemaining.value / 1000)
-  const mm = String(Math.floor(s / 60)).padStart(2, '0')
-  const ss = String(s % 60).padStart(2, '0')
-  return mm + ':' + ss
-})
-watch(() => pendingAsk.value?.ask, (a) => {
+const mAskRemaining = computed(() => 0)
+const mAskExpired = computed(() => false)
+const mAskCountdownText = computed(() => '')
+watch(() => pendingAsk.value?.ask, () => {
   mAskPage.value = 0
-  // 挂卡先对表：后台标签页的 1s 心跳会被节流到分钟级，不校准则首屏倒计时按旧值算多出几分钟
-  if (a && a.deadline) {
-    mAskNow.value = Date.now()
-    if (!mAskTimer) mAskTimer = setInterval(() => { mAskNow.value = Date.now() }, 1000)
-  }
-  else if (mAskTimer) { clearInterval(mAskTimer); mAskTimer = null }
 }, { flush: 'post' })
-watch(mAskExpired, (exp) => { if (exp && mAskTimer) { clearInterval(mAskTimer); mAskTimer = null } })
 // 「关键词：说明」拆两段（关键词加粗、说明弱化）；无冒号时整句作关键词
 const askOptionParts = (op) => {
   const s = String(op || '')
@@ -733,9 +709,6 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('resize', onViewportChange)
   stopSessionTabSync()
-  // 提问卡秒表只由 watcher 摘除，而 watcher 随组件卸载停止——卸载后没人能停它，
-  // 1s 心跳永续空转（写已死的 ref）直到整页刷新
-  if (mAskTimer) { clearInterval(mAskTimer); mAskTimer = null }
   // 全屏层随页面走：栈里不能留死条目，否则下一次返回会去关一个已经不存在的界面
   unbindLightbox()
 })
@@ -783,7 +756,6 @@ const pageCtx = {
   hasChips, teamEnabled, closeTeam,
   planModeOn, setPlanMode, submitPlanApproval, revisePlanInPlace, continuePlanConversation,
   pendingPlan, curPlanCard, planExpired, planCountdownText,
-  approvalNow,
   sessionGoal, goalStateLabel, goalStateClass, startGoal,
   goalBarVisible, goalBarMeta, goalBarError, goalRoundLine, goalProgressPercent,
   goalCanPause, goalCanResume, goalCanEdit, goalCanCancel, goalCanClearRecord,

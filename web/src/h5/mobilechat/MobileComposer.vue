@@ -183,32 +183,30 @@
       <div class="m-planp-head">
         <span class="m-planp-tag">执行计划</span>
         <span class="m-planp-ver">v{{ ((curPlanCard.versions || []).length) + 1 }}</span>
-        <span v-if="planExpired" class="m-planp-state warn">已超时，本轮将停止</span>
-        <span v-else class="m-planp-state">{{ curPlanCard.revising ? '修改中…' : '待确认' }}</span>
-        <span v-if="planCountdownText" class="m-planp-timer" :class="{ warn: planExpired }">{{ planCountdownText }}</span>
+        <span class="m-planp-state">{{ curPlanCard.revising ? '修改中…' : '待确认' }}</span>
       </div>
       <textarea v-model="curPlanCard.editText" class="m-planp-ta" rows="2" :maxlength="8000"
-                :disabled="curPlanCard.busy || planExpired"
+                :disabled="curPlanCard.busy"
                 :placeholder="curPlanCard.restored ? '这张卡是恢复的，修改意见会作为新消息发出…' : '不满意？写下要改什么…'"></textarea>
       <div class="m-planp-acts">
         <template v-if="!curPlanCard.restored">
           <button class="m-rec-btn warn" type="button"
-                  :disabled="curPlanCard.busy || planExpired || !(curPlanCard.editText || '').trim()"
+                  :disabled="curPlanCard.busy || !(curPlanCard.editText || '').trim()"
                   @click="revisePlanInPlace(pendingPlan, curPlanCard.editText)">提修改意见</button>
-          <button class="m-rec-btn primary" type="button" :disabled="curPlanCard.busy || planExpired"
+          <button class="m-rec-btn primary" type="button" :disabled="curPlanCard.busy"
                   @click="submitPlanApproval(pendingPlan, 'approve')">确认执行</button>
         </template>
         <button v-else class="m-rec-btn primary" type="button"
-                :disabled="curPlanCard.busy || planExpired || !(curPlanCard.editText || '').trim()"
+                :disabled="curPlanCard.busy || !(curPlanCard.editText || '').trim()"
                 @click="continuePlanConversation(pendingPlan, curPlanCard.editText)">转到对话修改</button>
       </div>
       <div class="m-planp-foot">
         <span class="m-planp-hint">修改会在同一轮生成新版本；确认后才开始动手</span>
         <span class="m-planp-actions">
           <button v-if="!curPlanCard.restored" class="m-planp-link" type="button"
-                  :disabled="curPlanCard.busy || planExpired || !(curPlanCard.editText || '').trim()"
+                  :disabled="curPlanCard.busy || !(curPlanCard.editText || '').trim()"
                   @click="continuePlanConversation(pendingPlan, curPlanCard.editText)">转到对话修改</button>
-          <button class="m-planp-link" type="button" :disabled="curPlanCard.busy || planExpired"
+          <button class="m-planp-link" type="button" :disabled="curPlanCard.busy"
                   @click="submitPlanApproval(pendingPlan, 'cancel')">退出计划</button>
           <button class="m-planp-link quiet" type="button" :disabled="curPlanCard.busy"
                   @click="stop()">停止本轮</button>

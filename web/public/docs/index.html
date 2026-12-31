@@ -441,7 +441,7 @@ print(summary[&quot;status&quot;])</code></pre>
 <li>出站账号恒为 Key 签发人；智能体停用会当场 400（不能靠建新 run 绕开）。</li>
 </ul>
 <h2 id="事件表"><a class="anchor" href="#事件表" aria-hidden="true">#</a>事件表</h2>
-<p><code>event:</code> 行是下面 9 个名字之一，<code>id:</code> 是 <code>seq</code>（从 1 连续），<code>data:</code> 是带 <code>runId</code> 的扁平 JSON。</p>
+<p><code>event:</code> 行是下面 8 个名字之一，<code>id:</code> 是 <code>seq</code>（从 1 连续），<code>data:</code> 是带 <code>runId</code> 的扁平 JSON。</p>
 <div class="tbl-wrap"><table>
 <thead><tr><th>事件</th><th>含义</th><th><code>data</code> 关键字段</th></tr></thead>
 <tbody>
@@ -451,7 +451,6 @@ print(summary[&quot;status&quot;])</code></pre>
 <tr><td><code>plan.updated</code></td><td>计划最新快照（不做逐条 diff）</td><td><code>plan</code></td></tr>
 <tr><td><code>approval.required</code></td><td>需要人决定</td><td><code>approvalId</code> <code>kind</code> <code>payload</code></td></tr>
 <tr><td><code>artifact.created</code></td><td>产生了可下载产物（<strong>在 <code>run.done</code> 之前到</strong>，可即时渲染下载入口）</td><td><code>artifact:{id,filename,ext,size,preview,description}</code></td></tr>
-<tr><td><code>approval.timed_out</code></td><td>审批卡超时（非超时的 <code>warn</code> 不投）；<strong>不代表整轮失败</strong>，见下</td><td><code>code=approval_timeout</code> <code>message</code></td></tr>
 <tr><td><code>run.done</code></td><td>终态成功</td><td><code>status</code> <code>finalContent</code> <code>usage</code> <code>sources</code> <code>artifacts</code></td></tr>
 <tr><td><code>run.error</code></td><td>终态失败</td><td><code>status=failed</code> <code>code</code> <code>message</code> <code>request_id</code></td></tr>
 </tbody></table></div>
@@ -471,13 +470,12 @@ data: {&quot;runId&quot;:&quot;9f2c…&quot;,&quot;approvalId&quot;:&quot;ap_88&
 </div>
 <p><code>decision</code> 统一为 <code>approve | reject | revise | supersede | answer | ignore</code>；<code>kind</code> 是 <code>tool_approval</code> / <code>plan_approval</code> / <code>ask_user</code>。<code>answer</code> 对应问答卡，其他按计划/工具审批处理。</p>
 <ul>
-<li>卡片已处理或已超时 → <strong>409</strong>，文案是「已处理或已失效」。重新拉事件流取新的 <code>approvalId</code>， 不要拿旧 id 重试。</li>
+<li>卡片已处理或已失效 → <strong>409</strong>，文案是「已处理或已失效」。重新拉事件流取新的 <code>approvalId</code>， 不要拿旧 id 重试。</li>
 <li>审批卡不在本副本时由网关内部转发到宿主副本，调用方无感。</li>
 <li><code>approvalId</code> 是不透明字符串（形如 <code>call_…</code>，由产生这张卡的模型调用 id 派生成主键）， 不要解析、不要自己拼，只按事件里给的原样回传。</li>
 </ul>
-<h3 id="超时-这一步被跳过-不是整轮失败"><a class="anchor" href="#超时-这一步被跳过-不是整轮失败" aria-hidden="true">#</a>超时：这一步被跳过，不是整轮失败</h3>
-<p>审批等待到达上限（<code>chat.approvalTimeoutMs</code>，默认 10 分钟）时，先到一帧 <code>approval.timed_out</code>（<code>code=approval_timeout</code>），工具/计划按「未批准」处理； <strong>本轮仍会以 <code>run.done</code> 收口</strong>，<code>finalContent</code> 说明这一步没有执行。</p>
-<p>所以判定要按事件、不要按状态：<code>run.done(status=succeeded)</code> 只表示「这一轮跑完了」， 不代表工具执行过。需要「超时即失败」的集成方，自己把 <code>approval.timed_out</code> 记成失败即可。 只有 <code>run.error</code> 才是整轮失败（<code>code</code> 见「错误码与限频」）。</p>
+<h3 id="审批等待不设时限"><a class="anchor" href="#审批等待不设时限" aria-hidden="true">#</a>审批等待不设时限</h3>
+<p>审批/提问/计划卡等待人工裁决没有时间上限，卡片保持有效直到被裁决、用户停止本轮或会话被删除； 期间轮次挂起、不占服务线程。工具/计划未批准时本轮仍会以 <code>run.done</code> 收口，<code>finalContent</code> 说明这一步没有执行。 只有 <code>run.error</code> 才是整轮失败（<code>code</code> 见「错误码与限频」）。</p>
 <h2 id="续传-last-event-id-seq"><a class="anchor" href="#续传-last-event-id-seq" aria-hidden="true">#</a>续传：<code>Last-Event-ID</code> + seq</h2>
 <div class="code">
   <div class="code-top"><span class="code-lang">bash</span><span class="spacer"></span><button class="copy" type="button">复制</button></div>
@@ -717,7 +715,7 @@ async function fallback(runId) {
 <tr><td>断线超过 10 分钟</td><td>放弃补过程，改拉终态；这是设计上的边界，不是故障</td></tr>
 <tr><td>只需要最终结果</td><td>根本不用事件流：建 run 后轮询 <code>GET /runs/{id}</code> 更省事</td></tr>
 </tbody></table></div>
-<blockquote><p>续传只覆盖<strong>事件回放</strong>，不覆盖审批卡：卡片超时后会以 <code>approval.timed_out</code> 事件收口， 别指望重连后还能补交同一张卡。</p></blockquote>
+<blockquote><p>续传只覆盖<strong>事件回放</strong>，不覆盖审批卡：审批等待不设时限，卡片请通过审批接口（<code>POST /v1/runs/{id}/approvals</code>）提交， 不要指望重连事件流后还能补交同一张卡。</p></blockquote>
 </section>
 <section class="page" id="errors">
   <div class="page-kicker">指南</div>
@@ -744,7 +742,7 @@ async function fallback(runId) {
 <tr><td>401</td><td><code>authentication_error</code></td><td>没带有效 <code>X-Api-Key</code>，或登录门禁拦下</td></tr>
 <tr><td>403</td><td><code>permission_error</code></td><td>三种可能：Key 无效；端点在拒绝名单；v1 端点未登记进开放契约。文案会点名</td></tr>
 <tr><td>404</td><td><code>not_found_error</code></td><td>资源不存在<strong>或不在可见范围</strong>（刻意同码，避免拿 403/404 差异探测别人的 runId）</td></tr>
-<tr><td>409</td><td><code>api_error</code></td><td>审批卡已处理或已失效（可能已超时）。重拉事件流取新的 <code>approvalId</code></td></tr>
+<tr><td>409</td><td><code>api_error</code></td><td>审批卡已处理或已失效。重拉事件流取新的 <code>approvalId</code></td></tr>
 <tr><td>429</td><td><code>rate_limit_error</code></td><td>限频，窗口 60 秒。退避重试，或让管理员调 <code>ratelimit.chatPerMinute</code></td></tr>
 <tr><td>500</td><td><code>internal_error</code></td><td>服务端异常。拿 <code>request_id</code> 对日志，别只贴一句「500 了」</td></tr>
 </tbody></table></div>
@@ -752,7 +750,6 @@ async function fallback(runId) {
 <div class="tbl-wrap"><table>
 <thead><tr><th><code>code</code></th><th>出现在</th><th>含义</th></tr></thead>
 <tbody>
-<tr><td><code>approval_timeout</code></td><td><code>approval.timed_out</code>（过程事件）</td><td>审批卡超时：这一步未执行，本轮仍以 <code>run.done</code> 收口。要当失败处理由集成方自己判定</td></tr>
 <tr><td><code>resume_expired</code></td><td><code>run.error</code></td><td>事件回放缓冲过期（保留 10 分钟），改拉 <code>GET /runs/{id}</code> 取终态与输出</td></tr>
 <tr><td><code>run_interrupted</code></td><td><code>run.error</code></td><td>运行已中断（服务重启 / 副本切换 / 进程被杀）：状态由 <code>GET /runs/{id}</code> 在超过 30 分钟且回放缓冲不可用时收敛，不会永远 <code>running</code></td></tr>
 <tr><td><code>invalid_request</code> / <code>authentication_error</code> / <code>permission_error</code> / <code>not_found</code> / <code>rate_limit_error</code></td><td>HTTP 错误体</td><td>与状态码一一对应</td></tr>

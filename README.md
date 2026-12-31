@@ -189,7 +189,7 @@ export AI_VAPID_PRIVATE_KEY=              # VAPID 私钥；多副本必须同一
 export AI_VAPID_SUBJECT=mailto:admin@wenqu.local  # 推送服务要求的联系标识
 ```
 
-> **行为参数与模型配置不走环境变量**：`config-schema.json` 共 **98 个字段**（15 项 `personalOnly` 在**个人设置**维护，83 项管理端字段中 **74 项**在**系统设置页**可见、9 项为隐藏字段）；个人专属项含知识块填充上限、浏览器执行位置、问答推荐追问开关与联网搜索整套。内部与部署键由 `ConfigDefaults` / `ConfigService.defaults()` 定义，不进设置页（`config-schema.json` → `c_ai_config`，保存即生效）；聊天 / 视觉 / 向量 / 重排 / OCR 等模型走**模型供应商**登记 + 引用绑定（API Key RSA 加密入库，无全局兜底）。`application.yml` 不存任何模型网关与密钥；Web Push 的 VAPID 私钥只从环境变量读取，SMTP 口令走设置页（RSA 加密入库、不回显明文）。
+> **行为参数与模型配置不走环境变量**：`config-schema.json` 共 **94 个字段**（15 项 `personalOnly` 在**个人设置**维护，79 项管理端字段中 **74 项**在**系统设置页**可见、5 项为隐藏字段）；个人专属项含知识块填充上限、浏览器执行位置、问答推荐追问开关与联网搜索整套。内部与部署键由 `ConfigDefaults` / `ConfigService.defaults()` 定义，不进设置页（`config-schema.json` → `c_ai_config`，保存即生效）；聊天 / 视觉 / 向量 / 重排 / OCR 等模型走**模型供应商**登记 + 引用绑定（API Key RSA 加密入库，无全局兜底）。`application.yml` 不存任何模型网关与密钥；Web Push 的 VAPID 私钥只从环境变量读取，SMTP 口令走设置页（RSA 加密入库、不回显明文）。
 
 **本机执行器（工作区文件）**：工作区的文件在用户电脑上，需要在**那台电脑**上跑执行器：
 ```bash
@@ -642,7 +642,7 @@ spring:
 
 ### 系统设置（98 个 schema 字段 / 74 项设置页可见）
 
-设置项 schema 唯一定义源是 `src/main/resources/config-schema.json`（缺失即启动失败），共 **98 个字段**：必需 1 / 调优 32 / 工程参数 65。其中 **15 项 `personalOnly`** 在个人设置维护，管理端可见 **83 项**（9 项为 `hidden`，设置页可见 **74 项**）。不进 schema 的内部与部署键由 `ConfigDefaults` / `ConfigService.defaults()` 定义，另有 50 项内部键；个人归档偏好 `session.autoArchiveEnabled` / `autoArchiveDays` 存于 `c_ai_user`，经 `/user/preference` 读写。
+设置项 schema 唯一定义源是 `src/main/resources/config-schema.json`（缺失即启动失败），共 **94 个字段**：必需 1 / 调优 32 / 工程参数 61。其中 **15 项 `personalOnly`** 在个人设置维护，管理端可见 **79 项**（5 项为 `hidden`，设置页可见 **74 项**）。不进 schema 的内部与部署键由 `ConfigDefaults` / `ConfigService.defaults()` 定义，另有 50 项内部键；个人归档偏好 `session.autoArchiveEnabled` / `autoArchiveDays` 存于 `c_ai_user`，经 `/user/preference` 读写。
 
 **归属分层**：
 
@@ -695,7 +695,7 @@ spring:
 | 文档解析队列扫描 | 内置节拍(5s) | 抢占 `c_ai_parse_task` 到期任务交给 worker 池（上传与重解析全靠它推动，DB 队列不怕进程重启） |
 | 网页源定时刷新 | 内置节拍(60s) | 扫描到期且开启自动刷新的 URL 文档，重抓网页并同名替换重建 |
 | 沙盒空闲回收 | 内置节拍(10min) | 回收空闲超过 `sandbox.idleReleaseMinutes`（60 分钟，0=不回收）的会话沙盒容器 |
-| 工作流审批超时回收 | 内置节拍(60s) | 挂起超过节点 `timeoutSeconds` 的人工审核 run 落 timeout 终态 |
+| 工作流审批孤儿回收 | 内置节拍(60s) | 回收 PENDING 审批记录已丢失的挂起 run（人工审核等待不设时限） |
 | 工作流定时触发 | 内置节拍(30s) | 扫描到期的定时工作流并派发已发布版本运行（先推进 `next_run_at` 防重复） |
 | Trace 线上采样 | `trace.samplingIntervalMs`(1d) | 线上对话按规则入采样池（差评必采 + 无引用 / 随机限额），供标注回流评测集 |
 
@@ -737,7 +737,7 @@ WenQu/                               # 工作区根（git 仓库名 WenQu；本�
 │   └── application-local.yml        # 本地开发私有配置（含密钥与数据目录，.gitignore 忽略，不打进构建产物）
 ├── src/main/resources/
 │   ├── application.yml              # 配置（关键密钥无默认值：DB_PASSWORD 缺失 fail-fast）
-│   ├── config-schema.json           # 设置项 schema 唯一定义源（10 面板 / 98 字段，缺失即启动失败）
+│   ├── config-schema.json           # 设置项 schema 唯一定义源（10 面板 / 94 字段，缺失即启动失败）
 │   ├── db/migration/                # Flyway V1 单一基线（空库首次启动一次建全 96 表）+ V2 会话归档 + V3 webhook 幂等
 │   ├── manual/*.md                  # 《问渠使用手册》16 篇（随包分发，同步后成为官方内置知识库）
 │   └── skills/*/SKILL.md            # 内置技能

@@ -192,10 +192,6 @@
           <span v-if="store.curAsk.multi" class="askp-multi">可多选</span>
           <span v-if="store.pendingAsk.ask.answered" class="askp-state ok">已提交，模型继续中…</span>
           <span v-else-if="store.pendingAsk.ask.continued" class="askp-state">本轮已先继续 · 答完作为用户消息送达</span>
-          <span v-else-if="store.askExpired" class="askp-state warn">已超时，智能体将自行判断…</span>
-          <span v-if="store.askCountdownText" class="askp-timer" :class="{ warn: store.askExpired }">
-          <clock-circle-outlined /> {{ store.askCountdownText }}
-          </span>
           <span v-if="store.pendingAsk.ask.questions.length > 1" class="askp-pager">
           <button class="askp-page-btn" type="button" :disabled="store.askPage <= 0 || store.pendingAsk.ask.busy" @click="store.askPage--">‹</button>
           <span class="askp-page-num">{{ store.askPage + 1 }} / {{ store.pendingAsk.ask.questions.length }}</span>
@@ -205,7 +201,7 @@
           <div class="askp-opts">
           <button v-for="(op, oi) in store.curAsk.options" :key="oi" type="button"
           class="askp-opt" :class="{ sel: store.askOptionPicked(store.pendingAsk.ask, store.askPage, oi), 'k-hi': store.askHi === oi }"
-          :disabled="store.pendingAsk.ask.busy || store.pendingAsk.ask.answered || store.askExpired" @click="store.onPick(oi)">
+          :disabled="store.pendingAsk.ask.busy || store.pendingAsk.ask.answered" @click="store.onPick(oi)">
           <!-- 多选行前方块=勾选框（点一下勾上、再点取消）；单选题保持原来的「点选即换」，不额外画圈：
                一行只有一个可选项时，勾选框只是把同一件事画第二遍 -->
           <span v-if="store.curAsk.multi" class="askp-tick" :class="{ on: store.askOptionPicked(store.pendingAsk.ask, store.askPage, oi) }"></span>
@@ -217,7 +213,7 @@
           <span v-if="store.curAsk.multi" class="askp-tick" :class="{ on: store.askCustomPicked(store.pendingAsk.ask, store.askPage) }"></span>
           <span class="askp-no">{{ store.curAsk.options.length + 1 }}.</span>
           <input :ref="el => setRef('askCustomRef', el)" v-model="store.pendingAsk.ask.customs[store.askPage]" class="askp-input" :maxlength="2000"
-          :disabled="store.pendingAsk.ask.busy || store.pendingAsk.ask.answered || store.askExpired"
+          :disabled="store.pendingAsk.ask.busy || store.pendingAsk.ask.answered"
           :placeholder="store.askCustomPlaceholder" @blur="store.commitCustomAt(store.askPage, false)" @keydown="store.onAskCustomKeydown" />
           </div>
           </div>
@@ -229,8 +225,8 @@
           <button class="app-btn ghost small p-stop" type="button"
           title="叫停整轮：不再执行任何工具，已生成的内容按「已停止本轮」保留。与「忽略」不同——忽略会让智能体带着「你没答」继续作答"
           @click="store.stopNow">停止本轮</button>
-          <button v-if="!store.pendingAsk.ask.continued" class="app-btn ghost small" :disabled="store.pendingAsk.ask.busy || store.pendingAsk.ask.answered || store.askExpired" @click="store.ignoreAsk(store.pendingAsk)">忽略</button>
-          <button class="app-btn small" :disabled="store.pendingAsk.ask.busy || store.pendingAsk.ask.answered || store.askExpired" @click="store.askSubmitAll(store.pendingAsk)">提交（{{ store.askAnsweredCount(store.pendingAsk.ask) }} / {{ store.pendingAsk.ask.questions.length }}）</button>
+          <button v-if="!store.pendingAsk.ask.continued" class="app-btn ghost small" :disabled="store.pendingAsk.ask.busy || store.pendingAsk.ask.answered" @click="store.ignoreAsk(store.pendingAsk)">忽略</button>
+          <button class="app-btn small" :disabled="store.pendingAsk.ask.busy || store.pendingAsk.ask.answered" @click="store.askSubmitAll(store.pendingAsk)">提交（{{ store.askAnsweredCount(store.pendingAsk.ask) }} / {{ store.pendingAsk.ask.questions.length }}）</button>
           </span>
           </div>
           </div>
@@ -244,36 +240,32 @@
           <div class="planp-head">
           <span class="planp-tag">执行计划</span>
           <span class="planp-ver">v{{ ((store.curPlanCard.versions || []).length) + 1 }}</span>
-          <span v-if="store.planExpired" class="planp-state warn">已超时，本轮将停止</span>
-          <span v-else class="planp-state">{{ store.curPlanCard.revising ? '修改中…' : '待确认' }}</span>
-          <span v-if="store.planCountdownText" class="planp-timer" :class="{ warn: store.planExpired }">
-          <clock-circle-outlined /> {{ store.planCountdownText }}
-          </span>
+          <span class="planp-state">{{ store.curPlanCard.revising ? '修改中…' : '待确认' }}</span>
           </div>
           <div class="planp-row">
           <a-textarea v-model:value="store.curPlanCard.editText" class="planp-input" :bordered="false"
           :auto-size="{ minRows: 1, maxRows: 6 }" :maxlength="8000"
-          :disabled="store.curPlanCard.busy || store.planExpired"
+          :disabled="store.curPlanCard.busy"
           :placeholder="store.curPlanCard.restored ? '这张卡是恢复的，修改意见会作为新消息发出…' : '不满意？写下要改什么…（Enter 送出）'"
           @keydown="store.onPlanPanelKeydown" />
           <template v-if="!store.curPlanCard.restored">
           <button type="button" class="planp-btn warn"
-          :disabled="store.curPlanCard.busy || store.planExpired || !(store.curPlanCard.editText || '').trim()"
+          :disabled="store.curPlanCard.busy || !(store.curPlanCard.editText || '').trim()"
           @click="store.revisePlanInPlace(store.pendingPlan, store.curPlanCard.editText)">提修改意见</button>
-          <button type="button" class="planp-btn primary" :disabled="store.curPlanCard.busy || store.planExpired"
+          <button type="button" class="planp-btn primary" :disabled="store.curPlanCard.busy"
           @click="store.submitPlanApproval(store.pendingPlan, 'approve')">确认执行</button>
           </template>
           <button v-else type="button" class="planp-btn primary"
-          :disabled="store.curPlanCard.busy || store.planExpired || !(store.curPlanCard.editText || '').trim()"
+          :disabled="store.curPlanCard.busy || !(store.curPlanCard.editText || '').trim()"
           @click="store.continuePlanConversation(store.pendingPlan, store.curPlanCard.editText)">转到对话修改</button>
           </div>
           <div class="planp-foot">
           <span class="planp-hint">修改会在同一轮生成新版本，不打断对话；「确认执行」后才开始动手</span>
           <span class="planp-links">
           <button v-if="!store.curPlanCard.restored" type="button" class="planp-link"
-          :disabled="store.curPlanCard.busy || store.planExpired || !(store.curPlanCard.editText || '').trim()"
+          :disabled="store.curPlanCard.busy || !(store.curPlanCard.editText || '').trim()"
           @click="store.continuePlanConversation(store.pendingPlan, store.curPlanCard.editText)">转到对话修改</button>
-          <button type="button" class="planp-link" :disabled="store.curPlanCard.busy || store.planExpired"
+          <button type="button" class="planp-link" :disabled="store.curPlanCard.busy"
           @click="store.submitPlanApproval(store.pendingPlan, 'cancel')">退出计划</button>
           <button type="button" class="planp-link quiet" title="叫停整轮：不再执行任何工具"
           @click="store.stopNow">停止本轮</button>

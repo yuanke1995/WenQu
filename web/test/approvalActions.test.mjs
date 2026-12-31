@@ -27,12 +27,12 @@ test('审批：无卡/忙时不动', async () => {
   await resolveApproval(b.m, b.card, true, b.ctx)
 })
 
-test('审批：超时不再发请求', async () => {
+test('审批：等待不设时限，旧 deadline 字段不再拦截提交', async () => {
   const { card, m, calls, ctx } = make({ approvalLeftSec: () => 0 })
   card.deadline = 1
   await resolveApproval(m, card, true, ctx)
-  assert.deepEqual(calls.warn, ['这个审批已超时，本轮将按拒绝继续'])
-  assert.equal(card.busy, false)
+  assert.deepEqual(calls.warn, [])
+  assert.equal(m.approvals.length, 0)
 })
 
 test('审批：成功撤卡、发通知并贴底', async () => {

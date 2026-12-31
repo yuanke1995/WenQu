@@ -1,5 +1,5 @@
 // @ts-check
-// 工具审批卡的共享口径：状态文案、参数展示与剩余秒数。
+// 工具审批卡的共享口径：状态文案与参数展示。
 // PC（ChatPage）与移动壳（MobileMsgRow）同吃这一份，避免两端对同一个状态各写一遍。
 
 export const approvalStatusText = status => ({
@@ -19,8 +19,3 @@ export const approvalArgsText = args => {
   return s === '' || s === '{}' ? '' : s
 }
 
-/** 剩余秒数（向上取整，到点即 0）；卡上没有 deadline 的按 0 处理 */
-export const approvalLeftSec = (card, now) => {
-  if (!card || !card.deadline) return 0
-  return Math.max(0, Math.ceil((card.deadline - now) / 1000))
-}

@@ -195,19 +195,19 @@
   "id": "事件表",
   "page": "参考",
   "title": "事件表",
-  "text": "事件表 event: 行是下面 9 个名字之一， id: 是 seq （从 1 连续）， data: 是带 runId 的扁平 JSON。 事件 含义 data 关键字段 run.started 运行已建立（永远是 seq=1 ） runId sessionId agentId status=running token 正文 真增量 delta tool.status 工具执行进度 native:"
+  "text": "事件表 event: 行是下面 8 个名字之一， id: 是 seq （从 1 连续）， data: 是带 runId 的扁平 JSON。 事件 含义 data 关键字段 run.started 运行已建立（永远是 seq=1 ） runId sessionId agentId status=running token 正文 真增量 delta tool.status 工具执行进度 native:"
  },
  {
   "id": "审批-回同一条-run",
   "page": "参考",
   "title": "审批：回同一条 run",
-  "text": "审批：回同一条 run decision 统一为 approve | reject | revise | supersede | answer | ignore ； kind 是 tool_approval / plan_approval / ask_user 。 answer 对应问答卡，其他按计划/工具审批处理。 卡片已处理或已超时 → 409 ，文案是「已处理或已失效」。重新拉事件流取新的 "
+  "text": "审批：回同一条 run decision 统一为 approve | reject | revise | supersede | answer | ignore ； kind 是 tool_approval / plan_approval / ask_user 。 answer 对应问答卡，其他按计划/工具审批处理。 卡片已处理或已失效 → 409 ，文案是「已处理或已失效」。重新拉事件流取新的 "
  },
  {
-  "id": "超时-这一步被跳过-不是整轮失败",
+  "id": "审批等待不设时限",
   "page": "参考",
-  "title": "超时：这一步被跳过，不是整轮失败",
-  "text": "超时：这一步被跳过，不是整轮失败 审批等待到达上限（ chat.approvalTimeoutMs ，默认 10 分钟）时，先到一帧 approval.timed_out （ code=approval_timeout ），工具/计划按「未批准」处理； 本轮仍会以 run.done 收口 ， finalContent 说明这一步没有执行。 所以判定要按事件、不要按状态： run.done(stat"
+  "title": "审批等待不设时限",
+  "text": "审批等待不设时限 审批/提问/计划卡等待人工裁决没有时间上限，卡片保持有效直到被裁决、用户停止本轮或会话被删除； 期间轮次挂起、不占服务线程。工具/计划未批准时本轮仍会以 run.done 收口， finalContent 说明这一步没有执行。 只有 run.error 才是整轮失败（ code 见「错误码与限频」）。"
  },
  {
   "id": "续传-last-event-id-seq",
@@ -321,7 +321,7 @@
   "id": "run-链路的专用-code",
   "page": "指南",
   "title": "run 链路的专用 code",
-  "text": "run 链路的专用 code code 出现在 含义 approval_timeout approval.timed_out （过程事件） 审批卡超时：这一步未执行，本轮仍以 run.done 收口。要当失败处理由集成方自己判定 resume_expired run.error 事件回放缓冲过期（保留 10 分钟），改拉 GET /runs/{id} 取终态与输出 run_interrupted "
+  "text": "run 链路的专用 code code 出现在 含义 resume_expired run.error 事件回放缓冲过期（保留 10 分钟），改拉 GET /runs/{id} 取终态与输出 run_interrupted run.error 运行已中断（服务重启 / 副本切换 / 进程被杀）：状态由 GET /runs/{id} 在超过 30 分钟且回放缓冲不可用时收敛，不会永远 running"
  },
  {
   "id": "缺-scope-的文案到底写了什么",

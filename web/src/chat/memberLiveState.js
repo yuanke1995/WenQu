@@ -55,7 +55,7 @@ const handleToolStatusFrame = (state, content) => {
 const handleAskUserFrame = (state, content) => {
   const { msg, scroll } = state
   const j = parse(content)
-  if (j) { attachAskCard(msg, j, j.timeoutMs); scroll() }
+  if (j) { attachAskCard(msg, j); scroll() }
 }
 
 const handleArtifactFrame = (state, content) => {

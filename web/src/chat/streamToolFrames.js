@@ -87,7 +87,7 @@ const applyTerminalSideEffects = (msg, t, ctx) => {
   // askUser 已出终态（用户已答，或忽略后按「未作答」收尾）：问答记录卡接管展示，撤掉提问卡。
   // askContinued 例外：前台等待到点、按 pending 送回了模型，这张卡仍可答——撤了就等于把超时当成用户跳过
   if (t.name === 'askUser' && msg.ask) {
-    if (t.askContinued) { msg.ask.continued = true; msg.ask.deadline = 0 } else ctx.retireAskCard(msg)
+    if (t.askContinued) { msg.ask.continued = true } else ctx.retireAskCard(msg)
   }
   if (t.name === 'run_code') msg.runBoard = null
 }
