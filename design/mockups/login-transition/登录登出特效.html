@@ -1,0 +1,1563 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>问渠 · 登录 / 登出过场特效 · 5 版成片级方案</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --panel: #ffffff;
+    --border: #e7eaf0;
+    --text: #1f2329;
+    --text2: #5f6570;
+    --text3: #98a0aa;
+    --accent: #2e6be6;
+    --brand: #2a5fe0;
+    --brand2: #5e93f5;
+    --serif: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); font-family: var(--font); color: var(--text); }
+  .stage { position: fixed; inset: 0; overflow: hidden; background: var(--bg); }
+  .mk { display: inline-flex; flex: none; }
+  .mk svg { display: block; width: 100%; height: 100%; }
+
+  /* ==================== 场景容器 ==================== */
+  .pane { position: absolute; inset: 0; display: none; }
+  .pane.shown { display: block; }
+
+  /* ==================== 登录页场景 ==================== */
+  .lg {
+    position: absolute; inset: 0; overflow: hidden; color: var(--text);
+    background:
+      radial-gradient(760px 400px at 88% 10%, rgba(94, 147, 245, .10), transparent 60%),
+      radial-gradient(900px 520px at 6% 88%, rgba(94, 147, 245, .08), transparent 62%),
+      radial-gradient(720px 380px at 12% 6%, rgba(94, 147, 245, .10), transparent 60%),
+      linear-gradient(165deg, #f3f7fd 0%, #edf2fa 50%, #e7eef9 100%);
+  }
+  .lg-waves { position: absolute; left: 0; right: 0; bottom: -2px; width: 100%; height: 200px; pointer-events: none; }
+  .lg-waves .w1 { fill: rgba(94, 147, 245, .10); }
+  .lg-waves .w2 { fill: rgba(94, 147, 245, .08); }
+  .lg-waves .w3 { fill: rgba(42, 95, 224, .10); }
+  .lg-hero { position: absolute; left: 64px; top: 0; bottom: 0; display: flex; align-items: center; z-index: 1; }
+  .lg-hero-inner { padding: 40px 0; transform: translateY(-8px); }
+  .lg-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 48px; }
+  .lg-brand-name { font-size: 18px; font-weight: 600; letter-spacing: 2px; }
+  .lg-brand-slogan { font-size: 12px; color: var(--text3); margin-top: 2px; }
+  .lg-poem { margin: 0; font-family: var(--serif); font-size: 30px; font-weight: 600; line-height: 1.65; letter-spacing: 1px; color: #2450c8; }
+  .lg-cite { margin: 14px 0 0; font-size: 13px; color: var(--text3); }
+  .lg-feats { list-style: none; margin: 44px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+  .lg-feats li { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text2); }
+  .lg-feats li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: rgba(42, 95, 224, .65); flex: none; }
+  .lg-dot { position: absolute; top: 45px; right: 61px; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; z-index: 3; cursor: pointer; }
+  .lg-dot::after {
+    content: ''; display: block; width: 10px; height: 10px; margin: 0 auto; border-radius: 50%;
+    background: #2a5fe0; opacity: .85;
+    box-shadow: 0 0 0 6px rgba(42, 95, 224, .10), 0 0 26px 8px rgba(42, 95, 224, .16);
+    animation: lg-dotpulse 5s ease-in-out infinite;
+  }
+  @keyframes lg-dotpulse { 0%, 100% { opacity: .85; } 50% { opacity: .45; } }
+  .lg-card {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 384px; max-width: calc(100% - 40px); padding: 30px 30px 22px;
+    background: #fff; border: 1px solid #e6e9ed; border-radius: 14px;
+    box-shadow: 0 12px 36px rgba(31, 60, 120, .10); z-index: 2;
+  }
+  .lg-title { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 600; letter-spacing: 1px; margin: 0 0 6px; }
+  .lg-title::after { content: ''; flex: 1; height: 2px; border-radius: 1px; background: linear-gradient(90deg, rgba(42,95,224,.30), rgba(42,95,224,0)); }
+  .lg-sub { font-size: 13px; color: var(--text2); margin: 0 0 18px; }
+  .lg-label { font-size: 13px; color: var(--text); margin: 0 0 6px; }
+  .lg-input {
+    height: 34px; display: flex; align-items: center; padding: 0 11px; margin-bottom: 14px;
+    background: #fff; border: 1px solid #dfe4ee; border-radius: 8px; font-size: 13px; color: var(--text3);
+  }
+  .lg-input.pwd { letter-spacing: 2px; }
+  .lg-submit {
+    width: 100%; height: 34px; margin-top: 2px; border: none; border-radius: 8px; cursor: pointer;
+    background: linear-gradient(180deg, #3b78ec, #2e6be6); color: #fff; font-size: 13px; font-family: inherit;
+    transition: filter .15s ease, transform .12s ease;
+  }
+  .lg-submit:hover { filter: brightness(1.05); }
+  .lg-submit:active { transform: translateY(1px); }
+  .lg-submit:disabled { opacity: .7; cursor: default; }
+  .lg-alt {
+    margin-top: 18px; padding-top: 14px; border-top: 1px solid #e6e9ed;
+    display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--text2);
+  }
+  .lg-alt a { color: var(--accent); text-decoration: none; }
+  .lg-alt .sep { color: var(--text3); }
+
+  /* ==================== 工作台场景 ==================== */
+  .ap { position: absolute; inset: 0; display: flex; background: #f5f7fa; color: var(--text); }
+  .ap-rail {
+    width: 60px; flex: none; background: #fff; border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 6px;
+  }
+  .ap-rail-brand { width: 28px; height: 28px; margin-bottom: 8px; }
+  .ap-rail-ic {
+    width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+    border-radius: 10px; color: var(--text2); position: relative;
+  }
+  .ap-rail-ic.on { background: #eef2f7; color: var(--accent); }
+  .ap-rail-ic.on::before { content: ''; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+  .ap-rail-sp { flex: 1; }
+  .ap-avatar {
+    width: 28px; height: 28px; border-radius: 50%; flex: none;
+    background: linear-gradient(135deg, #7aa3f5, #2a5fe0); color: #fff; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ap-nav {
+    width: 264px; flex: none; background: #fff; border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; padding: 12px 12px 10px; min-height: 0;
+  }
+  .ap-newchat {
+    height: 36px; border-radius: 9px; margin-bottom: 10px; flex: none;
+    background: linear-gradient(180deg, #3b78ec, #2e6be6); color: #fff; font-size: 13px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    box-shadow: 0 3px 10px rgba(46, 107, 230, .22);
+  }
+  .ap-search {
+    height: 32px; border-radius: 8px; background: #f2f4f8; flex: none;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 10px; font-size: 12px; color: var(--text3); margin-bottom: 12px;
+  }
+  .ap-search kbd { font-family: inherit; font-size: 11px; background: #fff; border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; color: var(--text3); }
+  .ap-group { font-size: 11px; color: var(--text3); padding: 8px 6px 4px; flex: none; }
+  .ap-session { padding: 8px 9px; border-radius: 8px; font-size: 13px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+  .ap-session.on { background: #eef2fb; color: var(--text); }
+  .ap-navfoot { margin-top: auto; border-top: 1px solid #eef0f3; padding-top: 10px; display: flex; align-items: center; gap: 8px; flex: none; }
+  .ap-navfoot-name { font-size: 12px; color: var(--text); flex: 1; }
+  .ap-logout {
+    font: inherit; font-size: 12px; color: var(--text2); background: #f2f4f8;
+    border: 0; border-radius: 7px; padding: 5px 10px; cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .ap-logout:hover { background: #e8edf6; color: var(--text); }
+  .ap-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #f5f7fa; }
+  .ap-head { height: 52px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+  .ap-head-title { font-size: 13px; color: var(--text2); }
+  .ap-head-actions { display: flex; gap: 8px; }
+  .ap-pill { height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid #e3e8f0; background: #fff; font-size: 12px; color: var(--text2); display: flex; align-items: center; }
+  .ap-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 24px 28px; min-height: 0; }
+  .ap-welcome { text-align: center; margin-bottom: 42px; }
+  .ap-welcome h2 { margin: 12px 0 5px; font-size: 16px; font-weight: 500; }
+  .ap-welcome p { margin: 0; font-size: 13px; color: var(--text3); }
+  .ap-chips { display: flex; gap: 8px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+  .ap-chips span { font-size: 12px; color: var(--text2); background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; }
+  .ap-composer {
+    width: 100%; max-width: 900px; background: #fff; border: 1px solid #c5d5f5; border-radius: 14px;
+    box-shadow: 0 6px 22px rgba(31, 60, 120, .07); padding: 14px 16px 12px; flex: none;
+  }
+  .ap-comp-row { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+  .ap-comp-ph { font-size: 13px; color: var(--text3); }
+  .ap-send { width: 28px; height: 28px; border-radius: 50%; background: #2e6be6; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .ap-dock { width: 340px; flex: none; background: #fff; border-left: 1px solid var(--border); display: flex; flex-direction: column; }
+  .ap-dock-tabs { display: flex; gap: 4px; padding: 12px 14px; border-bottom: 1px solid #eef0f3; }
+  .ap-dock-tab { font-size: 12px; padding: 5px 10px; border-radius: 7px; color: var(--text2); }
+  .ap-dock-tab.on { background: #eef2fb; color: var(--accent); font-weight: 500; }
+  .ap-dock-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .ap-dcard { border: 1px solid #eef0f3; border-radius: 10px; padding: 11px 12px; }
+  .ap-dcard .t { font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+  .ap-dcard .s { font-size: 11px; color: var(--text3); line-height: 1.6; }
+
+  /* ==================== 特效层 ==================== */
+  .fx-root { position: absolute; inset: 0; z-index: 1000; pointer-events: none; }
+  .fx { position: absolute; inset: 0; overflow: hidden; }
+
+  /* 题字层 */
+  .fx-title {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    pointer-events: none; opacity: 0; color: #fff; text-align: center; will-change: transform, opacity;
+  }
+  .fx-title .ft-glyph { width: 58px; height: 58px; filter: drop-shadow(0 2px 20px rgba(120, 175, 255, .45)); }
+  .fx-title .ft-name {
+    margin-top: 16px; font-family: var(--serif); font-size: 38px; font-weight: 600;
+    letter-spacing: 18px; padding-left: 18px; text-shadow: 0 2px 30px rgba(10, 30, 90, .4);
+  }
+  .fx-title .ft-rule {
+    width: 130px; height: 1px; margin-top: 13px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .7), transparent);
+  }
+  .fx-title .ft-poem {
+    margin-top: 14px; font-family: var(--serif); font-size: 15px; letter-spacing: 7px; padding-left: 7px;
+    opacity: .88; text-shadow: 0 1px 16px rgba(10, 30, 90, .35);
+  }
+  .fx-title.dark { color: #1a3164; }
+  .fx-title.dark::before {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 900px; height: 440px;
+    transform: translate(-50%, -50%); z-index: -1;
+    background: radial-gradient(closest-side, rgba(247, 245, 239, .80) 0%, rgba(247, 245, 239, .58) 40%, rgba(247, 245, 239, .24) 68%, rgba(247, 245, 239, 0) 86%);
+  }
+  .fx-title.dark .ft-glyph { filter: none; }
+  .fx-title.dark .ft-name {
+    text-shadow: 0 0 10px rgba(247, 245, 238, .95), 0 0 26px rgba(247, 245, 238, .92), 0 0 52px rgba(247, 245, 238, .85);
+  }
+  .fx-title.dark .ft-rule { background: linear-gradient(90deg, transparent, rgba(26, 49, 100, .5), transparent); }
+  .fx-title.dark .ft-poem {
+    opacity: .9;
+    text-shadow: 0 0 8px rgba(247, 245, 238, .95), 0 0 22px rgba(247, 245, 238, .9);
+  }
+
+  /* —— A 活水丝绸（WebGL） —— */
+  .gl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* —— B 墨韵入水（Canvas 2D） —— */
+  .ink-wash2 {
+    position: absolute; inset: 0; opacity: 0; will-change: opacity;
+    background:
+      radial-gradient(780px 420px at 80% 14%, rgba(255, 255, 255, .75), transparent 62%),
+      radial-gradient(700px 420px at 12% 86%, rgba(214, 226, 248, .55), transparent 64%),
+      linear-gradient(150deg, #f6f4ec 0%, #eef0f5 52%, #e6ebf5 100%);
+  }
+  .ink-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; will-change: opacity; }
+
+  /* —— C 长卷舒合（DOM/SVG + clip-path） —— */
+  .scroll-fx { position: absolute; inset: 0; overflow: hidden; }
+  .scroll-art {
+    position: absolute; inset: 0; overflow: hidden; will-change: clip-path;
+    background: linear-gradient(105deg, #f7f3e7 0%, #f4f0e3 46%, #eee9da 100%);
+    box-shadow: 0 18px 60px rgba(40, 30, 15, .30);
+  }
+  .scroll-art::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .55;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='matrix' values='0 0 0 0 0.32  0 0 0 0 0.27  0 0 0 0 0.18  0 0 0 0.08 0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>");
+  }
+  .scroll-art::after {
+    content: ''; position: absolute; inset: 24px; pointer-events: none;
+    border: 1px solid rgba(70, 84, 120, .16);
+  }
+  .sa-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .sa-poem { position: absolute; inset: 0; }
+  .sa-poem span {
+    position: absolute; writing-mode: vertical-rl; text-orientation: upright;
+    font-family: var(--serif); font-size: 33px; font-weight: 600; letter-spacing: 9px;
+    color: #1a2f5e; text-shadow: 0 1px 0 rgba(255, 255, 255, .5);
+  }
+  .sa-poem .c1 { right: 144px; top: 112px; }
+  .sa-poem .c2 { right: 78px; top: 112px; }
+  .sa-cite {
+    position: absolute; right: 32px; top: 146px; writing-mode: vertical-rl; text-orientation: upright;
+    font-family: var(--serif); font-size: 14px; letter-spacing: 4px; color: #51658c;
+  }
+  .sa-seal {
+    position: absolute; right: 27px; top: 474px; width: 54px; height: 54px; border-radius: 8px;
+    background: linear-gradient(150deg, #d24a35, #b53322); color: #fff6ea;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    font-family: var(--serif); font-size: 20px; font-weight: 700; line-height: 1.02;
+    box-shadow: inset 0 0 0 2px rgba(255, 240, 220, .35), 0 2px 6px rgba(120, 30, 20, .25);
+    transform: rotate(-1.5deg); opacity: .94;
+  }
+  .sa-edge { position: absolute; top: 0; bottom: 0; width: 120px; pointer-events: none; }
+  .sa-edge.left { left: 0; background: linear-gradient(90deg, rgba(70, 50, 25, .24), transparent); }
+  .sa-edge.right { right: 0; background: linear-gradient(270deg, rgba(70, 50, 25, .24), transparent); }
+  .roller {
+    position: absolute; top: -26px; left: 0; width: 28px; height: calc(100% + 52px); border-radius: 12px; z-index: 3;
+    will-change: transform, opacity;
+    background: linear-gradient(90deg, #1c120a 0%, #3d2716 16%, #8a5f3a 38%, #d3a874 52%, #8a5f3a 68%, #38230f 88%, #160d07 100%);
+    box-shadow: 0 12px 34px rgba(20, 25, 40, .38), 0 0 0 1px rgba(10, 8, 4, .5);
+  }
+  .roller::before, .roller::after {
+    content: ''; position: absolute; left: -6px; right: -6px; height: 16px; border-radius: 8px;
+    background: linear-gradient(180deg, #f0d29b, #a97c45 55%, #6d4a24);
+    box-shadow: 0 2px 6px rgba(20, 15, 5, .4);
+  }
+  .roller::before { top: -4px; }
+  .roller::after { bottom: -4px; }
+
+  /* —— D 水幕百叶（Canvas 2D） —— */
+  .slat-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* —— E 一线活水（SVG + clip-path） —— */
+  .line-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+  .line-svg .l-veil { fill: rgba(188, 214, 255, .34); }
+  .line-svg .l-glow { fill: none; stroke: rgba(108, 163, 255, .42); stroke-width: 24; stroke-linecap: round; }
+  .line-svg .l-halo { fill: none; stroke: rgba(160, 202, 255, .68); stroke-width: 8; stroke-linecap: round; }
+  .line-svg .l-core { fill: none; stroke: #ffffff; stroke-width: 2.4; stroke-linecap: round; }
+  .line-svg .l-ghost { fill: none; stroke: rgba(186, 214, 255, .5); stroke-width: 1.5; stroke-linecap: round; }
+  .l-spark { position: absolute; left: 0; top: 0; width: 26px; height: 26px; opacity: 0; will-change: transform, opacity; filter: drop-shadow(0 2px 12px rgba(70, 120, 255, .5)); }
+
+  /* ==================== 顶标 / 底部切换器 ==================== */
+  .badge {
+    position: absolute; z-index: 1200; top: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px;
+    border-radius: 999px; background: rgba(255, 255, 255, .82); border: 1px solid rgba(214, 222, 235, .95);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    font-size: 12px; color: var(--text2); box-shadow: 0 4px 14px rgba(16, 24, 40, .06);
+  }
+  .badge .mk { width: 15px; height: 15px; }
+  .dock {
+    position: absolute; z-index: 1200; left: 50%; bottom: 16px; transform: translateX(-50%);
+    width: min(1160px, calc(100% - 32px));
+    background: rgba(255, 255, 255, .92); border: 1px solid rgba(214, 222, 235, .95); border-radius: 16px;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 12px 36px rgba(16, 24, 40, .12); padding: 10px 14px;
+  }
+  .dock-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; min-width: 0; }
+  .tabs button {
+    font: inherit; font-size: 12px; padding: 6px 10px; border-radius: 8px;
+    border: 1px solid transparent; background: transparent; color: var(--text2); cursor: pointer; white-space: nowrap;
+  }
+  .tabs button:hover { background: #f1f4f9; color: var(--text); }
+  .tabs button.on { background: #eef2fb; color: var(--accent); border-color: rgba(46, 107, 230, .22); font-weight: 500; }
+  .tabs button:disabled { opacity: .55; cursor: default; }
+  .dock-actions { display: flex; align-items: center; gap: 6px; }
+  .act {
+    font: inherit; font-size: 12px; height: 30px; padding: 0 12px; border-radius: 8px;
+    border: 1px solid #dfe5ef; background: #fff; color: var(--text); cursor: pointer;
+  }
+  .act:hover { background: #f5f8fd; }
+  .act.primary { background: linear-gradient(180deg, #3b78ec, #2e6be6); border-color: #2e6be6; color: #fff; }
+  .act.primary:hover { filter: brightness(1.05); }
+  .act:disabled { opacity: .5; cursor: default; }
+  .slow { font-size: 12px; color: var(--text2); display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; cursor: pointer; user-select: none; }
+  .desc { margin: 8px 2px 0; font-size: 12px; line-height: 1.6; color: var(--text2); min-height: 20px; }
+
+  @media (max-width: 900px) {
+    .ap-dock { display: none; }
+    .lg-hero { display: none; }
+    .sa-poem span { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<template id="mark-tpl">
+  <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <linearGradient id="bg" x1="14" y1="4" x2="50" y2="60" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#5E93F5" />
+        <stop offset="1" stop-color="#2A5FE0" />
+      </linearGradient>
+    </defs>
+    <rect x="3" y="3" width="58" height="58" rx="17" fill="url(#bg)" />
+    <circle cx="46" cy="16.5" r="3.6" fill="#fff" />
+    <path d="M18 25c4.5-5.2 9-5.2 13.5 0s9 5.2 13.5 0" stroke="#fff" stroke-width="5.4" stroke-linecap="round" />
+    <path d="M16 35c5-5.6 10-5.6 15 0s10 5.6 15 0" stroke="#fff" stroke-width="5.4" stroke-linecap="round" />
+    <path d="M16 45c5-5.6 10-5.6 15 0s10 5.6 15 0" stroke="#fff" stroke-width="5.4" stroke-linecap="round" />
+  </svg>
+</template>
+
+<div class="stage" id="stage">
+
+  <!-- ==================== 工作台 ==================== -->
+  <section class="pane" id="paneApp" aria-hidden="true">
+    <div class="ap">
+      <aside class="ap-rail">
+        <span class="mk ap-rail-brand" data-mark style="width:28px;height:28px"></span>
+        <span class="ap-rail-ic on" title="问答">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="12" rx="3"/><path d="M8 17l-1 3 4-3"/></svg>
+        </span>
+        <span class="ap-rail-ic" title="知识库">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M4 21h15v-4"/></svg>
+        </span>
+        <span class="ap-rail-ic" title="智能体">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>
+        </span>
+        <span class="ap-rail-ic" title="市场">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>
+        </span>
+        <span class="ap-rail-sp"></span>
+        <span class="ap-rail-ic" title="主题">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </span>
+        <span class="ap-avatar">管</span>
+      </aside>
+      <nav class="ap-nav">
+        <div class="ap-newchat">＋ 新对话</div>
+        <div class="ap-search"><span>搜索会话</span><kbd>⌘K</kbd></div>
+        <div class="ap-group">今天</div>
+        <div class="ap-session on">问渠登录页过场特效讨论</div>
+        <div class="ap-session">对比两个方案的取舍</div>
+        <div class="ap-group">昨天</div>
+        <div class="ap-session">按上个季度数据出一份简报</div>
+        <div class="ap-navfoot">
+          <span class="ap-avatar">管</span>
+          <span class="ap-navfoot-name">管理员</span>
+          <button class="ap-logout" id="btnLogout" type="button">退出登录</button>
+        </div>
+      </nav>
+      <main class="ap-main">
+        <header class="ap-head">
+          <span class="ap-head-title">新对话</span>
+          <span class="ap-head-actions"><span class="ap-pill">模型</span><span class="ap-pill">上下文</span></span>
+        </header>
+        <div class="ap-body">
+          <div class="ap-welcome">
+            <span class="mk" data-mark style="width:44px;height:44px"></span>
+            <h2>早上好</h2>
+            <p>有什么想问的，直接说就好</p>
+            <div class="ap-chips">
+              <span>把这份文档总结成三条</span>
+              <span>对比这两个方案的取舍</span>
+              <span>按上个季度数据出一份简报</span>
+            </div>
+          </div>
+          <div class="ap-composer">
+            <span class="ap-comp-ph">输入问题，Enter 发送</span>
+            <div class="ap-comp-row">
+              <span class="ap-comp-ph" style="font-size:12px">答案，自有源头</span>
+              <span class="ap-send">↑</span>
+            </div>
+          </div>
+        </div>
+      </main>
+      <aside class="ap-dock">
+        <div class="ap-dock-tabs"><span class="ap-dock-tab on">上下文</span><span class="ap-dock-tab">产物</span></div>
+        <div class="ap-dock-body">
+          <div class="ap-dcard"><div class="t">本次对话引用</div><div class="s">暂无引用。提问后，引用的知识库条目会出现在这里。</div></div>
+          <div class="ap-dcard"><div class="t">系统提示词</div><div class="s">默认助手 · 未附加额外规则</div></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ==================== 登录页 ==================== -->
+  <section class="pane shown" id="paneLogin">
+    <div class="lg">
+      <svg class="lg-waves" viewBox="0 0 1440 320" preserveAspectRatio="none" aria-hidden="true">
+        <path class="w1" d="M0,160 C180,120 320,196 540,168 C760,140 900,96 1080,132 C1240,164 1360,180 1440,168 L1440,320 L0,320 Z" />
+        <path class="w2" d="M0,206 C200,170 360,238 560,214 C780,188 920,150 1100,178 C1260,202 1370,214 1440,206 L1440,320 L0,320 Z" />
+        <path class="w3" d="M0,246 C220,214 380,272 580,252 C800,230 940,200 1120,220 C1270,236 1380,248 1440,242 L1440,320 L0,320 Z" />
+      </svg>
+
+      <aside class="lg-hero">
+        <div class="lg-hero-inner">
+          <div class="lg-brand">
+            <span class="mk" data-mark style="width:44px;height:44px"></span>
+            <div>
+              <div class="lg-brand-name">问渠</div>
+              <div class="lg-brand-slogan">答案，自有源头 · Ask the source.</div>
+            </div>
+          </div>
+          <h1 class="lg-poem">问渠那得清如许？<br />为有源头活水来。</h1>
+          <p class="lg-cite">—— 朱熹《观书有感》</p>
+          <ul class="lg-feats">
+            <li>知识库问答，句句有出处</li>
+            <li>多模型接入，交给更合适的助手</li>
+            <li>技能与 MCP 工具，即连即用</li>
+          </ul>
+        </div>
+      </aside>
+
+      <button class="lg-dot" id="lgDot" type="button" aria-label="切换亮色/暗色主题"></button>
+
+      <div class="lg-card" id="lgCard">
+        <h3 class="lg-title">登录</h3>
+        <p class="lg-sub">欢迎回来</p>
+        <p class="lg-label">登录账号</p>
+        <div class="lg-input">请输入登录账号</div>
+        <p class="lg-label">密码</p>
+        <div class="lg-input pwd">••••••••</div>
+        <button class="lg-submit" id="btnLogin" type="button">登录</button>
+        <div class="lg-alt">
+          <span>还没有独立工作区？</span>
+          <a href="javascript:void(0)">申请开通</a>
+          <span class="sep">·</span>
+          <a href="javascript:void(0)">查询进度</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="fx-root" id="fxRoot"></div>
+
+  <div class="badge">
+    <span class="mk" data-mark style="width:15px;height:15px"></span>
+    问渠 · 登录 / 登出过场动效 · 5 版成片级方案
+  </div>
+
+  <div class="dock" id="dock">
+    <div class="dock-row">
+      <div class="tabs" id="tabs">
+        <button data-v="a" class="on">A 活水丝绸</button>
+        <button data-v="b">B 墨韵入水</button>
+        <button data-v="c">C 长卷舒合</button>
+        <button data-v="d">D 水幕百叶</button>
+        <button data-v="e">E 一线活水</button>
+      </div>
+      <div class="dock-actions">
+        <button class="act primary" id="btnIn" type="button">登录 →</button>
+        <button class="act" id="btnOut" type="button">← 登出</button>
+        <label class="slow"><input type="checkbox" id="slow" /> 慢放</label>
+      </div>
+    </div>
+    <p class="desc" id="desc"></p>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   基础工具
+   ============================================================ */
+let markUid = 0
+function injectMarks (root) {
+  const tpl = document.getElementById('mark-tpl')
+  ;(root || document).querySelectorAll('[data-mark]').forEach(el => {
+    if (el.firstElementChild) return
+    const svg = tpl.content.firstElementChild.cloneNode(true)
+    const gid = 'bg-' + (++markUid)
+    svg.querySelector('linearGradient').id = gid
+    svg.querySelector('rect').setAttribute('fill', 'url(#' + gid + ')')
+    el.appendChild(svg)
+  })
+}
+injectMarks()
+
+const paneLogin = document.getElementById('paneLogin')
+const paneApp = document.getElementById('paneApp')
+const fxRoot = document.getElementById('fxRoot')
+const slowChk = document.getElementById('slow')
+const tabsEl = document.getElementById('tabs')
+const descEl = document.getElementById('desc')
+const btnIn = document.getElementById('btnIn')
+const btnOut = document.getElementById('btnOut')
+
+const state = { version: 'a', scene: 'login', busy: false }
+let cancels = []
+let lastOrigin = null
+
+const slowMul = () => (slowChk.checked ? 2 : 1)
+const D = ms => Math.round(ms * slowMul())
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const lerp = (a, b, t) => a + (b - a) * t
+const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
+const easeOutCubic = t => 1 - Math.pow(1 - t, 3)
+const easeInCubic = t => t * t * t
+const easeInOutCubic = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+
+function addCancel (fn) { cancels.push(fn) }
+function clearCancels () {
+  cancels.forEach(f => { try { f() } catch (e) {} })
+  cancels = []
+}
+function wait (ms) {
+  return new Promise(res => {
+    const id = setTimeout(res, D(ms))
+    addCancel(() => clearTimeout(id))
+  })
+}
+function runLoop (duration, onFrame) {
+  return new Promise(resolve => {
+    const total = D(duration)
+    const t0 = performance.now()
+    let raf = 0
+    let cancelled = false
+    addCancel(() => { cancelled = true; cancelAnimationFrame(raf) })
+    function frame (now) {
+      if (cancelled) return
+      const u = Math.min(1, (now - t0) / total)
+      onFrame(u, now - t0)
+      if (u < 1) raf = requestAnimationFrame(frame)
+      else resolve()
+    }
+    raf = requestAnimationFrame(frame)
+  })
+}
+function mkFx (cls) {
+  const d = document.createElement('div')
+  d.className = 'fx ' + (cls || '')
+  fxRoot.appendChild(d)
+  return d
+}
+function removeFx () { fxRoot.innerHTML = '' }
+function showOnly (name) {
+  paneLogin.classList.toggle('shown', name === 'login')
+  paneApp.classList.toggle('shown', name === 'app')
+  paneLogin.style.zIndex = name === 'login' ? '2' : '1'
+  paneApp.style.zIndex = name === 'app' ? '2' : '1'
+}
+function showBoth (top) {
+  paneLogin.classList.add('shown')
+  paneApp.classList.add('shown')
+  paneLogin.style.zIndex = top === 'login' ? '2' : '1'
+  paneApp.style.zIndex = top === 'app' ? '2' : '1'
+}
+function sourceAnchor () {
+  const dot = document.getElementById('lgDot')
+  const r = dot.getBoundingClientRect()
+  if (r.width > 0 && r.height > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  return { x: window.innerWidth - 77, y: 61 }
+}
+function makeTitle (fx, tone) {
+  const el = document.createElement('div')
+  el.className = 'fx-title' + (tone === 'dark' ? ' dark' : '')
+  const c = tone === 'dark' ? '#1b3fa8' : '#ffffff'
+  el.innerHTML = '<div class="ft-glyph">' +
+    '<svg viewBox="0 0 64 64" fill="none">' +
+    '<circle cx="46" cy="16.5" r="3.6" fill="' + c + '"/>' +
+    '<path d="M18 25c4.5-5.2 9-5.2 13.5 0s9 5.2 13.5 0" stroke="' + c + '" stroke-width="5" stroke-linecap="round"/>' +
+    '<path d="M16 35c5-5.6 10-5.6 15 0s10 5.6 15 0" stroke="' + c + '" stroke-width="5" stroke-linecap="round"/>' +
+    '<path d="M16 45c5-5.6 10-5.6 15 0s10 5.6 15 0" stroke="' + c + '" stroke-width="5" stroke-linecap="round"/>' +
+    '</svg></div>' +
+    '<div class="ft-name">问渠</div>' +
+    '<div class="ft-rule"></div>' +
+    '<div class="ft-poem">问渠那得清如许？　为有源头活水来。</div>'
+  fx.appendChild(el)
+  return el
+}
+function updateTitle (el, u, a, b, c, d) {
+  const inn = smoothstep(a, b, u)
+  const out = smoothstep(c, d, u)
+  el.style.opacity = (inn * (1 - out)).toFixed(3)
+  el.style.transform = 'translateY(' + ((1 - inn) * 14 - out * 10).toFixed(2) + 'px) scale(' + (0.965 + 0.035 * inn).toFixed(4) + ')'
+}
+
+/* ============================================================
+   A · 活水丝绸 —— WebGL 流体着色器
+   ============================================================ */
+const GL_VS = [
+  'attribute vec2 aPos;',
+  'void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }'
+].join('\n')
+
+const GL_FS = [
+  'precision highp float;',
+  'uniform vec2 uRes;',
+  'uniform float uTime;',
+  'uniform float uBase;',
+  'uniform float uDir;',
+  'uniform float uBandW;',
+  'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }',
+  'float noise(vec2 p){',
+  '  vec2 i = floor(p); vec2 f = fract(p);',
+  '  vec2 u = f * f * (3.0 - 2.0 * f);',
+  '  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),',
+  '             mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);',
+  '}',
+  'float fbm(vec2 p){',
+  '  float v = 0.0; float a = 0.5;',
+  '  for(int i = 0; i < 5; i++){',
+  '    v += a * noise(p);',
+  '    p = p * 2.03 + vec2(17.3, 9.1);',
+  '    a *= 0.5;',
+  '  }',
+  '  return v;',
+  '}',
+  'void main(){',
+  '  vec2 st = gl_FragCoord.xy / uRes.xy;',
+  '  float fx = uDir > 0.0 ? st.x : 1.0 - st.x;',
+  '  float waveY = 0.055 * sin(st.y * 7.0 + uTime * 1.25) + 0.028 * sin(st.y * 13.0 - uTime * 2.0)',
+  '              + 0.035 * (fbm(vec2(st.y * 4.0 + uTime * 0.22, 1.7)) - 0.5);',
+  '  float lead = uBase + uBandW + waveY;',
+  '  float trail = uBase + waveY;',
+  '  float mL = smoothstep(0.0, 0.02, lead - fx);',
+  '  float mT = smoothstep(0.0, 0.02, fx - trail);',
+  '  float m = mL * mT;',
+  '  vec2 q = vec2(fx * 1.9 + uTime * 0.32, st.y * 2.7);',
+  '  vec2 w = vec2(fbm(q * 0.75 + vec2(0.0, uTime * 0.16)),',
+  '                fbm(q * 0.75 + vec2(4.7, 1.3) - uTime * 0.11));',
+  '  float f = fbm(q * 1.15 + w * 1.9);',
+  '  vec3 deep = vec3(0.016, 0.045, 0.17);',
+  '  vec3 blue = vec3(0.07, 0.19, 0.60);',
+  '  vec3 brand = vec3(0.155, 0.35, 0.87);',
+  '  vec3 sky = vec3(0.41, 0.63, 0.97);',
+  '  vec3 ice = vec3(0.87, 0.95, 1.0);',
+  '  vec3 col = mix(deep, blue, smoothstep(0.16, 0.50, f));',
+  '  col = mix(col, brand, smoothstep(0.46, 0.68, f) * 0.88);',
+  '  col = mix(col, sky, smoothstep(0.65, 0.84, f) * 0.85);',
+  '  float bands = sin(st.y * 17.0 + w.x * 5.2 + uTime * 1.5);',
+  '  float silk = smoothstep(0.30, 1.0, 0.5 + 0.5 * bands);',
+  '  col += vec3(0.28, 0.48, 0.95) * silk * 0.14 * smoothstep(0.28, 0.72, f);',
+  '  float lines = 0.0;',
+  '  for (int k = 0; k < 3; k++) {',
+  '    float fk = float(k);',
+  '    float ly = 0.36 + fk * 0.16 + 0.05 * sin(fx * 6.2 + uTime * 1.15 + fk * 1.25)',
+  '             + 0.018 * sin(fx * 15.0 - uTime * 2.1 + fk * 1.9);',
+  '    float d = abs(st.y - ly);',
+  '    lines += smoothstep(0.022, 0.0, d) * 0.30 + smoothstep(0.0055, 0.0, d) * 0.85;',
+  '  }',
+  '  col = mix(col, ice, clamp(lines, 0.0, 1.0) * 0.82);',
+  '  float caust = pow(fbm(q * 2.5 + w * 3.2 + uTime * 0.14), 3.4);',
+  '  col += ice * caust * 0.55;',
+  '  float rim = smoothstep(0.05, 0.0, abs(lead - fx));',
+  '  col = mix(col, vec3(0.93, 0.975, 1.0), rim * 0.88);',
+  '  col += vec3(0.32, 0.56, 1.0) * smoothstep(0.16, 0.0, abs(lead - fx)) * 0.30;',
+  '  col *= 1.0 - 0.26 * pow(length((st - 0.5) * vec2(1.2, 1.0)) * 1.25, 2.0);',
+  '  col += (hash(gl_FragCoord.xy + floor(uTime * 26.0)) - 0.5) * 0.04;',
+  '  gl_FragColor = vec4(col, m);',
+  '}'
+].join('\n')
+
+function createGL (canvas) {
+  let gl = null
+  try {
+    gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: false, depth: false }) ||
+      canvas.getContext('experimental-webgl', { alpha: true, premultipliedAlpha: false })
+  } catch (e) { gl = null }
+  if (!gl) return null
+  function compile (type, src) {
+    const s = gl.createShader(type)
+    gl.shaderSource(s, src)
+    gl.compileShader(s)
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      console.warn('[gl] shader: ' + gl.getShaderInfoLog(s))
+      return null
+    }
+    return s
+  }
+  const vs = compile(gl.VERTEX_SHADER, GL_VS)
+  const fs = compile(gl.FRAGMENT_SHADER, GL_FS)
+  if (!vs || !fs) return null
+  const prog = gl.createProgram()
+  gl.attachShader(prog, vs); gl.attachShader(prog, fs)
+  gl.linkProgram(prog)
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    console.warn('[gl] link: ' + gl.getProgramInfoLog(prog))
+    return null
+  }
+  gl.useProgram(prog)
+  const buf = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+  const loc = gl.getAttribLocation(prog, 'aPos')
+  gl.enableVertexAttribArray(loc)
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
+  const U = n => gl.getUniformLocation(prog, n)
+  return {
+    gl,
+    uRes: U('uRes'), uTime: U('uTime'), uBase: U('uBase'), uDir: U('uDir'), uBandW: U('uBandW'),
+    draw () {
+      gl.clearColor(0, 0, 0, 0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    }
+  }
+}
+
+function liquidBase (u, startB, bandW, endB) {
+  if (u < 0.42) return lerp(startB, -0.42, easeInOutCubic(u / 0.42))
+  if (u < 0.56) return lerp(-0.42, 0.02, (u - 0.42) / 0.14)
+  return lerp(0.02, endB, easeInOutCubic((u - 0.56) / 0.44))
+}
+
+function liquidRun (toApp) {
+  return new Promise(async resolve => {
+    const W = window.innerWidth
+    const H = window.innerHeight
+    const fx = mkFx('gl-fx')
+    const canvas = document.createElement('canvas')
+    canvas.className = 'gl-canvas'
+    fx.appendChild(canvas)
+    const title = makeTitle(fx, 'light')
+    const bandW = 1.78
+    const startB = -bandW - 0.22
+    const endB = 1.18
+    const dir = toApp ? 1 : -1
+    const info = createGL(canvas)
+    let swapped = false
+    const doSwap = () => { if (!swapped) { swapped = true; showOnly(toApp ? 'app' : 'login') } }
+
+    if (info) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      canvas.width = Math.round(W * dpr)
+      canvas.height = Math.round(H * dpr)
+      const { gl } = info
+      gl.viewport(0, 0, canvas.width, canvas.height)
+      gl.uniform2f(info.uRes, canvas.width, canvas.height)
+      gl.uniform1f(info.uDir, dir)
+      gl.uniform1f(info.uBandW, bandW)
+      const t0 = performance.now()
+      await runLoop(1500, (u) => {
+        const t = (performance.now() - t0) / 1000
+        gl.uniform1f(info.uTime, t)
+        gl.uniform1f(info.uBase, liquidBase(u, startB, bandW, endB))
+        info.draw()
+        if (!swapped && u >= 0.42) doSwap()
+        updateTitle(title, u, 0.42, 0.465, 0.565, 0.63)
+      })
+    } else {
+      const ctx = canvas.getContext('2d')
+      canvas.width = W; canvas.height = H
+      await runLoop(1500, (u) => {
+        const base = liquidBase(u, startB, bandW, endB)
+        ctx.clearRect(0, 0, W, H)
+        const leadX = (base + bandW) * W
+        const trailX = base * W
+        ctx.beginPath()
+        ctx.moveTo(trailX, 0)
+        for (let y = 0; y <= H; y += 16) ctx.lineTo(trailX + Math.sin(y * 0.012 + u * 6) * 40, y)
+        ctx.lineTo(leadX - 40, H); ctx.lineTo(leadX + 40, 0); ctx.closePath()
+        const g = ctx.createLinearGradient(trailX, 0, leadX, 0)
+        g.addColorStop(0, '#123a9e'); g.addColorStop(0.6, '#2a5fe0'); g.addColorStop(1, '#9cc6ff')
+        ctx.fillStyle = g; ctx.fill()
+        if (!swapped && u >= 0.42) doSwap()
+        updateTitle(title, u, 0.42, 0.465, 0.565, 0.63)
+      })
+    }
+    resolve()
+  })
+}
+
+/* ============================================================
+   B · 墨韵入水 —— Canvas 2D 流场水墨
+   ============================================================ */
+function mulberry32 (a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+function hash2 (x, y) {
+  const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+  return h - Math.floor(h)
+}
+function vnoise (x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y)
+  const xf = x - xi, yf = y - yi
+  const u = xf * xf * (3 - 2 * xf)
+  const v = yf * yf * (3 - 2 * yf)
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1)
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+}
+function fbm2 (x, y) {
+  let s = 0, amp = 0.5, f = 1
+  for (let i = 0; i < 4; i++) {
+    s += amp * vnoise(x * f, y * f)
+    f *= 2.03; amp *= 0.5
+  }
+  return s
+}
+function makeSoftSprite (r, g, b) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const x = c.getContext('2d')
+  const grd = x.createRadialGradient(64, 64, 0, 64, 64, 64)
+  grd.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.92)')
+  grd.addColorStop(0.42, 'rgba(' + r + ',' + g + ',' + b + ',0.48)')
+  grd.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)')
+  x.fillStyle = grd
+  x.fillRect(0, 0, 128, 128)
+  return c
+}
+function makeInkSprite (r, g, b) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 160
+  const x = c.getContext('2d')
+  const grd = x.createRadialGradient(80, 80, 0, 80, 80, 80)
+  grd.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',1)')
+  grd.addColorStop(0.42, 'rgba(' + r + ',' + g + ',' + b + ',0.94)')
+  grd.addColorStop(0.72, 'rgba(' + r + ',' + g + ',' + b + ',0.58)')
+  grd.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)')
+  x.fillStyle = grd
+  x.fillRect(0, 0, 160, 160)
+  return c
+}
+function makeGlowSprite () {
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const x = c.getContext('2d')
+  const grd = x.createRadialGradient(32, 32, 0, 32, 32, 32)
+  grd.addColorStop(0, 'rgba(235,246,255,0.9)')
+  grd.addColorStop(0.4, 'rgba(190,220,255,0.35)')
+  grd.addColorStop(1, 'rgba(190,220,255,0)')
+  x.fillStyle = grd
+  x.fillRect(0, 0, 64, 64)
+  return c
+}
+
+function inkRun (toApp) {
+  return new Promise(async resolve => {
+    const W = window.innerWidth
+    const H = window.innerHeight
+    const fx = mkFx('ink-fx2')
+    const wash = document.createElement('div')
+    wash.className = 'ink-wash2'
+    fx.appendChild(wash)
+    const canvas = document.createElement('canvas')
+    canvas.className = 'ink-canvas'
+    fx.appendChild(canvas)
+    const title = makeTitle(fx, 'dark')
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25)
+    canvas.width = Math.round(W * dpr)
+    canvas.height = Math.round(H * dpr)
+    const ctx = canvas.getContext('2d')
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+
+    const anchor = sourceAnchor()
+    const rng = mulberry32(toApp ? 20261229 : 20261230)
+    // 墨团（实心软边，叠色成云）：同色系源上叠加，越叠越深
+    const inkSprites = [
+      makeInkSprite(11, 36, 124),
+      makeInkSprite(20, 58, 170),
+      makeInkSprite(34, 82, 208),
+      makeInkSprite(54, 108, 232)
+    ]
+    const glowSprite = makeGlowSprite()
+
+    const emitters = toApp
+      ? [
+          { x: anchor.x, y: anchor.y, ang: 2.35, spread: 0.9, w: 0.20, start: 0.0 },
+          { x: W * 0.50, y: H * 0.50, ang: 0, spread: 3.14, w: 0.20, start: 0.04 },
+          { x: W * 0.17, y: H * 0.56, ang: 0, spread: 3.14, w: 0.16, start: 0.18 },
+          { x: W * 0.34, y: H * 0.86, ang: 0, spread: 3.14, w: 0.14, start: 0.28 },
+          { x: W * 0.56, y: H * 0.15, ang: 0, spread: 3.14, w: 0.16, start: 0.14 },
+          { x: W * 0.85, y: H * 0.72, ang: 0, spread: 3.14, w: 0.14, start: 0.22 }
+        ]
+      : [
+          { x: W * 0.50, y: H * 0.46, ang: 0, spread: 3.14, w: 0.30, start: 0.0 },
+          { x: anchor.x, y: anchor.y, ang: 2.35, spread: 1.4, w: 0.20, start: 0.06 },
+          { x: W * 0.15, y: H * 0.74, ang: 0, spread: 3.14, w: 0.18, start: 0.18 },
+          { x: W * 0.80, y: H * 0.78, ang: 0, spread: 3.14, w: 0.16, start: 0.26 },
+          { x: W * 0.27, y: H * 0.18, ang: 0, spread: 3.14, w: 0.16, start: 0.12 }
+        ]
+    function pickEmitter () {
+      let r = rng()
+      for (const e of emitters) { if (r < e.w) return e; r -= e.w }
+      return emitters[0]
+    }
+
+    const clouds = []
+    const TOTAL = toApp ? 340 : 320
+    for (let i = 0; i < TOTAL; i++) {
+      const em = pickEmitter()
+      const vb = em.start + Math.pow(rng(), 1.45) * (1.0 - em.start)
+      const ang = em.spread > 3 ? rng() * 6.2832 : em.ang + (rng() - 0.5) * 2 * em.spread
+      const spd = (em.spread > 3 ? 24 : 46) + Math.pow(rng(), 1.5) * (em.spread > 3 ? 150 : 180)
+      clouds.push({
+        vb, life: 1.35 + rng() * 1.4,
+        x: em.x + (rng() - 0.5) * 44, y: em.y + (rng() - 0.5) * 44,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        size: 110 + Math.pow(rng(), 1.3) * 200,
+        asp: 0.34 + rng() * 0.50,
+        rot: ang,
+        sprite: Math.floor(rng() * inkSprites.length),
+        alpha: 0.022 + rng() * 0.038
+      })
+    }
+    const ribbons = []
+    for (let i = 0; i < 160; i++) {
+      const em = pickEmitter()
+      const ang = em.spread > 3 ? rng() * 6.2832 : em.ang + (rng() - 0.5) * 2 * em.spread
+      const spd = 56 + rng() * 140
+      ribbons.push({
+        vb: em.start + Math.pow(rng(), 1.3) * (0.92 - em.start),
+        x: em.x + (rng() - 0.5) * 36, y: em.y + (rng() - 0.5) * 36,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        pts: [],
+        col: [10 + Math.floor(rng() * 24), 36 + Math.floor(rng() * 42), 128 + Math.floor(rng() * 70)],
+        w: 6 + rng() * 13,
+        prev: 0
+      })
+    }
+    const glints = []
+    for (let i = 0; i < 30; i++) {
+      const em = pickEmitter()
+      glints.push({
+        vb: em.start + rng() * 1.0, life: 0.7 + rng() * 0.8,
+        x: em.x + (rng() - 0.5) * 90, y: em.y + (rng() - 0.5) * 90,
+        vx: (rng() - 0.5) * 90, vy: (rng() - 0.5) * 90,
+        size: 10 + rng() * 26,
+        alpha: 0.10 + rng() * 0.14
+      })
+    }
+
+    // 旋度噪声流场
+    const GW = 30, GH = 19
+    const field = new Float32Array(GW * GH * 2)
+    let fieldAt = -9
+    function buildField (v) {
+      const scale = 0.0036
+      const eps = 4
+      const K = 19000
+      const psi = (x, y) => fbm2(x * scale + v * 0.10, y * scale * 1.12 - v * 0.07) * 1.5 +
+        0.55 * fbm2(x * scale * 2.3 - v * 0.16, y * scale * 2.0 + 7.3)
+      for (let gy = 0; gy < GH; gy++) {
+        const y = gy / (GH - 1) * H
+        for (let gx = 0; gx < GW; gx++) {
+          const x = gx / (GW - 1) * W
+          const dpsiDy = (psi(x, y + eps) - psi(x, y - eps)) / (2 * eps)
+          const dpsiDx = (psi(x + eps, y) - psi(x - eps, y)) / (2 * eps)
+          const idx = (gy * GW + gx) * 2
+          field[idx] = dpsiDy * K
+          field[idx + 1] = -dpsiDx * K
+        }
+      }
+      fieldAt = v
+    }
+    const tmp = [0, 0]
+    function sampleField (x, y) {
+      const fx0 = clamp(x / W, 0, 1) * (GW - 1)
+      const fy0 = clamp(y / H, 0, 1) * (GH - 1)
+      const x0 = Math.floor(fx0), y0 = Math.floor(fy0)
+      const x1 = Math.min(GW - 1, x0 + 1), y1 = Math.min(GH - 1, y0 + 1)
+      const tx = fx0 - x0, ty = fy0 - y0
+      const i00 = (y0 * GW + x0) * 2, i10 = (y0 * GW + x1) * 2
+      const i01 = (y1 * GW + x0) * 2, i11 = (y1 * GW + x1) * 2
+      tmp[0] = (field[i00] * (1 - tx) + field[i10] * tx) * (1 - ty) + (field[i01] * (1 - tx) + field[i11] * tx) * ty
+      tmp[1] = (field[i00 + 1] * (1 - tx) + field[i10 + 1] * tx) * (1 - ty) + (field[i01 + 1] * (1 - tx) + field[i11 + 1] * tx) * ty
+    }
+
+    const VS = 3.2
+    let lastV = 0
+    function step (u) {
+      const v = u * VS
+      if (v - fieldAt > 0.15) buildField(v)
+      const dv = Math.min(0.05, v - lastV)
+      lastV = v
+      if (dv <= 0) return
+      const gather = !toApp ? smoothstep(0.54, 0.72, u) : 0
+      const cx = W * 0.5, cy = H * 0.52
+      function flow (obj, driftX, driftY, swirlK, dampK) {
+        sampleField(obj.x, obj.y)
+        const dx = obj.x - cx, dy = obj.y - cy
+        const dist = Math.hypot(dx, dy) + 1
+        const swirl = swirlK * Math.exp(-dist / 520)
+        let vx = tmp[0] - dy / dist * swirl + driftX
+        let vy = tmp[1] + dx / dist * swirl + driftY
+        if (gather > 0) {
+          vx += (anchor.x - obj.x) / dist * 640 * gather
+          vy += (anchor.y - obj.y) / dist * 640 * gather
+        }
+        if (obj.rot !== undefined) {
+          const ta = Math.atan2(obj.vy + vy, obj.vx + vx)
+          let da = ta - obj.rot
+          while (da > Math.PI) da -= 6.2832
+          while (da < -Math.PI) da += 6.2832
+          obj.rot += da * Math.min(1, dv * 6)
+        }
+        obj.x += (obj.vx + vx) * dv
+        obj.y += (obj.vy + vy) * dv
+        const damp = Math.exp(-dv * dampK)
+        obj.vx *= damp; obj.vy *= damp
+      }
+      const dx0 = toApp ? -10 : 6
+      const dy0 = toApp ? 16 : -2
+      for (const c of clouds) {
+        const local = v - c.vb
+        if (local <= 0 || local > c.life) continue
+        flow(c, dx0, dy0, 30, 1.8)
+      }
+      for (const rb of ribbons) {
+        const local = v - rb.vb
+        if (local <= 0) continue
+        flow(rb, dx0 * 1.3, dy0 * 1.3, 32, 1.6)
+        const last = rb.pts[rb.pts.length - 1]
+        if (!last || Math.hypot(rb.x - last[0], rb.y - last[1]) > 2.2) {
+          rb.pts.push([rb.x, rb.y])
+          if (rb.pts.length > 56) rb.pts.shift()
+        }
+      }
+      for (const g of glints) {
+        const local = v - g.vb
+        if (local <= 0 || local > g.life) continue
+        flow(g, dx0 * 0.6, dy0 * 0.6, 18, 1.6)
+      }
+    }
+
+    function draw (u) {
+      const v = u * VS
+      ctx.clearRect(0, 0, W, H)
+      const washA = smoothstep(0.28, 0.42, u) * (1 - smoothstep(0.56, 0.96, u))
+      wash.style.opacity = washA.toFixed(3)
+      const fadeAll = 1 - smoothstep(0.56, 0.96, u)
+
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      // 墨团云
+      for (const c of clouds) {
+        const local = v - c.vb
+        if (local <= 0 || local > c.life) continue
+        const lt = local / c.life
+        const env = Math.min(1, lt * 8) * (1 - smoothstep(0.5, 1, lt))
+        const alpha = c.alpha * env * fadeAll
+        if (alpha < 0.004) continue
+        const grow = easeOutCubic(Math.min(1, lt * 1.1))
+        const s = c.size * (0.42 + 1.15 * grow)
+        ctx.save()
+        ctx.translate(c.x, c.y)
+        ctx.rotate(c.rot)
+        ctx.globalAlpha = alpha
+        ctx.drawImage(inkSprites[c.sprite], -s / 2, -s * c.asp / 2, s, s * c.asp)
+        ctx.restore()
+      }
+      // 墨丝：细长流线，两遍描边（宽淡 + 细实）
+      for (const rb of ribbons) {
+        if (rb.pts.length < 2) continue
+        const born = Math.min(1, (v - rb.vb) * 2.0)
+        const a = born * fadeAll
+        if (a <= 0.02) continue
+        ctx.beginPath()
+        ctx.moveTo(rb.pts[0][0], rb.pts[0][1])
+        for (let i = 1; i < rb.pts.length; i++) ctx.lineTo(rb.pts[i][0], rb.pts[i][1])
+        ctx.strokeStyle = 'rgba(' + rb.col[0] + ',' + rb.col[1] + ',' + rb.col[2] + ',' + (0.075 * a).toFixed(3) + ')'
+        ctx.lineWidth = rb.w * 1.7
+        ctx.stroke()
+        ctx.strokeStyle = 'rgba(' + rb.col[0] + ',' + rb.col[1] + ',' + rb.col[2] + ',' + (0.16 * a).toFixed(3) + ')'
+        ctx.lineWidth = Math.max(1.6, rb.w * 0.42)
+        ctx.stroke()
+        const hs = 36 + rb.w * 3.0
+        ctx.globalAlpha = 0.15 * a
+        ctx.drawImage(inkSprites[rb.w > 12 ? 1 : 0], rb.x - hs / 2, rb.y - hs / 2, hs, hs)
+        ctx.globalAlpha = 1
+      }
+      ctx.globalAlpha = 1
+      // 细碎高光
+      ctx.globalCompositeOperation = 'screen'
+      for (const g of glints) {
+        const local = v - g.vb
+        if (local <= 0 || local > g.life) continue
+        const lt = local / g.life
+        const env = Math.min(1, lt * 8) * (1 - smoothstep(0.45, 1, lt))
+        const alpha = g.alpha * env * fadeAll
+        if (alpha < 0.004) continue
+        ctx.globalAlpha = alpha
+        ctx.drawImage(glowSprite, g.x - g.size / 2, g.y - g.size / 2, g.size, g.size)
+      }
+      ctx.globalAlpha = 1
+      ctx.globalCompositeOperation = 'source-over'
+    }
+
+    let swapped = false
+    await runLoop(1700, (u) => {
+      step(u)
+      draw(u)
+      if (!swapped && u >= 0.42) { swapped = true; showOnly(toApp ? 'app' : 'login') }
+      updateTitle(title, u, 0.42, 0.475, 0.575, 0.65)
+    })
+    resolve()
+  })
+}
+
+/* ============================================================
+   C · 长卷舒合 —— 手卷（木轴 + 宣纸 + 水墨画 + 题诗朱印）
+   ============================================================ */
+function scrollHtml () {
+  return '<div class="scroll-fx">' +
+    '<div class="scroll-art">' +
+      '<svg class="sa-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+        '<defs>' +
+          '<linearGradient id="scWave1" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0" stop-color="#3f76ea" stop-opacity=".42"/>' +
+            '<stop offset="1" stop-color="#163a9c" stop-opacity=".12"/>' +
+          '</linearGradient>' +
+          '<linearGradient id="scWave2" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0" stop-color="#1f4fd0" stop-opacity=".5"/>' +
+            '<stop offset="1" stop-color="#0e2a7c" stop-opacity=".18"/>' +
+          '</linearGradient>' +
+          '<linearGradient id="scMist" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0" stop-color="#ffffff" stop-opacity=".85"/>' +
+            '<stop offset="1" stop-color="#ffffff" stop-opacity="0"/>' +
+          '</linearGradient>' +
+          '<radialGradient id="scSun" cx=".5" cy=".5" r=".5">' +
+            '<stop offset="0" stop-color="#5e93f5" stop-opacity=".95"/>' +
+            '<stop offset=".55" stop-color="#5e93f5" stop-opacity=".35"/>' +
+            '<stop offset="1" stop-color="#5e93f5" stop-opacity="0"/>' +
+          '</radialGradient>' +
+          '<filter id="scBlur" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="24"/></filter>' +
+          '<filter id="scBlurS" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>' +
+        '</defs>' +
+        '<path d="M -60 560 C 140 470 280 600 460 520 C 640 440 760 560 940 520 C 1100 484 1220 560 1500 470 L 1500 960 L -60 960 Z" fill="#2a5fe0" opacity=".16" filter="url(#scBlur)"/>' +
+        '<path d="M -60 610 C 180 520 340 660 560 580 C 760 506 900 640 1120 580 C 1280 536 1380 600 1500 560 L 1500 960 L -60 960 Z" fill="#2450c8" opacity=".18" filter="url(#scBlur)"/>' +
+        '<path d="M -60 690 C 180 590 400 760 640 680 C 860 606 1020 500 1250 580 C 1360 616 1430 640 1500 630 L 1500 960 L -60 960 Z" fill="url(#scWave1)"/>' +
+        '<path d="M -60 690 C 180 590 400 760 640 680 C 860 606 1020 500 1250 580 C 1360 616 1430 640 1500 630" fill="none" stroke="#2a5fe0" stroke-width="3" opacity=".55"/>' +
+        '<path d="M -60 712 C 190 616 400 780 640 702 C 860 630 1020 526 1250 604 C 1360 640 1420 662 1500 652" fill="none" stroke="#5e93f5" stroke-width="2" opacity=".4"/>' +
+        '<path d="M -60 780 C 200 690 420 840 660 770 C 880 706 1040 610 1260 680 C 1370 712 1430 736 1500 726 L 1500 960 L -60 960 Z" fill="url(#scWave2)"/>' +
+        '<path d="M -60 780 C 200 690 420 840 660 770 C 880 706 1040 610 1260 680 C 1370 712 1430 736 1500 726" fill="none" stroke="#1f4fd0" stroke-width="3.5" opacity=".6"/>' +
+        '<path d="M -60 806 C 210 718 420 862 660 794 C 880 732 1040 636 1260 704 C 1370 736 1430 760 1500 750" fill="none" stroke="#5e93f5" stroke-width="2" opacity=".35"/>' +
+        '<ellipse cx="470" cy="700" rx="230" ry="34" fill="url(#scMist)" opacity=".7" filter="url(#scBlurS)"/>' +
+        '<ellipse cx="1010" cy="650" rx="200" ry="30" fill="url(#scMist)" opacity=".6" filter="url(#scBlurS)"/>' +
+        '<circle cx="300" cy="190" r="86" fill="url(#scSun)"/>' +
+        '<circle cx="300" cy="190" r="17" fill="#2a5fe0"/>' +
+        '<circle cx="300" cy="190" r="26" fill="none" stroke="#2a5fe0" stroke-opacity=".35" stroke-width="2"/>' +
+        '<path d="M 520 300 q 12 -12 24 0 M 544 300 q 12 -12 24 0" fill="none" stroke="#2450c8" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>' +
+        '<path d="M 604 262 q 9 -9 18 0 M 622 262 q 9 -9 18 0" fill="none" stroke="#2450c8" stroke-width="2.2" stroke-linecap="round" opacity=".45"/>' +
+        '<path d="M 690 320 q 8 -8 16 0 M 706 320 q 8 -8 16 0" fill="none" stroke="#2450c8" stroke-width="2" stroke-linecap="round" opacity=".38"/>' +
+      '</svg>' +
+      '<div class="sa-poem"><span class="c1">问渠那得清如许？</span><span class="c2">为有源头活水来。</span></div>' +
+      '<div class="sa-cite">朱熹《观书有感》</div>' +
+      '<div class="sa-seal"><span>问</span><span>渠</span></div>' +
+      '<div class="sa-edge left"></div><div class="sa-edge right"></div>' +
+    '</div>' +
+    '<div class="roller left"></div>' +
+    '<div class="roller right"></div>' +
+  '</div>'
+}
+function scrollFrame (p, W, art, L, R) {
+  const OPEN = 0.36
+  const HOLD = 0.46
+  if (p < OPEN) {
+    const u = easeOutCubic(p / OPEN)
+    const mid = W / 2
+    const half = u * (W / 2 - 8)
+    const xL = mid - half
+    const xR = mid + half
+    art.style.clipPath = 'inset(0 ' + Math.max(0, W - xR).toFixed(1) + 'px 0 ' + Math.max(0, xL).toFixed(1) + 'px)'
+    L.style.transform = 'translateX(' + (xL - 14).toFixed(1) + 'px)'
+    R.style.transform = 'translateX(' + (xR - 14).toFixed(1) + 'px)'
+    L.style.opacity = '1'
+    R.style.opacity = '1'
+  } else if (p < HOLD) {
+    art.style.clipPath = 'inset(0 0 0 0)'
+    L.style.transform = 'translateX(-6px)'
+    R.style.transform = 'translateX(' + (W - 22).toFixed(1) + 'px)'
+    L.style.opacity = '1'
+    R.style.opacity = '1'
+  } else {
+    const u = easeInOutCubic((p - HOLD) / (1 - HOLD))
+    const tubeX = 8 + (W + 52) * u
+    art.style.clipPath = 'inset(0 0 0 ' + tubeX.toFixed(1) + 'px)'
+    L.style.transform = 'translateX(' + (tubeX - 14).toFixed(1) + 'px)'
+    R.style.opacity = '0'
+    L.style.opacity = '1'
+  }
+}
+function scrollRun (toApp) {
+  return new Promise(async resolve => {
+    const W = window.innerWidth
+    const fx = mkFx('scroll-fx-wrap')
+    fx.innerHTML = scrollHtml()
+    const art = fx.querySelector('.scroll-art')
+    const L = fx.querySelector('.roller.left')
+    const R = fx.querySelector('.roller.right')
+    const swapAt = 0.46
+    let swapped = false
+    const doSwap = () => { if (!swapped) { swapped = true; showOnly(toApp ? 'app' : 'login') } }
+    await runLoop(1550, (u) => {
+      const p = toApp ? u : 1 - u
+      if (toApp && !swapped && u >= swapAt) doSwap()
+      if (!toApp && !swapped && p <= swapAt) doSwap()
+      scrollFrame(p, W, art, L, R)
+    })
+    resolve()
+  })
+}
+
+/* ============================================================
+   D · 水幕百叶 —— Canvas 2D 波浪切片
+   ============================================================ */
+function slatRun (toApp) {
+  return new Promise(async resolve => {
+    const W = window.innerWidth
+    const H = window.innerHeight
+    const fx = mkFx('slat-fx')
+    const canvas = document.createElement('canvas')
+    canvas.className = 'slat-canvas'
+    fx.appendChild(canvas)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25)
+    canvas.width = Math.round(W * dpr)
+    canvas.height = Math.round(H * dpr)
+    const ctx = canvas.getContext('2d')
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+
+    const N = 12
+    const slotW = W / N
+    const overlap = 36
+    const width = slotW + overlap * 2
+    const dirX = toApp ? 1 : -1
+    const travel = W + 180
+
+    const rng = mulberry32(toApp ? 8812 : 9917)
+    const mist = []
+    for (let i = 0; i < 90; i++) {
+      mist.push({
+        x: rng() * W, y: rng() * H, size: 3 + rng() * 20,
+        speed: 120 + rng() * 380, phase: rng() * 6.28, alpha: 0.06 + rng() * 0.22
+      })
+    }
+    const glowSprite = makeGlowSprite()
+
+    function slatPath (tx, i, T) {
+      const amp = 11
+      const p1 = i * 1.37
+      const p2 = i * 0.61
+      ctx.beginPath()
+      for (let y = 0; y <= H + 24; y += 20) {
+        const x = tx + amp * Math.sin(y * 0.013 + p1 + T * 1.9) + amp * 0.45 * Math.sin(y * 0.031 - T * 2.4 + p2)
+        if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+      }
+      for (let y = H + 24; y >= 0; y -= 20) {
+        const x = tx + width + amp * Math.sin(y * 0.013 + p1 + 1.7 + T * 1.9) + amp * 0.45 * Math.sin(y * 0.031 - T * 2.4 + p2 + 2.1)
+        ctx.lineTo(x, y)
+      }
+      ctx.closePath()
+    }
+
+    function draw (u) {
+      const T = performance.now() / 1000
+      ctx.clearRect(0, 0, W, H)
+
+      for (let i = 0; i < N; i++) {
+        const slotX = i * slotW - overlap
+        let offset = 0
+        if (u < 0.5) {
+          const pin = clamp((u - 0.018 * i) / 0.28, 0, 1)
+          const e = easeOutCubic(pin)
+          offset = -dirX * travel * (1 - e)
+        } else {
+          const pout = clamp((u - 0.5 - 0.014 * i) / 0.34, 0, 1)
+          offset = dirX * travel * easeInCubic(pout)
+        }
+        const tx = slotX + offset
+        if (tx > W + 120 || tx + width < -120) continue
+
+        slatPath(tx, i, T)
+        const light = i % 3 === 0
+        const g = ctx.createLinearGradient(tx, 0, tx + width, H * 0.25)
+        if (light) {
+          g.addColorStop(0, '#2f68e2')
+          g.addColorStop(0.45, '#5e93f5')
+          g.addColorStop(0.8, '#a9cdfd')
+          g.addColorStop(1, '#dcebff')
+        } else if (i % 3 === 1) {
+          g.addColorStop(0, '#123293')
+          g.addColorStop(0.5, '#2658d8')
+          g.addColorStop(0.86, '#5e93f5')
+          g.addColorStop(1, '#8fb8fb')
+        } else {
+          g.addColorStop(0, '#0c2878')
+          g.addColorStop(0.45, '#1b46bf')
+          g.addColorStop(0.82, '#3f76ea')
+          g.addColorStop(1, '#77a8f8')
+        }
+        ctx.fillStyle = g
+        ctx.fill()
+
+        slatPath(tx, i, T)
+        const hp = 0.32 + 0.26 * Math.sin(T * 1.6 + i * 0.9)
+        const hg = ctx.createLinearGradient(tx + width * hp, 0, tx + width * (hp + 0.16), 0)
+        hg.addColorStop(0, 'rgba(255,255,255,0)')
+        hg.addColorStop(0.5, 'rgba(255,255,255,.30)')
+        hg.addColorStop(1, 'rgba(255,255,255,0)')
+        ctx.fillStyle = hg
+        ctx.fill()
+
+        slatPath(tx, i, T)
+        const eg = ctx.createLinearGradient(tx + width - 26, 0, tx + width, 0)
+        eg.addColorStop(0, 'rgba(8,20,70,0)')
+        eg.addColorStop(1, 'rgba(8,20,70,.28)')
+        ctx.fillStyle = eg
+        ctx.fill()
+
+        ctx.beginPath()
+        for (let y = 0; y <= H + 12; y += 16) {
+          const x = tx + 11 * Math.sin(y * 0.013 + i * 1.37 + T * 1.9) + 11 * 0.45 * Math.sin(y * 0.031 - T * 2.4 + i * 0.61)
+          if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+        }
+        ctx.strokeStyle = 'rgba(232,245,255,.62)'
+        ctx.lineWidth = 2
+        ctx.stroke()
+      }
+
+      ctx.globalCompositeOperation = 'lighter'
+      const env = Math.sin(Math.PI * clamp(u, 0, 1))
+      for (const m of mist) {
+        const mx = ((m.x + dirX * (T * 180 + m.speed * 0.4)) % (W + 160) + (W + 160)) % (W + 160) - 80
+        const my = m.y + Math.sin(T * 1.3 + m.phase) * 14
+        ctx.globalAlpha = m.alpha * env
+        ctx.drawImage(glowSprite, mx - m.size / 2, my - m.size / 2, m.size, m.size)
+      }
+      ctx.globalAlpha = 1
+      const lineEnv = smoothstep(0.18, 0.38, u) * (1 - smoothstep(0.62, 0.82, u))
+      if (lineEnv > 0.01) {
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath()
+          const baseY = H * (0.34 + 0.16 * k)
+          for (let x = -20; x <= W + 20; x += 24) {
+            const y = baseY + 15 * Math.sin(x * 0.008 + T * 1.8 + k * 1.25) + 6 * Math.sin(x * 0.02 - T * 2.2 + k * 0.8)
+            if (x === -20) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+          }
+          ctx.strokeStyle = 'rgba(235,246,255,' + (0.34 * lineEnv).toFixed(3) + ')'
+          ctx.lineWidth = 2
+          ctx.stroke()
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over'
+    }
+
+    let swapped = false
+    await runLoop(1550, (u) => {
+      draw(u)
+      if (!swapped && u >= 0.5) { swapped = true; showOnly(toApp ? 'app' : 'login') }
+    })
+    resolve()
+  })
+}
+
+/* ============================================================
+   E · 一线活水 —— SVG 水线 + clip-path
+   ============================================================ */
+function lineRun (toApp) {
+  return new Promise(async resolve => {
+    const W = window.innerWidth
+    const H = window.innerHeight
+    showBoth(toApp ? 'login' : 'app')
+    const from = toApp ? paneLogin : paneApp
+    const to = toApp ? paneApp : paneLogin
+    const fx = mkFx('line-fx')
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.setAttribute('class', 'line-svg')
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H)
+    svg.innerHTML =
+      '<path class="l-veil" />' +
+      '<path class="l-ghost g1" />' +
+      '<path class="l-ghost g2" />' +
+      '<path class="l-glow" />' +
+      '<path class="l-halo" />' +
+      '<path class="l-core" />'
+    fx.appendChild(svg)
+    const veil = svg.querySelector('.l-veil')
+    const ghosts = [svg.querySelector('.g1'), svg.querySelector('.g2')]
+    const glow = svg.querySelector('.l-glow')
+    const halo = svg.querySelector('.l-halo')
+    const core = svg.querySelector('.l-core')
+    const spark = document.createElement('span')
+    spark.className = 'mk l-spark'
+    spark.setAttribute('data-mark', '')
+    fx.appendChild(spark)
+    injectMarks(fx)
+
+    const dir = toApp ? 1 : -1
+    const waveX = (y, x0, t) => x0 + 20 * Math.sin(y * 0.012 + t * 4.6) + 8 * Math.sin(y * 0.03 - t * 7.4)
+    function pathOf (off, x0, t) {
+      let d = ''
+      for (let y = 0; y <= H; y += 20) {
+        d += (y === 0 ? 'M ' : ' L ') + waveX(y, x0 + off, t).toFixed(1) + ' ' + y
+      }
+      return d
+    }
+    function boundary (x0, t) {
+      const pts = []
+      for (let y = 0; y <= H; y += 24) pts.push([waveX(y, x0, t), y])
+      const last = pts[pts.length - 1]
+      let s = ''
+      if (dir > 0) {
+        s = pts[0][0].toFixed(1) + 'px 0px, ' + (W + 120) + 'px 0px, ' + (W + 120) + 'px ' + (H + 2) + 'px, ' + last[0].toFixed(1) + 'px ' + H + 'px, '
+        for (let i = pts.length - 2; i >= 0; i--) s += pts[i][0].toFixed(1) + 'px ' + pts[i][1] + 'px, '
+        s = 'polygon(' + s + ')'
+      } else {
+        s = pts[0][0].toFixed(1) + 'px 0px, '
+        for (let i = 1; i < pts.length; i++) s += pts[i][0].toFixed(1) + 'px ' + pts[i][1] + 'px, '
+        s += (-120) + 'px ' + (H + 2) + 'px, ' + (-120) + 'px 0px'
+        s = 'polygon(' + s + ')'
+      }
+      return s
+    }
+    function veilPath (x0, t) {
+      const back = dir > 0 ? -130 : 130
+      let d = ''
+      for (let y = 0; y <= H; y += 28) d += (y === 0 ? 'M ' : ' L ') + waveX(y, x0, t).toFixed(1) + ' ' + y
+      for (let y = H; y >= 0; y -= 28) d += ' L ' + waveX(y, x0 + back, t).toFixed(1) + ' ' + y
+      return d + ' Z'
+    }
+
+    await runLoop(640, (u) => {
+      const t = u * 0.9
+      const ue = easeInOutCubic(u)
+      const x0 = dir > 0 ? (-80 + (W + 160) * ue) : (W + 80 - (W + 160) * ue)
+      const coreD = pathOf(0, x0, t)
+      core.setAttribute('d', coreD)
+      glow.setAttribute('d', coreD)
+      halo.setAttribute('d', coreD)
+      ghosts[0].setAttribute('d', pathOf(-26, x0, t))
+      ghosts[1].setAttribute('d', pathOf(-56, x0, t))
+      veil.setAttribute('d', veilPath(x0, t))
+      from.style.clipPath = boundary(x0, t)
+      const s = 1.012 - 0.012 * easeOutCubic(u)
+      to.style.transform = 'scale(' + s.toFixed(4) + ')'
+      const sx = waveX(H / 2, x0, t)
+      const spEnv = smoothstep(0, 0.14, u) * (1 - smoothstep(0.84, 1, u))
+      spark.style.opacity = spEnv.toFixed(3)
+      spark.style.transform = 'translate(' + (sx - 13).toFixed(1) + 'px,' + (H / 2 - 13).toFixed(1) + 'px)'
+    })
+    resolve()
+  })
+}
+
+/* ============================================================
+   版本注册表与控件
+   ============================================================ */
+const VERSIONS = {
+  a: {
+    desc: 'A 活水丝绸：WebGL 片元着色器铺出整屏流动的深蓝丝绸——域扭曲 fbm 水纹、焦散高光、随波而行的三道品牌浪线；峰值处「问渠」题字浮出。登出沿同一条水带镜像反流。约 1.5s；一张全屏 canvas，纯 GPU。',
+    in: () => liquidRun(true),
+    out: () => liquidRun(false)
+  },
+  b: {
+    desc: 'B 墨韵入水：墨滴自「源头」圆点落入清水，墨团与墨丝沿旋度流场洇开，铺满整张宣纸后化开见工作台；登出时墨迹收拢回源头。峰值处浓墨题字浮出。约 1.7s；Canvas 2D 流场 + 墨丝 / 墨云粒子，虚拟时间推进可慢放。',
+    in: () => inkRun(true),
+    out: () => inkRun(false)
+  },
+  c: {
+    desc: 'C 长卷舒合：一幅水墨手卷自中心展开——木轴、宣纸纤维、远山、活水浪、竖排题诗与朱印；卷满后自左向右卷起露出工作台。登出为完全反向：自右展卷铺满，双轴再向中心收合。约 1.5s；DOM / SVG 卷轴 + clip-path，无外部图片。',
+    in: () => scrollRun(true),
+    out: () => scrollRun(false)
+  },
+  d: {
+    desc: 'D 水幕百叶：十二片波浪边水带自左向右错峰落下，拼成整面水幕后再逐片滑走露出工作台；登出镜像自右向左。每片带渐变、竖向水光、边缘明暗与漂浮光点。约 1.5s；Canvas 2D 波浪切片 + 光点粒子。',
+    in: () => slatRun(true),
+    out: () => slatRun(false)
+  },
+  e: {
+    desc: 'E 一线活水：一条发光水线带着两缕回纹涟漪与雾带横穿屏幕，过处即换景，源头光点随线滑行。全程约 0.6s，最快最克制，但比淡入淡出多一口「活水」气。SVG 水线 + clip-path。',
+    in: () => lineRun(true),
+    out: () => lineRun(false)
+  }
+}
+
+function setBusy (b) {
+  state.busy = b
+  btnIn.disabled = b
+  btnOut.disabled = b
+  tabsEl.querySelectorAll('button').forEach(el => { el.disabled = b })
+  document.querySelectorAll('.lg-submit, .ap-logout').forEach(el => { el.disabled = b })
+}
+function resetPaneStyles () {
+  for (const p of [paneLogin, paneApp]) p.style.cssText = ''
+}
+function resetTo (scene) {
+  clearCancels()
+  removeFx()
+  resetPaneStyles()
+  showOnly(scene)
+  state.scene = scene
+}
+async function run (dir) {
+  if (state.busy) return
+  if (dir === 'in' && state.scene !== 'login') resetTo('login')
+  if (dir === 'out' && state.scene !== 'app') resetTo('app')
+  setBusy(true)
+  try {
+    await VERSIONS[state.version][dir]()
+    state.scene = dir === 'in' ? 'app' : 'login'
+  } catch (err) {
+    console.error(err)
+  } finally {
+    clearCancels()
+    removeFx()
+    resetPaneStyles()
+    showOnly(state.scene)
+    lastOrigin = null
+    setBusy(false)
+  }
+}
+
+tabsEl.addEventListener('click', e => {
+  const b = e.target.closest('button')
+  if (!b || state.busy) return
+  state.version = b.dataset.v
+  tabsEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b))
+  descEl.textContent = VERSIONS[state.version].desc
+  resetTo('login')
+})
+btnIn.addEventListener('click', () => { lastOrigin = null; run('in') })
+btnOut.addEventListener('click', () => { lastOrigin = null; run('out') })
+document.getElementById('btnLogin').addEventListener('click', e => {
+  lastOrigin = e.currentTarget.getBoundingClientRect()
+  run('in')
+})
+document.getElementById('btnLogout').addEventListener('click', e => {
+  lastOrigin = e.currentTarget.getBoundingClientRect()
+  run('out')
+})
+
+descEl.textContent = VERSIONS[state.version].desc
+</script>
+</body>
+</html>
