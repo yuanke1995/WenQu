@@ -55,18 +55,18 @@ test('目录拉取后映射为面板命令（含默认图标与 run）', async (
   assert.equal(typeof list[0].run, 'function')
 })
 
-test('面板执行：调 executeSlashCommand；有 effects 的成功不弹 toast，只触发 team 刷新', async () => {
+test('面板执行：调 executeSlashCommand；成功弹 toast 并触发 team 刷新', async () => {
   const { ctx, calls, notes } = make()
   const slash = useSlashCommands(ctx)
   await flush()
   slash.serverCommands.value[0].run('')
   await flush()
   assert.deepEqual(calls.exec, [['s1', '/team']])
-  assert.deepEqual(notes.success, [])
+  assert.deepEqual(notes.success, ['已开启智能体团队'])
   assert.deepEqual(calls.teamRefresh, ['s1'])
 })
 
-test('无 effects 的成功命令仍弹成功提示', async () => {
+test('无 effects 的成功命令同样弹成功提示', async () => {
   const { ctx, notes } = make({ exec: () => Promise.resolve({ kind: 'success', text: '已执行', effects: {} }) })
   const slash = useSlashCommands(ctx)
   await flush()

@@ -78,9 +78,8 @@ const TEAM_INBOX = {
   queued: 1,
 }
 
-// 团队开关的假后端状态：/team 命令开启（展示 chip），聊天意图开启（静默，不展示 chip）
+// 团队开关的假后端状态：/team 命令开启、聊天意图开启（输入框都不再出 chip）
 let teamOn = false
-let teamChip = false
 let chatFrames = SSE_FRAMES
 
 // 假后端路由表：match(method, path) → fulfill 参数。用表而不是 if 链，既压住圈复杂度，
@@ -90,7 +89,7 @@ const ROUTES = [
   {
     match: (m, p) => m === 'POST' && p === '/chat',
     reply: () => {
-      if (chatFrames === TEAM_INTENT_FRAMES) { teamOn = true; teamChip = false }
+      if (chatFrames === TEAM_INTENT_FRAMES) { teamOn = true }
       return sse(chatFrames)
     },
   },
@@ -135,12 +134,12 @@ const ROUTES = [
   },
   {
     match: (m, p) => m === 'POST' && p === '/slash-commands/execute',
-    reply: () => { teamOn = true; teamChip = true; return json({ kind: 'success', text: '已开启智能体团队', effects: { team: true } }) },
+    reply: () => { teamOn = true; return json({ kind: 'success', text: '已开启智能体团队', effects: { team: true } }) },
   },
-  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/enabled$/.test(p), reply: () => json({ enabled: teamOn, chip: teamChip }) },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/enabled$/.test(p), reply: () => json({ enabled: teamOn }) },
   {
     match: (m, p) => m === 'POST' && /^\/team\/[^/]+\/enabled$/.test(p),
-    reply: () => { teamOn = false; teamChip = false; return json({ enabled: false }) },
+    reply: () => { teamOn = false; return json({ enabled: false }) },
   },
   { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/members$/.test(p), reply: () => json(TEAM_MEMBERS) },
   { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/tasks$/.test(p), reply: () => json(TEAM_TASKS) },
@@ -157,7 +156,6 @@ const apiReply = (method, path) => {
 
 test.beforeEach(async ({ page }) => {
   teamOn = false
-  teamChip = false
   chatFrames = SSE_FRAMES
   // 登录态：路由守卫与 api.js 都只认 localStorage 里的令牌
   await page.addInitScript(() => localStorage.setItem('ai_token', 'smoke-token'))
@@ -233,7 +231,7 @@ test('斜杠命令：/plan 打开计划模式 chip；带任务直接以 planMode
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })
 
-test('斜杠命令：/team 走命令接口，不进入问答流，聊天窗出现团队 chip', async ({ page }) => {
+test('斜杠命令：/team 走命令接口，不进入问答流，成功弹 toast 且输入框不出团队 chip', async ({ page }) => {
   const pageErrors = []
   page.on('pageerror', e => pageErrors.push(e.message))
   const chatPosts = []
@@ -254,19 +252,11 @@ test('斜杠命令：/team 走命令接口，不进入问答流，聊天窗出�
   const req = await execReq
   expect(req.postDataJSON()).toMatchObject({ line: '/team' })
 
-  await expect(page.locator('.composer-edit .cchip-team')).toBeVisible()
-  const chip = page.locator('.composer-edit .cchip-team')
-  await expect(chip).toBeVisible()
-  await expect(chip).toContainText('智能体团队')
+  await expect(page.getByText('已开启智能体团队')).toBeVisible()
   await expect(editor).not.toContainText('/team')
+  await expect(editor.locator('.cchip-team')).toHaveCount(0)
+  expect(teamOn).toBe(true)
   expect(chatPosts).toEqual([])
-
-  // 删除 chip（×）即关闭团队：走同一个团队开关接口，chip 随之消失
-  const offReq = page.waitForRequest(r =>
-    r.method() === 'POST' && /\/team\/[^/]+\/enabled\?enabled=false$/.test(r.url()))
-  await chip.locator('.cchip-del').click()
-  await offReq
-  await expect(chip).toHaveCount(0)
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })
 
@@ -295,7 +285,6 @@ test('聊天意图触发团队：输入框不出现团队 chip', async ({ page }
 // 切到暗色后整块发白。这里检查团队条、面板、成员抽屉、任务图都取暗色语义 token。
 test('暗色模式：智能体团队 UI 不沿用浅色写死底', async ({ page }) => {
   teamOn = true
-  teamChip = true
   await page.addInitScript(() => localStorage.setItem('app_theme', 'dark'))
 
   const prefLoaded = page.waitForResponse(r => r.url().endsWith('/user/preference'))

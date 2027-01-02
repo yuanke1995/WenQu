@@ -209,8 +209,7 @@ import { useNotifications } from '../chat/useNotifications'
 import { submitFeedback as apiSubmitFeedback, getKnowledgeDetail,
          listSlashCommands, executeSlashCommand } from '../api'
 import { useSlashCommands } from '../chat/useSlashCommands'
-import { loadTeam, teamStateOf, toggleTeam } from '../chat/teamStore'
-import { teamChipVisible } from '../chat/teamStatus'
+import { loadTeam } from '../chat/teamStore'
 import { renderMd, prepKnowledgeContent, enhanceDiagrams } from '../utils/markdown'
 import { fmtTokens } from '../utils/token'
 import { copyText } from '../utils/clipboard'
@@ -556,7 +555,7 @@ const applyRecompact = async () => {
 
 // 工具条那颗模型名不再在 JS 里硬截：过去截到 10 字让药丸宽度恒定，也把 CSS 那颗省略号
 // 变成从不生效的死代码（缩不动的是药丸本身，见 .m-tool 的 min-width）。宽度交给 CSS 收。
-const hasChips = computed(() => planModeOn.value || teamEnabled.value || pendingImages.value.length || pendingFiles.value.length
+const hasChips = computed(() => planModeOn.value || pendingImages.value.length || pendingFiles.value.length
   || pickedSkills.value.length || pendingMentions.value.length || pendingHistoryRefs.value.length)
 
 const ask = q => { text.value = q; nextTick(send) }
@@ -573,14 +572,6 @@ const sendWithSlash = () => {
   if (slash.tryRunInline(String(text.value || ''))) { text.value = ''; return }
   return send()
 }
-/** 输入框里的团队 chip：仅显式开启（/team、面板）时显示；聊天意图静默开启不展示。删掉 chip 即关闭（与 PC 同一份状态）。 */
-const teamEnabled = computed(() => teamChipVisible(teamStateOf(currentSessionId.value)))
-const closeTeam = () => {
-  const sid = currentSessionId.value
-  if (!sid) return
-  Promise.resolve(toggleTeam(sid, false)).catch(e => message.error((e && e.message) || '关闭智能体团队失败'))
-}
-
 // ==================== 交互细节 ====================
 const activeIdx = ref(null)
 const preview = reactive({ list: [], idx: 0 })
@@ -753,7 +744,7 @@ const pageCtx = {
   askAnsweredCount, askNextUnanswered, askAutoSubmittable, askHintText,
   pendingHistoryRefs, toggleSkill, removePendingImage, removePendingFile, removeMention, removeHistoryRef,
   skillDoc, loadSkills, skillList, takePastedFiles, takePastedText, ignoreAsk,
-  hasChips, teamEnabled, closeTeam,
+  hasChips,
   planModeOn, setPlanMode, submitPlanApproval, revisePlanInPlace, continuePlanConversation,
   pendingPlan, curPlanCard, planExpired, planCountdownText,
   sessionGoal, goalStateLabel, goalStateClass, startGoal,

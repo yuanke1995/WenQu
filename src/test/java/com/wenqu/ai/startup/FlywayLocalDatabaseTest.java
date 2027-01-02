@@ -90,6 +90,9 @@ class FlywayLocalDatabaseTest {
             assertThat(columns(url, "c_ai_goal"))
                     .as("V16 已删除目标预算四列")
                     .doesNotContain("budget_tokens", "budget_ms", "budget_tool_calls", "budget_rounds");
+            assertThat(columns(url, "c_ai_session"))
+                    .as("V16 已删除输入框团队 chip 列")
+                    .doesNotContain("team_chip");
             assertThat(columns(url, "c_ai_menu"))
                     .as("V3 已加企业面标记列")
                     .contains("enterprise_only");

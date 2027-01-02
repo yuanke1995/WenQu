@@ -42,10 +42,8 @@ export const useSlashCommands = (ctx = {}) => {
       const kind = r && r.kind
       const text = (r && r.text) || ''
       const effects = r && r.effects && typeof r.effects === 'object' ? r.effects : {}
-      const hasEffects = Object.keys(effects).length > 0
       if (kind === 'error') notify.error(text || '命令执行失败')
-      // 有 effects 的命令（如 /team 出 chip）靠界面状态本身就是反馈，成功不再另弹 toast
-      else if (kind === 'success') { if (!hasEffects) notify.success(text || '已执行') }
+      else if (kind === 'success') notify.success(text || '已执行')
       else if (text) notify.info(text)
       applyEffects(effects, sid)
     } catch (e) {

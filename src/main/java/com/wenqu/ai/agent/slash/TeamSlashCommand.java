@@ -9,7 +9,7 @@ import com.wenqu.ai.service.teamapi.TeamWebService;
 import lombok.RequiredArgsConstructor;
 
 /**
- * {@code /team}：开启当前会话的智能体团队（不保留 on/off 参数；关闭走输入框里的团队 chip 或面板开关）。
+ * {@code /team}：开启当前会话的智能体团队（不保留 on/off 参数；关闭走团队面板开关）。
  * <p>写路径与团队面板按钮同一条（{@link TeamWebService#setEnabled(String, String, boolean)}），
  * 归属校验与重建实例逻辑一行不抄；本类只做文案与成员会话拦截。
  *
@@ -31,7 +31,7 @@ public class TeamSlashCommand implements SlashCommandProvider {
     private SlashCommandResult handle(SlashCommandContext ctx, String rawArgs) {
         String args = rawArgs == null ? "" : rawArgs.trim();
         if (!args.isEmpty()) {
-            return SlashCommandResult.error("用法：/team（无需参数，删除输入框里的团队 chip 即关闭）");
+            return SlashCommandResult.error("用法：/team（无需参数，关闭请用团队面板开关）");
         }
         String sid = ctx.sessionId();
         Session session = sessionService.sessionById(sid);

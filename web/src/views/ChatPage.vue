@@ -110,8 +110,7 @@ import { debugRetrieval, deleteMessageGroup, submitFeedback as apiSubmitFeedback
          getSessionWorkspace, getPermissionPresets, setSessionPermission,
          openProjectFolder, updateProjectItem, createSkill, setUserPreference,
          listSlashCommands, executeSlashCommand } from '../api'
-import { loadTeam, teamStateOf, toggleTeam } from '../chat/teamStore'
-import { teamChipVisible } from '../chat/teamStatus'
+import { loadTeam } from '../chat/teamStore'
 import { useSlashCommands } from '../chat/useSlashCommands'
 import { renderMd, resolveImg, onImgError } from '../utils/markdown'
 import { loadSessions, sessionStore } from './store'
@@ -472,14 +471,6 @@ const slash = useSlashCommands({
   notify: message,
   onTeamRefresh: sid => { if (sid) loadTeam(sid, { force: true }) }
 })
-/** 输入框里的团队 chip：仅显式开启（/team、面板）时显示；聊天意图静默开启不展示。删掉 chip 即关闭。 */
-const teamEnabled = computed(() => teamChipVisible(teamStateOf(currentSessionId.value)))
-const closeTeam = () => {
-  const sid = currentSessionId.value
-  if (!sid) return
-  Promise.resolve(toggleTeam(sid, false)).catch(e => message.error((e && e.message) || '关闭智能体团队失败'))
-}
-
 /** 帽体里有没有把某一步摊开在读：有则顶部渐隐要撤——贴顶吸附的行头正落在 24px 渐隐带里，
  *  不撤会被整行抹成透明（见 .tl-cluster-live.reading） */
 const clusterReading = seg => clusterLiveRows(seg).some(r => r.t && r.t._open)
@@ -605,8 +596,6 @@ const {
     text, pendingFiles, pendingImages, pendingMentions, pickedSkills,
     pendingHistoryRefs, histPool, agentPickerOpen,
     goalArmed, goalStarting, mentionQuery,
-    teamEnabled: () => teamEnabled.value,
-    closeTeam,
     slashOpen: page.panels.slashOpen,
     histOpen: page.panels.histOpen,
     addOpen: page.panels.addOpen,

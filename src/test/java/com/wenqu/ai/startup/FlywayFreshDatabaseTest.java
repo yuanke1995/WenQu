@@ -80,6 +80,9 @@ class FlywayFreshDatabaseTest {
         assertThat(columns("c_ai_goal"))
                 .as("V16 已删除目标预算四列")
                 .doesNotContain("budget_tokens", "budget_ms", "budget_tool_calls", "budget_rounds");
+        assertThat(columns("c_ai_session"))
+                .as("V16 已删除输入框团队 chip 列")
+                .doesNotContain("team_chip");
         assertThat(columns("c_ai_menu")).as("V3 已加企业面标记列").contains("enterprise_only");
         // V4：插话待发队列。tenant_id 缺了会被多租户拦截器在运行期打成 Unknown column，必须一起钉住
         assertThat(columns("c_ai_steer_item"))

@@ -18,7 +18,7 @@ export function teamStateOf (sid) {
   if (!sid) return null
   if (!states[sid]) {
     states[sid] = {
-      enabled: false, chip: false, ready: false, loading: false, loaded: false, at: 0,
+      enabled: false, ready: false, loading: false, loaded: false, at: 0,
       members: [], tasks: { nodes: [], edges: [] }, pending: [], feed: [], inbox: [],
       inboxQueued: 0, inboxError: '', error: ''
     }
@@ -56,11 +56,9 @@ export async function loadTeam (sid, { force = false } = {}) {
     try {
       const on = await api.getTeamEnabled(sid)
       st.enabled = !!(on && on.enabled)
-      st.chip = !!(on && on.enabled && on.chip)
       st.ready = true
       cacheEnabled(uidSync(), sid, st.enabled)
       if (!st.enabled) {
-        st.chip = false
         st.members = []
         st.tasks = { nodes: [], edges: [] }
         st.pending = []
@@ -108,7 +106,6 @@ export async function toggleTeam (sid, enabled) {
   const st = teamStateOf(sid)
   if (st) {
     st.enabled = enabled
-    st.chip = enabled
     st.ready = true
     cacheEnabled(uidSync(), sid, enabled)
   }

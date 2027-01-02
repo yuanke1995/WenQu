@@ -50,7 +50,7 @@ public class ModeIntentService {
         if (wantTeam) {
             try {
                 if (!sessionService.isTeamEnabled(sid)) {
-                    teamService.setEnabled(uid, sid, true, false);
+                    teamService.setEnabled(uid, sid, true);
                     teamJust = true;
                     log.info("[TEAM-INTENT] 开轮前开启团队 session={} user={}", sid, uid);
                 }

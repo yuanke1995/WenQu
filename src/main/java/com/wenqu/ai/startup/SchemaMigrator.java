@@ -71,6 +71,8 @@ public class SchemaMigrator implements ApplicationRunner {
             "c_ai_goal.budget_ms",
             "c_ai_goal.budget_tool_calls",
             "c_ai_goal.budget_rounds",
+            // V16：输入框团队 chip 退役（V5 加的 team_chip 列已随迁移删除，不进 V1 基线）。
+            "c_ai_session.team_chip",
             // V45：单模型备注没有编辑入口，属死配置，随采样参数治理一并删除。
             "c_ai_model.remark",
             // V48：费用报表退役，模型单价两列删除。不登记会在下次启动被 V1 基线补回空列。

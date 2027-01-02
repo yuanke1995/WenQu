@@ -78,7 +78,7 @@ const ROUTES = [
     match: (m, p) => m === 'POST' && p === '/slash-commands/execute',
     reply: () => { teamOn = true; return json({ kind: 'success', text: '已开启智能体团队', effects: { team: true } }) }
   },
-  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/enabled$/.test(p), reply: () => json({ enabled: teamOn, chip: teamOn }) },
+  { match: (m, p) => m === 'GET' && /^\/team\/[^/]+\/enabled$/.test(p), reply: () => json({ enabled: teamOn }) },
   {
     match: (m, p) => m === 'POST' && /^\/team\/[^/]+\/enabled$/.test(p),
     reply: () => { teamOn = false; return json({ enabled: false }) }
@@ -136,7 +136,7 @@ test('移动壳能开：顶栏 + 输入区 + 发问跑完 + 会话 sheet', async
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })
 
-test('移动壳斜杠命令：/team 走命令接口，不进入问答流，聊天窗出现团队 chip', async ({ page }) => {
+test('移动壳斜杠命令：/team 走命令接口，不进入问答流，成功弹 toast 且输入框不出团队 chip', async ({ page }) => {
   const pageErrors = []
   page.on('pageerror', e => pageErrors.push(e.message))
   const chatPosts = []
@@ -157,15 +157,10 @@ test('移动壳斜杠命令：/team 走命令接口，不进入问答流，聊�
   const req = await execReq
   expect(req.postDataJSON()).toMatchObject({ line: '/team' })
 
-  const chip = page.locator('.m-chip-team')
-  await expect(chip).toBeVisible()
+  await expect(page.getByText('已开启智能体团队')).toBeVisible()
   await expect(ta).toHaveValue('')
+  await expect(page.locator('.m-chip-team')).toHaveCount(0)
+  expect(teamOn).toBe(true)
   expect(chatPosts).toEqual([])
-
-  const offReq = page.waitForRequest(r =>
-    r.method() === 'POST' && /\/team\/[^/]+\/enabled\?enabled=false$/.test(r.url()))
-  await chip.locator('.m-chip-del').click()
-  await offReq
-  await expect(chip).toHaveCount(0)
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })

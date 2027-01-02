@@ -3,7 +3,6 @@
 // 全局键盘意图、浮层命中与列表映射。响应式状态与副作用在 useChatChrome.js。
 
 export const GOAL_KEY = 'goal'
-export const TEAM_KEY = 'team'
 export const PLAN_KEY = 'plan'
 export const OVERLAY_ROOT_CLASSES = ['ant-modal-root', 'ant-dropdown']
 export const MENTION_TIP = {
@@ -83,10 +82,9 @@ export const globalKeydownIntent = (e, { loading, previewOpen, escArmed, compose
 }
 
 /** 数组里应有的 chip 键集合（集合语义，顺序由编辑区自己保持）。 */
-export const desiredChipKeys = ({ goalModeOn, goalArmed, hasSessionGoal, teamEnabled, planModeOn,
+export const desiredChipKeys = ({ goalModeOn, goalArmed, hasSessionGoal, planModeOn,
                                  files = [], images = [], mentions = [], skills = [], histRefs = [] }) => [
   ...(goalModeOn && goalArmed && !hasSessionGoal ? [GOAL_KEY] : []),
-  ...(teamEnabled ? [TEAM_KEY] : []),
   ...(planModeOn ? [PLAN_KEY] : []),
   ...files.map(fileKeyOf),
   ...images.map(imgKeyOf),
@@ -101,12 +99,6 @@ const goalChipDescriptor = () => ({
   delTitle: '退出目标'
 })
 
-const teamChipDescriptor = () => ({
-  kind: 'team', icon: 'agent', name: '智能体团队', head: true,
-  title: '当前会话已开启智能体团队（删除即关闭）',
-  delTitle: '关闭智能体团队'
-})
-
 const planChipDescriptor = () => ({
   kind: 'plan', icon: 'plan', name: '计划', head: true,
   title: '计划模式：这一轮先产出执行计划，等你批准或修改后才开始回答（发出去就取消，下一轮要用再开）',
@@ -115,7 +107,6 @@ const planChipDescriptor = () => ({
 
 const MODE_CHIP_DESCRIPTORS = {
   [GOAL_KEY]: goalChipDescriptor,
-  [TEAM_KEY]: teamChipDescriptor,
   [PLAN_KEY]: planChipDescriptor
 }
 
@@ -185,14 +176,13 @@ export const chipDescriptorOf = (key, state, deps = {}) => {
   return null
 }
 
-/** DOM 报回顺序 → 需要剪掉的键；目标模式 / 团队 / 计划 chip 被删即退出对应模式。 */
+/** DOM 报回顺序 → 需要剪掉的键；目标模式 / 计划 chip 被删即退出对应模式。 */
 export const prunedChipKeys = (keys, inlineKeys) => {
   const keep = new Set(keys)
   const removed = (inlineKeys || []).filter(k => !keep.has(k))
   return {
     removed,
     goalOff: removed.includes(GOAL_KEY),
-    teamOff: removed.includes(TEAM_KEY),
     planOff: removed.includes(PLAN_KEY)
   }
 }
