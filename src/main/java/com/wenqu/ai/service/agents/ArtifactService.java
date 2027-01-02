@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import com.wenqu.ai.common.BizException;
 import com.wenqu.ai.model.Artifact;
 import com.wenqu.ai.vo.artifact.ArtifactContentVo;
 import com.wenqu.ai.vo.artifact.ArtifactListQuery;
@@ -544,12 +545,13 @@ public class ArtifactService {
      * 但一次「看一眼」不该把 1MB 塞进 markdown-it；截断由前端显式说明并引导下载。
      *
      * @return { filename, ext, size, cap, truncated, content }
-     * @throws IllegalArgumentException 产物不存在/已删/无权/类型不支持文本预览/文件已被清理
+     * @throws IllegalArgumentException 无权/类型不支持文本预览
+     * @throws BizException 404 产物不存在/已删/文件已被清理（前端据此记住资源缺失，不再重复请求）
      */
     public ArtifactContentVo readContent(String uid, String artifactId) {
         Artifact row = getOwned(artifactId, uid);
         if (row == null) {
-            throw new IllegalArgumentException("产物不存在或已删除");
+            throw new BizException(404, "产物不存在或已删除");
         }
         String ext = PreviewTypes.extOf(row.getFilename());
         if (!PreviewTypes.isReadable(ext)) {
@@ -557,7 +559,7 @@ public class ArtifactService {
         }
         Path file = fileStore.resolveNormalized(row.getObjectKey());
         if (!file.startsWith(fileStore.baseDir()) || !fileStore.isRegularFile(file)) {
-            throw new IllegalArgumentException("产物文件已被清理，无法预览");
+            throw new BizException(404, "产物文件已被清理，无法预览");
         }
         try {
             var text = fileStore.readText(file, PreviewTypes.TEXT_BODY_CAP);

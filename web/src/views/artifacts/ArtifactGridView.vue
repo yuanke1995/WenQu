@@ -11,15 +11,19 @@
                   :aria-label="'选择 ' + (r.displayName || r.filename)"
                   @click.stop
                   @change="e => toggleSelect(r.id, e.target.checked)" />
-      <img v-if="kindOfRow(r) === 'image'" class="art-thumb-img"
-           :src="resolveImg(r.url)" :alt="r.displayName || r.filename" @error="onImgError" />
+      <div v-if="isArtifactMissing(r)" class="art-mini art-mini-missing" title="文件已被清理，无法预览">
+        <file-exclamation-outlined class="art-mini-glyph" />
+        <em class="art-missing-text">文件已清理</em>
+      </div>
+      <img v-else-if="kindOfRow(r) === 'image'" class="art-thumb-img"
+           :src="resolveImg(r.url)" :alt="r.displayName || r.filename" @error="onThumbImgError(r, $event)" />
       <template v-else-if="previewKindOf(r) === 'page'">
         <iframe v-if="frameReady.has(r.id)" :ref="el => bindFrame(r.id, el)"
                 class="art-thumb-frame" scrolling="no"
                 :style="{ transform: 'scale(' + (frameScale[r.id] || 0.45) + ')' }"
                 :src="resolveImg(r.url)" sandbox="allow-scripts" loading="lazy"
                 referrerpolicy="no-referrer" tabindex="-1" aria-hidden="true"
-                title="产物首屏预览"></iframe>
+                title="产物首屏预览" @load="onFrameLoad(r, $event)"></iframe>
         <div v-else class="art-mini art-mini-page">
           <div class="art-mini-bar"><i></i><i></i><i></i></div>
           <div class="art-mini-line accent"></div>
@@ -56,7 +60,7 @@
         </template>
       </div>
       <div v-if="!selectionMode" class="art-card-acts" @click.stop>
-        <a v-if="canPreview(r)" :href="resolveImg(r.url)" target="_blank" rel="noopener"
+        <a v-if="canPreview(r) && !isArtifactMissing(r)" :href="resolveImg(r.url)" target="_blank" rel="noopener"
            data-pv :data-pv-name="r.filename" :data-pv-ext="r.ext"
            :data-pv-kind="previewKindOf(r)" :data-pv-size="r.size" :data-pv-id="r.id"
            class="art-card-act" title="预览"><eye-outlined /></a>
@@ -97,18 +101,29 @@
 // 状态经 provide('artPageCtx') 交进来——页面持有数据与动作，本组件只负责这一块的渲染。
 import { inject } from 'vue'
 import {
-  DeleteOutlined, EditOutlined, EyeOutlined, FolderOpenOutlined, LinkOutlined, MoreOutlined
+  DeleteOutlined, EditOutlined, EyeOutlined, FileExclamationOutlined, FolderOpenOutlined,
+  LinkOutlined, MoreOutlined
 } from '@ant-design/icons-vue'
 import { resolveImg, onImgError } from '../../utils/markdown'
 import { canPreview, previewKindOf } from '../../utils/artifactView'
+import {
+  isArtifactMissing, markArtifactMissing, isMissingStatus, resourceStatusOf
+} from '../../utils/artifactMissing'
 import {
   baseName, extOfRow, fmtSize, gridTime, kindIcon, kindOfRow, sourceTitle
 } from './artifactFormat'
 const ctx = inject('artPageCtx')
 const {
   viewMode, visibleRows, selectedIds, selectionMode, onCardClick, toggleSelect, onMenuClick,
-  registerThumb, bindFrame, frameReady, frameScale, thumbLines
+  registerThumb, bindFrame, frameReady, frameScale, thumbLines, onFrameLoad
 } = ctx
+
+/** 图片加载失败：Resource Timing 里读到 404/410 就记为缺失并切占位；其余错误仍换灰底占位图 */
+const onThumbImgError = (r, e) => {
+  const src = (e && e.target && e.target.src) || resolveImg(r.url)
+  if (isMissingStatus(resourceStatusOf(src))) { markArtifactMissing(r); return }
+  onImgError(e)
+}
 </script>
 
 <style scoped src="./ArtifactsPage.css"></style>

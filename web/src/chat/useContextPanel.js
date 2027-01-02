@@ -4,6 +4,7 @@
 // 以及产物签名换发（SSE 下发的 URL 签好就不变，页面开久必 401，这里现场重签）。
 // 依赖只有六个外部对象，全部走显式入参注入。
 import { computed } from 'vue'
+import { markArtifactMissing } from '../utils/artifactMissing'
 
 export const useContextPanel = ({ ctxTokens, effectiveModel, modelIndex, messages,
                                   refreshApi }) => {
@@ -100,9 +101,17 @@ export const useContextPanel = ({ ctxTokens, effectiveModel, modelIndex, message
       // 请求期间可能又切了会话、又出了新产物，丢弃过期结果，避免把 A 会话的签名写进 B 会话
       if (seq !== refreshSeq) return
       const rows = Array.isArray(res?.data) ? res.data : []
+      const returned = new Set()
       for (const r of rows) {
-        const a = byId.get(r?.id)
+        if (!r || !r.id) continue
+        returned.add(r.id)
+        const a = byId.get(r.id)
         if (a && r.url) a.url = r.url
+      }
+      // 服务端逐条跳过取不回的（不存在/已删/无权/文件已清理）：本会话自己的产物里没回来说明资源已不可用。
+      // 记住缺失，卡片缩略与预览不再对它发请求，也就不会每次滚动/重挂载都打一遍 404。
+      for (const id of byId.keys()) {
+        if (!returned.has(id)) markArtifactMissing(id)
       }
       lastSignRefreshAt = Date.now()
     } catch (e) { /* 换签失败静默降级：仍可沿用旧签名，不阻断浏览 */ }

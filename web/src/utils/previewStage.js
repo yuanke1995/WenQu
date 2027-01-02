@@ -20,6 +20,7 @@ import { artifactContent, projectFileContent, turnChangesDiff } from '../api'
 import { lockBodyScroll } from './bodyLock.js'
 import { PV, artifactExt, hasViewportTiers } from './artifactView'
 import { copyCode, enhanceDiagrams, renderMd } from './markdown'
+import { markArtifactMissing, isMissingStatus, resourceStatusOf } from './artifactMissing'
 
 // 视口档位：375 是最常见的手机逻辑宽度，768 竖屏平板，1440 桌面基准。刻意不含 1080——
 // 它既不是设备宽度也不是一屏，看着像给了档位其实谁都对不上。
@@ -321,6 +322,18 @@ const appendTextPreview = async (host, content, kind, file, truncated) => {
 
 const isTableKind = kind => kind === PV.TABLE
 
+/** 404/410 记入缺失缓存：缩略与预览不再对同一份产物重复请求；无产物 id 时按去签名地址记 */
+const markArtifactOnMissingStatus = (status, artifactId, url) => {
+  if (isMissingStatus(status)) markArtifactMissing(artifactId || { url })
+}
+
+/** 预览台的图片加载失败：404/410 记缺失，界面统一提示可能过期 */
+const onPreviewImgError = (body, img, artifactId) => {
+  markArtifactOnMissingStatus(resourceStatusOf(img.src), artifactId, img.src)
+  body.textContent = ''
+  body.appendChild(el('div', 'ps-error', '图片读取失败：地址可能已过期，请刷新页面或点「新标签」重试'))
+}
+
 const showTextBody = async (src, kind) => {
   const { body } = layer
   const seq = ++layer.reqSeq
@@ -331,6 +344,8 @@ const showTextBody = async (src, kind) => {
     data = src.artifactId ? await artifactContent(src.artifactId)
       : await projectFileContent(src.workspaceId, src.path)
   } catch (e) {
+    // 404：资源已被清理。记进缺失缓存，后续缩略/预览不再对同一份产物发请求
+    markArtifactOnMissingStatus(e && e.status, src.artifactId, '')
     // 读不到就明说并给出出口，别留一张白页让用户以为是文件本身坏了
     if (!isStale(seq)) appendLoadError(body, '内容读取失败：' + errorMessage(e), () => showTextBody(src, kind))
     return
@@ -479,7 +494,7 @@ const openStage = (anchor, src, kind) => {
     body.appendChild(canvas)
     layer.canvas = canvas
     layer.frame = frame
-    frame.addEventListener('load', applyStage)
+    frame.addEventListener('load', () => { markArtifactOnMissingStatus(resourceStatusOf(frame.src), src.artifactId, frame.src); applyStage() })
   } else if (kind === PV.IMAGE) {
     const wrap = el('div', 'ps-img-wrap')
     const img = document.createElement('img')
@@ -495,10 +510,7 @@ const openStage = (anchor, src, kind) => {
       body.appendChild(label)
       wrap.addEventListener('click', () => wrap.classList.toggle('ps-img-actual'))
     })
-    img.addEventListener('error', () => {
-      body.textContent = ''
-      body.appendChild(el('div', 'ps-error', '图片读取失败：地址可能已过期，请刷新页面或点「新标签」重试'))
-    })
+    img.addEventListener('error', () => onPreviewImgError(body, img, src.artifactId))
   } else if (kind === PV.DIFF) {
     showDiffBody(src)
   } else {

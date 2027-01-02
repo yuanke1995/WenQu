@@ -1,5 +1,6 @@
 package com.wenqu.ai.service.agents;
 
+import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -32,10 +33,13 @@ public class ArtifactViewMapper {
 
     private final ImageUrlSigner imageUrlSigner;
     private final ConfigService configService;
+    private final ArtifactFileStore fileStore;
 
-    public ArtifactViewMapper(ImageUrlSigner imageUrlSigner, ConfigService configService) {
+    public ArtifactViewMapper(ImageUrlSigner imageUrlSigner, ConfigService configService,
+                              ArtifactFileStore fileStore) {
         this.imageUrlSigner = imageUrlSigner;
         this.configService = configService;
+        this.fileStore = fileStore;
     }
 
     /** 产物保留天数（用户资产档 cleanup.assetRetentionDays，≤0 = 不清理）。 */
@@ -82,7 +86,19 @@ public class ArtifactViewMapper {
                 // 预计清理时间：不落库、按当前全局保留天数即时算，保证与 cleanupExpired 口径同源
                 // （落库会在管理员改 retentionDays 后变成陈旧数据）；retentionDays ≤ 0 = 永不清理 → null
                 expireTimeOf(row, retentionDays),
-                imageUrlSigner.signUrl("/ai/" + row.getObjectKey()));
+                imageUrlSigner.signUrl("/ai/" + row.getObjectKey()),
+                fileMissingOf(row));
+    }
+
+    /**
+     * 文件是否已不在磁盘（被清理/丢失）。与 {@link ArtifactService#refreshSignatures} 同一判据：
+     * 列表发出去的文件若已不存在，前端还去挂 iframe/img 只会换来反复 404（缩略槽位轮换时反复重试）。
+     */
+    private boolean fileMissingOf(Artifact row) {
+        String key = row.getObjectKey();
+        if (key == null || key.isBlank()){ return true; }
+        Path file = fileStore.resolveNormalized(key);
+        return !file.startsWith(fileStore.baseDir()) || !fileStore.isRegularFile(file);
     }
 
     /** 按显示名不区分大小写排序（name_asc）。 */

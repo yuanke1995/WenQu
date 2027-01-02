@@ -28,10 +28,15 @@ const ROW = {
   sessionExists: false
 }
 const ROW2 = { ...ROW, id: 'f2', filename: '冒烟页面.html', originalFilename: '冒烟页面.html', ext: 'html', kind: 'page', url: '/artifacts/f2/冒烟页面.html' }
+// 文件已被清理（服务端列表直接标 fileMissing）：缩略/预览一次都不该请求
+const ROW_GONE = {
+  ...ROW, id: 'f3', filename: '已清理页面.html', originalFilename: '已清理页面.html',
+  ext: 'html', kind: 'page', preview: 'page', url: '/artifacts/f3/已清理页面.html', fileMissing: true
+}
 
 const ROUTES = [
-  { match: (m, p) => p === '/artifact/list', reply: () => json([ROW, ROW2]) },
-  { match: (m, p) => p === '/artifact/stats', reply: () => json({ count: 2, size: 4096 }) },
+  { match: (m, p) => p === '/artifact/list', reply: () => json([ROW, ROW2, ROW_GONE]) },
+  { match: (m, p) => p === '/artifact/stats', reply: () => json({ count: 3, size: 6144 }) },
   { match: (m, p) => p === '/project/list', reply: () => json([]) },
   {
     match: (m, p) => p === '/auth/me',
@@ -62,24 +67,40 @@ test.beforeEach(async ({ page }) => {
 test('产物页能开：列表分组 + 网格切换 + 选择模式批量栏', async ({ page }) => {
   const pageErrors = []
   page.on('pageerror', e => pageErrors.push(e.message))
+  const assetReqs = []
+  page.on('request', req => {
+    if (req.url().includes('/artifacts/f3/')) assetReqs.push(req.url())
+  })
 
   const listed = page.waitForResponse(r => r.url().includes('/artifact/list'))
   await page.goto('/artifacts')
   await listed
 
-  // 1) 列表视图：分组标题与两行产物（拆分子组件后若装配错位，这里会整块消失）
+  // 1) 列表视图：分组标题与产物行（拆分子组件后若装配错位，这里会整块消失）
   await expect(page.locator('.art-page')).toBeVisible()
-  // 只有一组时不显示组头，所以直接断言行与元信息
-  await expect(page.locator('.art-row')).toHaveCount(2)
+  await expect(page.locator('.art-row')).toHaveCount(3)
   await expect(page.locator('.art-name').filter({ hasText: '冒烟报告' })).toBeVisible()
   await expect(page.getByText('2.0 KB').first()).toBeVisible()
+  // 已清理产物在列表里打标，且不渲染可点的预览/下载死链
+  await expect(page.locator('.art-gone')).toHaveCount(1)
 
   // 2) 切网格视图：卡片出现（网格是独立子组件）
   await page.getByRole('button', { name: '网格视图' }).click()
   await expect(page.locator('.art-cards')).toBeVisible()
-  await expect(page.locator('.art-card')).toHaveCount(2)
+  await expect(page.locator('.art-card')).toHaveCount(3)
+  // 服务端标 fileMissing 的卡直接占位，不挂 iframe、不发任何资源请求
+  await expect(page.locator('.art-missing-text')).toHaveCount(1)
+  await page.waitForTimeout(300)
+  expect(assetReqs, '已标记缺失的产物不应发任何资源请求').toEqual([])
 
-  // 3) 选择模式：先点「选择」再点卡片，批量栏贴底出现（批量栏是第三个子组件）
+  // 3) 切回列表再切回网格（组件重挂载）：仍然不发请求
+  await page.getByRole('button', { name: '列表视图' }).click()
+  await page.getByRole('button', { name: '网格视图' }).click()
+  await expect(page.locator('.art-missing-text')).toHaveCount(1)
+  await page.waitForTimeout(300)
+  expect(assetReqs, '重挂载后不应重复请求已确认缺失的资源').toEqual([])
+
+  // 4) 选择模式：先点「选择」再点卡片，批量栏贴底出现（批量栏是第三个子组件）
   await page.getByRole('button', { name: '选择', exact: true }).click()
   await page.locator('.art-card').first().click()
   await expect(page.locator('.art-bulk')).toBeVisible()

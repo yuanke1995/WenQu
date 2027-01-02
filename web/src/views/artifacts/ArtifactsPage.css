@@ -158,6 +158,10 @@
 .art-badge.k-code { color: var(--art-code); background: var(--art-code-weak); }
 .art-badge.k-archive { color: var(--art-archive); background: var(--art-archive-weak); }
 .art-badge.k-other { color: var(--art-other); background: var(--art-other-weak); }
+.art-gone {
+  flex: none; font-size: 10px; color: var(--app-text3); background: var(--app-panel-3);
+  padding: 2px 6px; border-radius: 4px;
+}
 .art-desc {
   margin-top: 2px; font-size: 11.5px; color: var(--app-text2);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -271,6 +275,13 @@
 .art-archive-stack i:nth-child(2) { top: 10px; }
 .art-archive-stack i:nth-child(3) { top: 20px; }
 .art-mini-glyph { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 26px; color: var(--app-text3); }
+/* 文件已被清理：缩略不发任何请求，直接占位 */
+.art-mini-missing {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  color: var(--app-text3);
+}
+.art-mini-missing .art-mini-glyph { position: static; transform: none; font-size: 22px; }
+.art-missing-text { font-style: normal; font-size: 10.5px; }
 .art-card-body { padding: 9px 10px 10px; }
 .art-card-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .art-card-meta { margin-top: 3px; display: flex; gap: 5px; font-size: 10px; color: var(--app-text3); }

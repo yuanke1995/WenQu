@@ -8,8 +8,12 @@
     缩略只是示意，真内容交给预览台；点击由外层锚点接管（iframe 不吃指针）。
   -->
   <div ref="root" class="ath" :class="['tone-' + tone, { 'is-blank': !showImage && !showFrame && !showForm && !showLines && !textLoading && !pagePending }]">
-    <img v-if="showImage" class="ath-img" :src="hrefOf(file)" :alt="file.filename || ''"
-         loading="lazy" referrerpolicy="no-referrer" @error="imgFailed = true" />
+    <div v-if="missing" class="ath-fallback ath-missing">
+      <file-exclamation-outlined class="ath-fallback-ic" />
+      <em>文件已清理</em>
+    </div>
+    <img v-else-if="showImage" class="ath-img" :src="hrefOf(file)" :alt="file.filename || ''"
+         loading="lazy" referrerpolicy="no-referrer" @error="onImgFailed" />
 
     <div v-else-if="pagePending" class="ath-page">
       <div v-if="!frameLoaded" class="ath-skel-page" aria-hidden="true">
@@ -45,12 +49,16 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
-  FileTextOutlined, FileImageOutlined, FileOutlined, GlobalOutlined, TableOutlined, CodeOutlined
+  FileExclamationOutlined, FileTextOutlined, FileImageOutlined, FileOutlined, GlobalOutlined,
+  TableOutlined, CodeOutlined
 } from '@ant-design/icons-vue'
 import { previewKindOf, artifactExt, PV } from '../utils/artifactView'
 import {
   loadThumbText, setFrameVisible, isFrameActive, onFrameSlots
 } from '../utils/artifactThumb'
+import {
+  isArtifactMissing, markArtifactMissing, isMissingStatus, resourceStatusOf
+} from '../utils/artifactMissing'
 
 const props = defineProps({
   /** 产物（登录态：id/url/filename/preview；分享页：seq/filename/preview） */
@@ -91,6 +99,7 @@ let textStarted = false
 const kind = computed(() => previewKindOf(props.file))
 const ext = computed(() => artifactExt(props.file))
 const key = computed(() => String((props.file && (props.file.id || props.file.url || props.file.filename)) || ''))
+const missing = computed(() => isArtifactMissing(props.file))
 const extLabel = computed(() => (ext.value ? ext.value.toUpperCase() : 'FILE'))
 
 const tone = computed(() => {
@@ -103,11 +112,11 @@ const tone = computed(() => {
   return 'other'
 })
 
-const showImage = computed(() => !props.shared && kind.value === PV.IMAGE && !imgFailed.value)
-const canPage = computed(() => !props.shared && kind.value === PV.PAGE && !props.mobile && !frameFailed.value)
+const showImage = computed(() => !props.shared && !missing.value && kind.value === PV.IMAGE && !imgFailed.value)
+const canPage = computed(() => !props.shared && !missing.value && kind.value === PV.PAGE && !props.mobile && !frameFailed.value)
 const pagePending = computed(() => canPage.value)
 const showFrame = computed(() => canPage.value && frameActive.value)
-const isText = computed(() => TEXT_KINDS.has(kind.value) && !props.shared)
+const isText = computed(() => !missing.value && TEXT_KINDS.has(kind.value) && !props.shared)
 const textLoading = computed(() => isText.value && !textState.value)
 const showForm = computed(() => !!(textState.value && textState.value.form))
 const showLines = computed(() => !!(textState.value && textState.value.lines && textState.value.lines.length && !textState.value.form))
@@ -138,9 +147,22 @@ const clearFrameTimer = () => {
   if (frameTimer) { clearTimeout(frameTimer); frameTimer = 0 }
 }
 
-const onFrameLoad = () => {
+const onFrameLoad = e => {
+  const src = (e && e.target && e.target.src) || props.hrefOf(props.file)
+  if (isMissingStatus(resourceStatusOf(src))) {
+    clearFrameTimer()
+    markArtifactMissing(props.file)
+    setFrameVisible(key.value, false)
+    return
+  }
   frameLoaded.value = true
   clearFrameTimer()
+}
+
+const onImgFailed = e => {
+  const src = (e && e.target && e.target.src) || props.hrefOf(props.file)
+  if (isMissingStatus(resourceStatusOf(src))) { markArtifactMissing(props.file); return }
+  imgFailed.value = true
 }
 
 const syncSlots = () => { frameActive.value = isFrameActive(key.value) }
@@ -268,6 +290,7 @@ onBeforeUnmount(() => {
 }
 .ath-fallback-ic { font-size: 17px; }
 .ath-fallback em { font-family: var(--app-mono, ui-monospace, Menlo, monospace); font-size: 8.5px; font-style: normal; letter-spacing: .04em; }
+.ath-missing em { font-family: inherit; font-size: 9px; letter-spacing: 0; }
 
 /* 类型底色：与「我的产物」网格同一套语义色，浅到不抢标题 */
 .ath.tone-page { background: linear-gradient(135deg, var(--app-accent-weak, #eef2f7), var(--app-panel)); }

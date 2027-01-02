@@ -12,6 +12,9 @@ import { reactive } from 'vue'
 import { artifactContent } from '../../api'
 import { previewKindOf } from '../../utils/artifactView'
 import { pickPreviewLines } from '../../utils/artifactPreview'
+import {
+  isArtifactMissing, markArtifactMissing, isMissingStatus, resourceStatusOf
+} from '../../utils/artifactMissing'
 
 /** 网页缩略按 375 逻辑宽渲染后缩放铺满缩略区（手机首屏比例） */
 export const THUMB_LOGICAL_W = 375
@@ -31,6 +34,7 @@ export function useArtifactThumbs() {
   let frameRo = null
 
   const thumbLines = r => {
+    if (isArtifactMissing(r)) return null
     const st = thumbText[r.id]
     return st && st.lines.length ? st.lines : null
   }
@@ -41,15 +45,30 @@ export function useArtifactThumbs() {
       const row = textQueue.shift()
       const st = thumbText[row.id]
       if (!st || st.status !== 'loading') continue
+      if (isArtifactMissing(row)) { delete thumbText[row.id]; continue }
       textBusy += 1
       artifactContent(row.id)
         .then(res => {
           const lines = pickPreviewLines((res && res.data && res.data.content) || '')
           thumbText[row.id] = { lines, status: lines.length ? 'ready' : 'empty' }
         })
-        .catch(() => { thumbText[row.id] = { lines: [], status: 'error' } })
+        .catch(err => {
+          // 404 说明文件已被清理：记住缺失、后续不再请求；其它错误只标 error，允许下次再试
+          if (isMissingStatus(err && err.status)) markArtifactMissing(row.id)
+          thumbText[row.id] = { lines: [], status: 'error' }
+        })
         .finally(() => { textBusy -= 1; pumpText() })
     }
+  }
+
+  /** 网页缩略 iframe 加载完：从 Resource Timing 读响应码，404/410 记为缺失并撤掉这一帧 */
+  const onFrameLoad = (row, e) => {
+    const el = e && e.target
+    const src = (el && el.src) || (row && row.url) || ''
+    if (!isMissingStatus(resourceStatusOf(src))) return
+    markArtifactMissing(row)
+    frameReady.delete(row.id)
+    delete frameScale[row.id]
   }
 
   /**
@@ -88,6 +107,7 @@ export function useArtifactThumbs() {
     if (previewKindOf(row) === 'page') pumpFrames()
   }
   const startThumb = row => {
+    if (isArtifactMissing(row)) return
     const kind = previewKindOf(row)
     if (kind === 'page') { enqueueFrame(row); return }
     if (!TEXT_KINDS.has(kind) || thumbText[row.id]) return
@@ -110,7 +130,7 @@ export function useArtifactThumbs() {
   }
   /** 网格项挂载时登记（v-ref 回调）；同一个 id 换元素时先解绑旧的 */
   const registerThumb = (row, el) => {
-    if (!el || !ensureThumbIo()) return
+    if (!el || !ensureThumbIo() || isArtifactMissing(row)) return
     const prev = thumbEls.get(row.id)
     if (prev === el) return
     if (prev) thumbIo.unobserve(prev)
@@ -155,6 +175,6 @@ export function useArtifactThumbs() {
 
   return {
     thumbText, frameReady, frameScale, thumbLines,
-    startThumb, registerThumb, bindFrame, pruneFrames
+    startThumb, registerThumb, bindFrame, pruneFrames, onFrameLoad
   }
 }

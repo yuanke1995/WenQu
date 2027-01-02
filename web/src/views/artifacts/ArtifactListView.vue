@@ -36,6 +36,7 @@
             <span class="art-name" :title="r.displayName || r.filename"
                   @dblclick.stop="startRename(r)">{{ r.displayName || baseName(r.filename) }}</span>
             <span class="art-badge" :class="'k-' + kindOfRow(r)">{{ extOfRow(r) }}</span>
+            <span v-if="isArtifactMissing(r)" class="art-gone" title="文件已被清理，无法预览或下载">文件已清理</span>
           </template>
         </div>
         <div v-if="r.description" class="art-desc" :title="r.description">{{ r.description }}</div>
@@ -68,7 +69,7 @@
         </div>
       </div>
       <div class="art-acts" @click.stop>
-        <a v-if="canPreview(r)" :href="resolveImg(r.url)" target="_blank" rel="noopener"
+        <a v-if="canPreview(r) && !isArtifactMissing(r)" :href="resolveImg(r.url)" target="_blank" rel="noopener"
            data-pv :data-pv-name="r.filename" :data-pv-ext="r.ext"
            :data-pv-kind="previewKindOf(r)" :data-pv-size="r.size" :data-pv-id="r.id"
            class="app-btn ghost small art-preview"
@@ -76,7 +77,7 @@
           <eye-outlined /> 预览
         </a>
         <template v-if="!selectionMode">
-          <a :href="resolveImg(r.url)" :download="sanitizeFileName(r.originalFilename || r.filename)"
+          <a v-if="!isArtifactMissing(r)" :href="resolveImg(r.url)" :download="sanitizeFileName(r.originalFilename || r.filename)"
              class="app-btn ghost small art-icon-act" title="下载">
             <download-outlined />
           </a>
@@ -110,6 +111,7 @@ import {
 } from '@ant-design/icons-vue'
 import { resolveImg, onImgError } from '../../utils/markdown'
 import { canPreview, previewKindOf } from '../../utils/artifactView'
+import { isArtifactMissing } from '../../utils/artifactMissing'
 import { sanitizeFileName } from '../../utils/fileName'
 import {
   baseName, expireSoon, extOfRow, fmtExpire, fmtSize, fmtTime, isRenamed, kindIcon, kindOfRow, sourceTitle

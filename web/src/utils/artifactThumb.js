@@ -11,6 +11,7 @@
 
 import { artifactContent } from '../api'
 import { pickPreviewLines, looksLikeFormJson } from './artifactPreview'
+import { markArtifactMissing, isMissingStatus } from './artifactMissing'
 
 const FRAME_LIMIT = 2
 const TEXT_LIMIT = 3
@@ -74,10 +75,15 @@ const pumpText = () => {
     textBusy += 1
     artifactContent(job.id)
       .then(res => job.resolve(normalizeText((res && res.data && res.data.content) || '')))
-      .catch(() => {
-        // 失败不进缓存：鉴权尚未就绪/网络抖动时缓存空结果，会让这张卡到刷新前永远是徽标。
-        // 也不自动重试——组件下次挂载（切会话/刷新）再取一次即可。
-        textCache.delete(job.id)
+      .catch(err => {
+        if (isMissingStatus(err && err.status)) {
+          // 404：文件已被清理。记住缺失并保留这条空结果缓存，同页后续挂载不再打接口
+          markArtifactMissing(job.id)
+        } else {
+          // 非 404（鉴权尚未就绪/网络抖动）失败不进缓存：缓存空结果会让这张卡到刷新前永远是徽标。
+          // 也不自动重试——组件下次挂载（切会话/刷新）再取一次即可。
+          textCache.delete(job.id)
+        }
         job.resolve({ raw: '', lines: [], form: false })
       })
       .finally(() => { textBusy -= 1; pumpText() })
