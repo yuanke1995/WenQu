@@ -14,7 +14,7 @@
       <div class="rail">
         <a-tooltip title="问渠" placement="right"><BrandMark :size="26" class="rail-logo" data-brand-anchor /></a-tooltip>
         <a-tooltip title="问答" placement="right">
-          <button class="rail-btn" :class="{ active: route.path === '/chat' }" aria-label="问答" @click="router.push('/chat')">
+          <button class="rail-btn" :class="{ active: route.path === '/chat' }" aria-label="问答" @click="openChatFromRail">
             <message-outlined />
           </button>
         </a-tooltip>
@@ -536,14 +536,23 @@ const tree = useSidebarTree({ searchKw })
 // 宽度过渡 180ms 内锁住折叠按钮：动画期间头像/折叠热区都在移动，连点或抬手偏移极易误点个人设置
 const foldBusy = ref(false)
 let foldTimer = null
+function setCollapsed (value) {
+  collapsed.value = value
+  try { localStorage.setItem(STORAGE_KEYS.SIDEBAR_COLLAPSED, value ? '1' : '0') } catch (e) { /* 忽略：本次会话内仍然可用 */ }
+  if (value) navEdit.exitNavEdit()
+}
 function toggleFold () {
   if (foldBusy.value) return
   foldBusy.value = true
   clearTimeout(foldTimer)
   foldTimer = setTimeout(() => { foldBusy.value = false }, 200)
-  collapsed.value = !collapsed.value
-  try { localStorage.setItem(STORAGE_KEYS.SIDEBAR_COLLAPSED, collapsed.value ? '1' : '0') } catch (e) { /* 忽略：本次会话内仍然可用 */ }
-  if (collapsed.value) navEdit.exitNavEdit()
+  setCollapsed(!collapsed.value)
+}
+// 「问答」入口：进问答页的同时把收起的导航栏展开——点它图的是看会话列表，
+// 折叠态下只跳路由不展开会让人再点一次折叠按钮
+function openChatFromRail () {
+  if (collapsed.value) setCollapsed(false)
+  router.push('/chat')
 }
 
 const isActive = p => route.path === p
