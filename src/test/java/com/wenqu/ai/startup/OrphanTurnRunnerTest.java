@@ -2,6 +2,8 @@ package com.wenqu.ai.startup;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,10 +14,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.wenqu.ai.agentx.FrameworkSessions;
 import com.wenqu.ai.mapper.MessageMapper;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.Message;
+import com.wenqu.ai.model.ToolApproval;
 import com.wenqu.ai.run.RunLiveEventPublisher;
 import com.wenqu.ai.service.config.ConfigService;
 
@@ -24,6 +29,14 @@ import com.wenqu.ai.service.config.ConfigService;
  * 只是「慢」不是「没人跟」，既不接续也不计入「发现 N 条」。
  */
 class OrphanTurnRunnerTest {
+
+    @BeforeEach
+    void initTableInfo() {
+        // LambdaQueryWrapper 依赖 MP 的 TableInfo lambda 缓存；纯单测手动补登记
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, Message.class);
+        TableInfoHelper.initTableInfo(assistant, ToolApproval.class);
+    }
 
     private static Message ask(String sessionId, String turnId) {
         Message m = new Message();
