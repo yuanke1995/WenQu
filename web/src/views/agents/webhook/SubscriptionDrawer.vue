@@ -59,8 +59,23 @@
         <label>自定义请求头 <span class="wh-opt">可选</span></label>
         <div class="wh-headers">
           <div v-for="(h, idx) in headerList" :key="idx" class="wh-header-row">
-            <a-input v-model:value="h.key" size="small" placeholder="头名称，如 Authorization" />
-            <a-input-password v-model:value="h.value" size="small" placeholder="值（加密保存，不回显）" />
+            <a-input v-model:value="h.key" size="small" class="wh-hdr-key" autocomplete="off"
+                     placeholder="头名称，如 Authorization" />
+            <!-- 不用 a-input-password：type=password 会被浏览器密码管理器当成登录框自动填充
+                 （右侧紧跟的文本框会被填成账号、值被填成密码），autocomplete 关不掉；
+                 文本框 + -webkit-text-security 遮罩可彻底避开 -->
+            <a-input v-model:value="h.value" size="small" class="wh-hdr-val"
+                     :class="{ shown: revealed.has(h) }" autocomplete="off"
+                     placeholder="值（加密保存，不回显）">
+              <template #suffix>
+                <span class="wh-hdr-eye" role="button" tabindex="0"
+                      :title="revealed.has(h) ? '隐藏值' : '显示值'"
+                      @click="toggleReveal(h)">
+                  <eye-outlined v-if="revealed.has(h)" />
+                  <eye-invisible-outlined v-else />
+                </span>
+              </template>
+            </a-input>
             <button type="button" class="wh-icon-btn" @click="headerList.splice(idx, 1)"><close-outlined /></button>
           </div>
           <button type="button" class="wh-add-link" @click="headerList.push({ key: '', value: '' })">+ 添加请求头</button>
@@ -94,7 +109,8 @@
     <a-modal :open="rotateOpen" title="轮换签名密钥" :ok-text="'确认轮换'" :cancel-text="'取消'"
              :confirm-loading="busy" @ok="doRotate" @cancel="rotateOpen = false">
       <div class="wh-modal-tip">轮换后新密钥立即生效，旧密钥在 24 小时内仍参与双签；新密钥只显示一次，请立即更新宿主系统的验签配置。</div>
-      <a-input-password v-model:value="newSecret" placeholder="输入新签名密钥（建议 32 位以上随机字符串）" />
+      <a-input-password v-model:value="newSecret" autocomplete="new-password"
+                        placeholder="输入新签名密钥（建议 32 位以上随机字符串）" />
     </a-modal>
   </a-drawer>
 </template>
@@ -104,7 +120,7 @@ import { ref, reactive, watch, computed } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   CheckOutlined, CloseOutlined, KeyOutlined, ReloadOutlined, SendOutlined,
-  CheckCircleOutlined, ExclamationCircleOutlined
+  CheckCircleOutlined, ExclamationCircleOutlined, EyeOutlined, EyeInvisibleOutlined
 } from '@ant-design/icons-vue'
 import { EVENT_META, EVENT_ORDER, SOURCE_META, fmtTime, testMessage } from './webhookCopy.js'
 
@@ -125,6 +141,7 @@ const sourceMeta = SOURCE_META
 const metaOf = ev => EVENT_META[ev] || { label: ev, desc: '' }
 const form = reactive(blank())
 const headerList = ref([])
+const revealed = reactive(new Set())
 const rotateOpen = ref(false)
 const newSecret = ref('')
 const test = computed(() => props.test)
@@ -142,6 +159,7 @@ watch(() => [props.open, props.sub], () => {
   if (!props.open) return
   Object.assign(form, blank())
   headerList.value = []
+  revealed.clear()
   if (props.sub) {
     form.name = props.sub.name || ''
     form.url = props.sub.url || ''
@@ -155,6 +173,11 @@ function toggleEvent (ev) {
   const i = form.events.indexOf(ev)
   if (i >= 0) form.events.splice(i, 1)
   else form.events.push(ev)
+}
+
+function toggleReveal (row) {
+  if (revealed.has(row)) revealed.delete(row)
+  else revealed.add(row)
 }
 
 async function doSave () {
@@ -221,6 +244,11 @@ async function doRotate () {
 .wh-seg button.on { background: var(--app-accent); color: #fff; font-weight: 500; }
 .wh-headers { display: flex; flex-direction: column; gap: 6px; }
 .wh-header-row { display: flex; gap: 6px; align-items: center; }
+.wh-hdr-key, .wh-hdr-val { flex: 1; min-width: 0; }
+.wh-hdr-val :deep(input) { -webkit-text-security: disc; letter-spacing: .5px; }
+.wh-hdr-val.shown :deep(input) { -webkit-text-security: none; letter-spacing: normal; }
+.wh-hdr-eye { display: inline-flex; align-items: center; cursor: pointer; color: var(--app-text3); }
+.wh-hdr-eye:hover { color: var(--app-text2); }
 .wh-icon-btn { border: 0; background: transparent; color: var(--app-text3); cursor: pointer; padding: 4px; }
 .wh-add-link { align-self: flex-start; border: 0; background: transparent; color: var(--app-accent);
   font: inherit; font-size: 11px; cursor: pointer; padding: 2px 0; }

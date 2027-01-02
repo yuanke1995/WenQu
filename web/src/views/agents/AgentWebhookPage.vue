@@ -279,7 +279,8 @@ onMounted(async () => {
 .wh-head-main { min-width: 0; }
 .wh-head-sub { margin-top: 4px; font-size: 11.5px; color: var(--app-text3); }
 .wh-head-r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
-.wh-body { display: flex; flex-direction: column; gap: 12px; }
+/* a-spin 会包一层 .ant-spin-container，父级 flex gap 落不到实际内容块上，间距改挂在子块之间 */
+.wh-body :deep(.ant-spin-container) > * + * { margin-top: 12px; }
 .wh-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; flex: none; }
 .wh-stat { display: flex; align-items: center; gap: 10px; background: var(--app-panel);
   border: 1px solid var(--app-border); border-radius: 10px; padding: 11px 13px; box-shadow: var(--app-shadow-sm); }
