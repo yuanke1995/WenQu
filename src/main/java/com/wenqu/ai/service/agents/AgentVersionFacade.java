@@ -181,7 +181,6 @@ public class AgentVersionFacade {
         a.setHttpTools(AgentCodecs.raw(cfg.get("httpTools")));
         a.setToolWorkflow(AgentCodecs.asInt(cfg.get("toolWorkflow")));
         a.setWorkflowTools(AgentCodecs.raw(cfg.get("workflowTools")));
-        a.setCallbackUrl(AgentCodecs.raw(cfg.get("callbackUrl")));
         a.setMemoryMode(AgentCodecs.asInt(cfg.get("memoryMode")));
         a.setToolApprovalMode(AgentCodecs.raw(cfg.get("toolApprovalMode")));
         a.setPermissionPreset(AgentCodecs.raw(cfg.get("permissionPreset")));
@@ -250,7 +249,6 @@ public class AgentVersionFacade {
         }
         uw.set(Agent::getDescription, AgentCodecs.raw(cfg.get("description")));
         uw.set(Agent::getSystemPrompt, AgentCodecs.raw(cfg.get("systemPrompt")));
-        uw.set(Agent::getCallbackUrl, AgentCodecs.raw(cfg.get("callbackUrl")));
         uw.set(Agent::getMemoryMode, AgentCodecs.asInt(cfg.get("memoryMode")));
         uw.set(Agent::getToolApprovalMode, AgentCodecs.raw(cfg.get("toolApprovalMode")));
         uw.set(Agent::getPermissionPreset, AgentCodecs.raw(cfg.get("permissionPreset")));

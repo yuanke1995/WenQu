@@ -6,8 +6,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 智能体视图（列表 / 详情 / 创建 / 编辑 / 回滚返回共用）。
- * <p>字段与 {@link Agent} 对外序列化保持一致：{@code callbackSecret} 密文按实体约定不外泄
- * （实体 getter 带 {@code @JsonIgnore}），这里只保留 {@code callbackSecretSet} 徽标位。
  */
 @Schema(description = "智能体视图（列表 / 详情 / 创建 / 编辑 / 回滚返回共用）")
 public record AgentVo(
@@ -73,10 +71,6 @@ public record AgentVo(
         String httpTools,
         @Schema(description = "挂载为对话工具的已发布工作流 ID（JSON 数组）")
         String workflowTools,
-        @Schema(description = "轮终回调地址（空=不回调）")
-        String callbackUrl,
-        @Schema(description = "是否已配置回调签名密钥（密钥本体不外泄）")
-        boolean callbackSecretSet,
         @Schema(description = "是否子智能体：0=主智能体（可对话页选用） 1=子智能体（仅可被委派）")
         Integer isSubagent,
         @Schema(description = "主智能体可委派的子智能体 ID（逗号分隔；空=不派遣任何助手）")
@@ -133,8 +127,6 @@ public record AgentVo(
                 a.getBuiltinTools(),
                 a.getHttpTools(),
                 a.getWorkflowTools(),
-                a.getCallbackUrl(),
-                a.isCallbackSecretSet(),
                 a.getIsSubagent(),
                 a.getSubAgentIds(),
                 a.getIsDefault(),

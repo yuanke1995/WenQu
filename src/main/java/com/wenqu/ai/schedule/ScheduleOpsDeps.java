@@ -8,7 +8,7 @@ import com.wenqu.ai.service.document.ParseQueueService;
 import com.wenqu.ai.service.eval.RetrievalEvalGovernanceService;
 import com.wenqu.ai.service.eval.RetrievalEvalRunService;
 import com.wenqu.ai.service.ops.TraceService;
-import com.wenqu.ai.service.webhook.AgentWebhookService;
+import com.wenqu.ai.service.webhook.WebhookDeliveryWorker;
 import com.wenqu.ai.startup.OrphanTurnRunner;
 import lombok.RequiredArgsConstructor;
 
@@ -26,6 +26,6 @@ class ScheduleOpsDeps {
     final DocIndexedOutboxService docIndexedOutboxService;
     final TraceService traceService;
     final OrphanTurnRunner orphanTurnRunner;
-    final AgentWebhookService agentWebhookService;
+    final WebhookDeliveryWorker webhookDeliveryWorker;
     final DashboardService dashboardService;
 }

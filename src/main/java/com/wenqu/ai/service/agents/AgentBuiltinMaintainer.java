@@ -132,13 +132,6 @@ public class AgentBuiltinMaintainer implements ApplicationRunner {
             dirty = true;
             log.warn("[AGENT] 内置「问渠」不支持工作流工具，已清空: {}（{}）", keeper.getName(), keeper.getId());
         }
-        if ((keeper.getCallbackUrl() != null && !keeper.getCallbackUrl().isBlank())
-                || (keeper.getCallbackSecret() != null && !keeper.getCallbackSecret().isBlank())) {
-            fix.set(Agent::getCallbackUrl, null);
-            fix.set(Agent::getCallbackSecret, null);
-            dirty = true;
-            log.warn("[AGENT] 内置「问渠」不支持轮终回调，已清空: {}（{}）", keeper.getName(), keeper.getId());
-        }
         if (dirty) {
             fix.set(Agent::getUpdateTime, LocalDateTime.now());
             mapper.update(null, fix);

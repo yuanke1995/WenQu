@@ -6,7 +6,10 @@ import org.springframework.stereotype.Service;
 import com.alibaba.fastjson2.JSON;
 import com.wenqu.ai.agent.hitl.HitlOutcome;
 import com.wenqu.ai.agentx.SessionToolGrants;
+import com.wenqu.ai.mapper.SessionMapper;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
+import com.wenqu.ai.model.Session;
+import com.wenqu.ai.service.webhook.WebhookEventPublisher;
 import com.wenqu.ai.model.ToolApproval;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +24,8 @@ public class RunAnswerService {
     private final RunInteractionService interactions;
     private final RunScheduler scheduler;
     private final SessionToolGrants sessionToolGrants;
+    private final SessionMapper sessionMapper;
+    private final WebhookEventPublisher webhookPublisher;
 
     /** 裁决参数包（避免 8 个散参）。 */
     private record Decision(String cardId, String kind, String cardStatus, boolean approved,
@@ -100,6 +105,7 @@ public class RunAnswerService {
                 JSON.toJSONString(payload), d.cardId() + "|" + d.cardStatus(), d.actorUid());
         AnswerOutcome result = interactions.answer(spec);
         if (result == AnswerOutcome.ACCEPTED) {
+            publishResolved(card, d);
             scheduler.wake(runId);
             return HitlOutcome.DELIVERED;
         }
@@ -113,5 +119,31 @@ public class RunAnswerService {
             return HitlOutcome.NOT_FOUND;
         }
         return HitlOutcome.BUSY_RETRY;
+    }
+
+    /** 裁决成功后写一条 resolved 事件（会话反查智能体；查不到则不发，不阻断裁决） */
+    private void publishResolved(ToolApproval card, Decision d) {
+        try {
+            Session session = card.getSessionId() == null ? null : sessionMapper.selectById(card.getSessionId());
+            String agentId = session == null ? null : session.getAgentId();
+            if (agentId == null || agentId.isBlank()){ return; }
+            String event = "askUser".equals(card.getToolName())
+                    ? WebhookEventPublisher.EVENT_ASKUSER_RESOLVED
+                    : WebhookEventPublisher.EVENT_APPROVAL_RESOLVED;
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("approvalId", card.getId());
+            data.put("askId", card.getId());
+            data.put("turnId", card.getTurnId());
+            data.put("sessionId", card.getSessionId());
+            data.put("agentId", agentId);
+            data.put("decision", d.cardStatus().toLowerCase());
+            if (d.reason() != null){ data.put("reason", d.reason()); }
+            if (d.answer() != null){ data.put("answer", d.answer()); }
+            webhookPublisher.publish(new WebhookEventPublisher.Event(event, card.getUserId(), agentId,
+                    card.getSessionId(), card.getTurnId(), card.getId(), null, "user", null,
+                    false, false, data));
+        } catch (Exception e) {
+            log.warn("[WEBHOOK] resolved 事件写入异常（旁路）: {}", e.getMessage());
+        }
     }
 }

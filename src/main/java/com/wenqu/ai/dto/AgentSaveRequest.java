@@ -46,9 +46,7 @@ public class AgentSaveRequest {
 
     public void setHttpTools(Object v) { values.put("httpTools", v); }
 
-    public void setCallbackUrl(Object v) { values.put("callbackUrl", v); }
 
-    public void setCallbackSecret(Object v) { values.put("callbackSecret", v); }
 
     public void setMemoryMode(Object v) { values.put("memoryMode", v); }
 

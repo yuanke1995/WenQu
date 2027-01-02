@@ -129,15 +129,7 @@ public class AgentFieldMapper {
     /** 轮终回调（v2 对外能力第二批）：URL 保存期过 scheme+SSRF 校验（fail-loud）；
      * 密钥留空=沿用旧密文（前端掩码回显），非空=新明文 JWE 加密——与 HTTP 工具凭据同一口径。 */
     private void applyCallback(Map<String, Object> body, Agent a) {
-        if (body.containsKey("callbackUrl")) {
-            String u = asText(body.get("callbackUrl"), 512);
-            if (u != null && !u.isBlank()){ com.wenqu.ai.util.OutboundWebhook.assertUrl(u); }
-            a.setCallbackUrl(u == null || u.isBlank() ? null : u.trim());
-        }
-        if (body.containsKey("callbackSecret")) {
-            String s = body.get("callbackSecret") == null ? null : String.valueOf(body.get("callbackSecret"));
-            if (s != null && !s.isBlank()){ a.setCallbackSecret(cryptoService.encrypt(s.trim())); }
-        }
+
     }
 
     /** 记忆域三态：NULL/0=跟随全局 1=专属 2=叠加。不用 toTri（非零归一成 1 会把叠加压成专属），
@@ -303,8 +295,6 @@ public class AgentFieldMapper {
         if (b.containsKey("icon")){ uw.set(Agent::getIcon, a.getIcon()); }
         if (b.containsKey("description")){ uw.set(Agent::getDescription, a.getDescription()); }
         if (b.containsKey("systemPrompt")){ uw.set(Agent::getSystemPrompt, a.getSystemPrompt()); }
-        if (b.containsKey("callbackUrl")){ uw.set(Agent::getCallbackUrl, a.getCallbackUrl()); }
-        if (b.containsKey("callbackSecret")){ uw.set(Agent::getCallbackSecret, a.getCallbackSecret()); }
         if (b.containsKey("memoryMode")){ uw.set(Agent::getMemoryMode, a.getMemoryMode()); }
     }
 

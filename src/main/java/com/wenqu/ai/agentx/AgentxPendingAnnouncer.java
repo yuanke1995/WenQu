@@ -14,6 +14,8 @@ import com.wenqu.ai.engine.RunChannel;
 import com.wenqu.ai.engine.RunEventType;
 import com.wenqu.ai.service.config.ConfigService;
 import com.wenqu.ai.service.chat.TurnNotifyService;
+import com.wenqu.ai.service.webhook.AgentWebhookService;
+import com.wenqu.ai.service.webhook.WebhookEventPublisher;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.firstNonNull;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.str;
 import static com.wenqu.ai.agentx.AgentxToolCardCodec.toolInputOf;
@@ -44,6 +46,7 @@ public class AgentxPendingAnnouncer {
     private final ToolDisplayNames displayNames;
     private final TurnNotifyService turnNotify;
     private final Function<ChatCommand, List<String>> workspaceRoots;
+    private final AgentWebhookService webhooks;
 
     /** 待办播报上下文：单条待办与其宿主轮次的绑定，三种卡片出口共用。 */
     private record PendingCtx(Map.Entry<String, SessionEvent> entry, ChatCommand cmd, RunChannel channel,
@@ -184,6 +187,14 @@ public class AgentxPendingAnnouncer {
         channel.emit(RunEventType.ASK_USER, askPayload);
         // 通知正文带第一题的题面：手机上「在等你回答」不说明在等什么，人得先点进来才知道
         turnNotify.onAskPending(cmd, entry.getKey(), firstAskText(toolInputOf(call)));
+        Map<String, Object> ev = new LinkedHashMap<>();
+        ev.put("askId", entry.getKey());
+        ev.put("turnId", turnId);
+        ev.put("sessionId", cmd.getSessionId());
+        ev.put("agentId", cmd.getAgentId());
+        Object questions = askPayload;
+        ev.put("question", questions);
+        webhooks.publishHitl(WebhookEventPublisher.EVENT_ASKUSER_REQUIRED, cmd, turnId, ev);
     }
 
     /** 工具审批 → 审批卡：展示名与工具卡同源；先落库、只有真插入才发帧去重。 */
@@ -216,6 +227,14 @@ public class AgentxPendingAnnouncer {
         }
         channel.emit(RunEventType.APPROVAL_REQUIRED, JSON.toJSONString(approvalCard));
         turnNotify.onApprovalPending(cmd, entry.getKey(), str(approvalCard.get("label")));
+        Map<String, Object> ev = new LinkedHashMap<>();
+        ev.put("approvalId", entry.getKey());
+        ev.put("turnId", turnId);
+        ev.put("sessionId", cmd.getSessionId());
+        ev.put("agentId", cmd.getAgentId());
+        ev.put("toolName", tool);
+        ev.put("summary", str(approvalCard.get("label")));
+        webhooks.publishHitl(WebhookEventPublisher.EVENT_APPROVAL_REQUIRED, cmd, turnId, ev);
     }
 
     /**

@@ -181,7 +181,6 @@ public class AgentWriteService {
         validateBuiltinSubagentAndIcon(existing, body);
         validateBuiltinKbScope(existing, body);
         validateBuiltinPromptAndTools(existing, body);
-        validateBuiltinCallback(existing, body);
     }
 
     private void validateBuiltinSubagentAndIcon(Agent existing, Map<String, Object> body) {
@@ -231,18 +230,6 @@ public class AgentWriteService {
         }
     }
 
-    private static void validateBuiltinCallback(Agent existing, Map<String, Object> body) {
-        if (body.containsKey("callbackUrl") && asText(body.get("callbackUrl"), 512) != null) {
-            throw new BizException("内置智能体「" + existing.getName() + "」不支持轮终回调");
-        }
-        if (body.containsKey("callbackSecret")) {
-            String s = body.get("callbackSecret") == null ? null : String.valueOf(body.get("callbackSecret"));
-            if (s != null && !s.isBlank()) {
-                throw new BizException("内置智能体「" + existing.getName() + "」不支持轮终回调");
-            }
-        }
-    }
-
     /** 出参脱敏：HTTP 工具集的鉴权密文不出服务层（回显只留 hasValue）。 */
     private void maskHttpTools(Agent a) {
         if (a == null || a.getHttpTools() == null){ return; }
@@ -260,6 +247,7 @@ public class AgentWriteService {
      */
     private void updateColumns(String id, Map<String, Object> body, Agent a) {
         fieldMapper.updateColumns(id, body, a);
+
     }
 
     /** 删除智能体（内置标记与平台预置的禁止删除）；主行/版本/绑定三步同事务，不留孤儿 */

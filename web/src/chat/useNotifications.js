@@ -274,7 +274,7 @@ const notifTargetByRef = (n, chatPath) => {
   if (n.refType === 'workflow' && n.refId) return { path: '/agents', query: { tab: 'workflow', wf: n.refId } }
   if (n.refType === 'session' && n.refId) return { path: chatPath, query: { sid: n.refId } }
   if (n.refType === 'provider' && n.refId) return { path: '/agents', query: { tab: 'providers' } }
-  // 轮终回调送不出去（agent.webhook.failed）：打开该智能体配置并亮出「轮终回调」（AgentsPage 的 config 深链）
+  // 外部回调送不出去（agent.webhook.failed）：直达该智能体的外部回调页
   if (n.refType === 'agent' && n.refId) {
     return { path: '/agents', query: { tab: 'agents', agentId: n.refId, config: 1 } }
   }

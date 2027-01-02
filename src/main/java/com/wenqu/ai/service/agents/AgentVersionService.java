@@ -68,7 +68,6 @@ public class AgentVersionService {
         m.put("httpTools", "HTTP 工具集");
         m.put("toolWorkflow", "工作流工具");
         m.put("workflowTools", "工作流工具集");
-        m.put("callbackUrl", "轮终回调地址");
         m.put("memoryMode", "记忆域");
         m.put("toolApprovalMode", "工具审批模式");
         m.put("permissionPreset", "权限档位");

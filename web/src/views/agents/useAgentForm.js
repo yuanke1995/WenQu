@@ -15,7 +15,6 @@ import {
   agentEvalGateCheck, agentEvalStartRun
 } from '../../api'
 import { isDefault, isDisabledAgent, isBuiltin, isPreset, splitList, triStr } from '../../agents/agentBasics'
-import { locateField } from '../../utils/fieldLocate'
 import { CAPS, blankAgentForm } from './agentCaps'
 
 /** 重排两态 → queryParams(JSON 串)；跟随返回空串（后端存 null = 跟随） */
@@ -99,9 +98,6 @@ function formFromAgent({ a, kf, kbs, sub }) {
     httpTools: parseJsonArray(a.httpTools),
     toolWorkflow: triStr(a.toolWorkflow),
     workflowTools: parseJsonArray(a.workflowTools),
-    callbackUrl: a.callbackUrl || '',
-    callbackSecret: '',
-    callbackSecretSet: !!a.callbackSecretSet,
     memoryMode: a.memoryMode == null ? '' : String(a.memoryMode),
     // 目标模式：库里 NULL=开（schema 默认），/agent/list 原样下发可空——这里归一成 1/0，
     // 否则 null 既不等于 1 也不等于 0，开/关两档都不亮（没回显）
@@ -142,7 +138,7 @@ const scopeFields = (f, scopeMode) => {
   }
 }
 
-/** 工具与外部出口：能力三态 / HTTP 工具集 / 工作流工具 / 轮终回调 / 记忆域 / 执行审批 */
+/** 工具与外部出口：能力三态 / HTTP 工具集 / 工作流工具 / 记忆域 / 执行审批 */
 const toolFields = f => ({
   toolKnowledge: tri(f.toolKnowledge),
   // 向用户提问（原内置工具行）：开关三态即可；builtinTools 恒清 null——ask_user 族只剩 askUser，
@@ -158,9 +154,6 @@ const toolFields = f => ({
   // 工作流工具（v2 对外能力第二批）：整包提交工作流 id 数组，后端校验存在性/发布态
   toolWorkflow: tri(f.toolWorkflow),
   workflowTools: f.workflowTools || [],
-  // 轮终回调（v2 对外能力第二批）：密钥留空=沿用旧密文（后端按空跳过重加密）
-  callbackUrl: (f.callbackUrl || '').trim() || null,
-  callbackSecret: f.callbackSecret || '',
   // 记忆域（对外能力第二批）：'' → null=跟随全局；1/2 原样
   memoryMode: f.memoryMode === '' || f.memoryMode == null ? null : Number(f.memoryMode),
   // 目标模式：二态始终带上（关掉后要能落 0）
@@ -289,9 +282,6 @@ function createEditor(deps) {
       form.value.httpTools = []
       form.value.toolWorkflow = ''
       form.value.workflowTools = []
-      form.value.callbackUrl = ''
-      form.value.callbackSecret = ''
-      form.value.callbackSecretSet = false
     }
     // 三档：不使用知识库 > 指定知识库（选了库）> 全部知识库
     scopeMode.value = (a.knowledgeDisabled === 1 || a.knowledgeDisabled === true)
@@ -301,8 +291,8 @@ function createEditor(deps) {
   const closeEdit = () => { editing.value = false; editingPreset.value = false }
 
   /**
-   * ?agentId=&config=1 深链：轮终回调一直送不出去的通知落点——直接打开该智能体的配置，
-   * 亮出「轮终回调」那一项；停在列表上等于让人自己找卡片再找入口。
+   * ?agentId=&config=1 深链：外部回调投递失败的站内通知落点——直接进该智能体的外部回调页，
+   * 停在智能体列表上等于让人自己找卡片再找入口。
    */
   const applyConfigDeepLink = () => {
     const id = typeof route.query.agentId === 'string' ? route.query.agentId : ''
@@ -310,8 +300,7 @@ function createEditor(deps) {
     router.replace({ path: route.path, query: { ...route.query, agentId: undefined, config: undefined } })
     const a = agents.value.find(x => x.id === id)
     if (!a) { message.warning('这位智能体不在你的列表里（可能已删除，或你没有管理权）'); return }
-    openEdit(a)
-    locateField('agentCallback')
+    router.push({ path: `/agents/${id}/callbacks`, query: { paused: '1' } })
   }
 
   return { openCreate, openEdit, closeEdit, applyConfigDeepLink }

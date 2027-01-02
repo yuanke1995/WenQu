@@ -11,12 +11,15 @@ import com.wenqu.ai.mapper.RunMapper;
 import com.wenqu.ai.mapper.ToolApprovalMapper;
 import com.wenqu.ai.model.Run;
 import com.wenqu.ai.quota.QuotaCounterService;
+import com.wenqu.ai.service.webhook.AgentWebhookService;
+import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 
 /**
  * Run 持久状态机的执行侧写口：创建、lease 抢占/续期、挂起、完成/失败/停止收口。
  * <p>答复/停止/过期收敛在 {@link RunInteractionService}。硬不变量见架构方案第 3 节。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RunStateService {
@@ -29,6 +32,7 @@ public class RunStateService {
     private final RunEventStore eventStore;
     private final ToolApprovalMapper approvalMapper;
     private final QuotaCounterService quotaCounters;
+    private final AgentWebhookService webhooks;
 
     @Transactional
     public Run create(Run run, String eventType, String payloadJson) {
@@ -185,6 +189,7 @@ public class RunStateService {
         run.setStatus(RunStatus.SUCCEEDED.name());
         quotaCounters.releaseRun(run.getTenantId(), principalOf(run), run.getParentRunId());
         eventStore.appendLocked(run, eventType == null ? "run.done" : eventType, payloadJson, now);
+        publishRunFinished(run, "succeeded", null, null, payloadJson);
         return true;
     }
 
@@ -203,7 +208,32 @@ public class RunStateService {
         quotaCounters.releaseRun(run.getTenantId(), principalOf(run), run.getParentRunId());
         eventStore.appendLocked(run, spec.eventType() == null ? "run.error" : spec.eventType(),
                 spec.payloadJson(), now);
+        publishRunFinished(run, "failed", spec.errorCode(), spec.errorMessage(), spec.payloadJson());
         return true;
+    }
+
+    /** 同事务写 run.finished outbox；投递本身由扫描 worker 异步执行 */
+    private void publishRunFinished(Run run, String status, String errorCode, String errorMessage,
+                                    String payloadJson) {
+        String content = "";
+        try {
+            if (payloadJson != null && !payloadJson.isBlank()) {
+                var parsed = com.alibaba.fastjson2.JSON.parseObject(payloadJson);
+                if (parsed != null && parsed.containsKey("finalContent")){
+                    content = String.valueOf(parsed.get("finalContent"));
+                }
+            }
+        } catch (Exception ignored) {
+            // 非 JSON 载荷（错误文本）直接作为正文
+            content = payloadJson == null ? "" : payloadJson;
+        }
+        try {
+            webhooks.onRunFinished(new AgentWebhookService.RunEvent(run.getRunId(), run.getUserId(),
+                    run.getAgentId(), run.getApiKeyId(), run.getSessionId(), status,
+                    errorCode, errorMessage, content, 0L));
+        } catch (Exception e) {
+            log.warn("[WEBHOOK] run.finished outbox 写入异常（旁路）: run={} : {}", run.getRunId(), e.getMessage());
+        }
     }
 
     private static RunPrincipal principalOf(Run run) {

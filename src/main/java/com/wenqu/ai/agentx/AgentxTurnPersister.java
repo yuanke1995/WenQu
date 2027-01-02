@@ -44,9 +44,16 @@ public class AgentxTurnPersister {
     private final WenquAgentxTools tools;
     private final Supplier<com.wenqu.ai.agentx.team.TeamMemberLiveFeed> memberLiveFeed;
 
+    /** 消息落库与轮终 outbox 同事务：避免「消息在而事件丢」的窗口 */
+    public String persistTransactional(AgentxTurnDraft c, AgentWebhookService hooks) {
+        return hooks.persistAndPublish(new AgentWebhookService.TurnCommit(
+                buildPersistInput(c), buildTurnFinishReq(c), c.snapAgentName, c.cmd.isApiKey()));
+    }
+
     public void persistAndEmit(AgentxTurnDraft c) {
         preparePersistence(c);
-        emitDone(c, doPersist(c));
+        String messageId = persistTransactional(c, agentWebhookService);
+        emitDone(c, messageId);
     }
 
     private void preparePersistence(AgentxTurnDraft c) {
@@ -90,11 +97,17 @@ public class AgentxTurnPersister {
         c.snapAgentName = agentBinding.agentNameOf(c.cmd);
     }
 
-    private String doPersist(AgentxTurnDraft c) {
+    private AgentWebhookService.TurnFinishReq buildTurnFinishReq(AgentxTurnDraft c) {
+        String webhookStatus = TurnCloseout.webhookStatus(c.stopped, c.stalled, c.timedOut, c.budget);
+        return new AgentWebhookService.TurnFinishReq(c.cmd, c.framedTurnId, webhookStatus, null,
+                c.body, null, c.tokens, c.artifactItems, c.elapsedMs);
+    }
+
+    private TurnPersister.Input buildPersistInput(AgentxTurnDraft c) {
         String snapSourcesJson = JSON.toJSONString(c.snapSources);
         String snapDegradesJson = c.snapDegrades.isEmpty() ? null : JSON.toJSONString(c.snapDegrades);
         String snapChangesJson = c.turnChanges == null ? null : JSON.toJSONString(c.turnChanges);
-        return persister.persist(TurnPersister.Input.builder()
+        return TurnPersister.Input.builder()
                 .sessionId(c.cmd.getSessionId())
                 .body(c.body)
                 .finalImages(c.finalImages)
@@ -128,18 +141,12 @@ public class AgentxTurnPersister {
                 .elapsedMs(c.elapsedMs)
                 .deepThink(c.cmd.isDeepThink())
                 .kbIds(c.snapRetrievalKbIds)
-                .build());
+                .build();
     }
 
     private void emitDone(AgentxTurnDraft c, String assistantMessageId) {
         c.channel.emit(RunEventType.DONE, buildDonePayload(c, assistantMessageId));
         SteerReceipts.clear(c.turnId);
-        if (!c.awaiting) {
-            String webhookStatus = TurnCloseout.webhookStatus(c.stopped, c.stalled, c.timedOut, c.budget);
-            agentWebhookService.onTurnFinished(new AgentWebhookService.TurnFinishReq(
-                    c.cmd, c.framedTurnId, webhookStatus, null,
-                    c.body, assistantMessageId, c.tokens, c.artifactItems, c.elapsedMs));
-        }
         if (c.turnId != null && c.turnId.startsWith("goal:")) {
             tools.closeLocalBrowser(c.cmd.getUserId());
         }

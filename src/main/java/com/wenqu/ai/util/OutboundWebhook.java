@@ -41,39 +41,85 @@ public final class OutboundWebhook {
     private OutboundWebhook() {
     }
 
+    /** 出站 POST：{@code X-Wenqu-Signature} 由外部回调的签名服务生成并放入 options */
     /** 一次投递的结果：error 非空 = 传输层失败（超时/连接拒绝等）；status 非空 = 对端应答码 */
-    public record Receipt(Integer status, String error) {
+    public record Receipt(Integer status, String error, String body, long durationMs) {
         public boolean ok() {
             return error == null && status != null && status >= 200 && status < 300;
+        }
+
+        public Receipt(Integer status, String error) {
+            this(status, error, null, 0L);
         }
     }
 
     /**
-     * 出站 POST：{@code X-Wenqu-Event}=事件名、{@code X-Wenqu-Signature}=sha256=HMAC(secret, body)
-     * （secret 空/白 = 不签名）、其余业务头由调用方传（如 X-Wenqu-Run-Id / X-Wenqu-Turn-Id）。
+     * 出站 POST：{@code X-Wenqu-Event}=事件名，签名头由调用方通过 {@link PostOptions} 传入。
      */
     public static Receipt post(String url, String event, Map<String, String> extraHeaders,
                                String secret, String body) {
+        return post(new PostCall(new PostRequest(url, event, extraHeaders, secret, body),
+                PostOptions.DEFAULT));
+    }
+
+    /** 扩展出站选项（自定义签名头与响应体采样） */
+    public record PostOptions(String signatureHeader, boolean captureBody) {
+        public static final PostOptions DEFAULT = new PostOptions(null, false);
+    }
+
+    /** 出站请求包（避免参数超过 5 个） */
+    public record PostRequest(String url, String event, Map<String, String> headers,
+                              String secret, String body) {
+    }
+
+    /** 请求 + 扩展选项（避免 6 参数方法） */
+    public record PostCall(PostRequest request, PostOptions options) {
+    }
+
+    public static Receipt post(PostCall call) {
+        PostRequest req = call.request();
+        PostOptions opt = call.options() == null ? PostOptions.DEFAULT : call.options();
+        long start = System.nanoTime();
         try {
-            SsrfGuard.requirePublicHost(URI.create(url.trim()));
-            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofMillis(TIMEOUT_MS))
-                    .header("Content-Type", "application/json; charset=utf-8")
-                    .header("X-Wenqu-Event", event)
-                    .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
-            if (extraHeaders != null) {
-                for (Map.Entry<String, String> h : extraHeaders.entrySet()) {
-                    if (h.getKey() != null && h.getValue() != null){ b.header(h.getKey(), h.getValue()); }
-                }
+            SsrfGuard.requirePublicHost(URI.create(req.url().trim()));
+            HttpRequest httpReq = buildRequest(req, opt);
+            // 硬超时：JDK HttpClient 的请求级 timeout 在网络静默丢弃时不总生效，这里再压一道
+            // get(timeout) 保证投递线程永不无限阻塞（定时任务单线程被占死的先例）。
+            java.util.concurrent.CompletableFuture<HttpResponse<String>> future =
+                    CLIENT.sendAsync(httpReq, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> resp;
+            try {
+                resp = future.get(TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.TimeoutException te) {
+                future.cancel(true);
+                return new Receipt(null, "request timeout", null,
+                        (System.nanoTime() - start) / 1_000_000L);
             }
-            if (secret != null && !secret.isBlank()) {
-                b.header("X-Wenqu-Signature", "sha256=" + hmacSha256Hex(secret, body));
-            }
-            HttpResponse<String> resp = CLIENT.send(b.build(), HttpResponse.BodyHandlers.ofString());
-            return new Receipt(resp.statusCode(), null);
+            String respBody = opt.captureBody() ? resp.body() : null;
+            if (respBody != null && respBody.length() > 1000){ respBody = respBody.substring(0, 1000); }
+            return new Receipt(resp.statusCode(), null, respBody,
+                    (System.nanoTime() - start) / 1_000_000L);
         } catch (Exception e) {
-            return new Receipt(null, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            return new Receipt(null, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(),
+                    null, (System.nanoTime() - start) / 1_000_000L);
         }
+    }
+
+    private static HttpRequest buildRequest(PostRequest req, PostOptions opt) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(req.url()))
+                .timeout(Duration.ofMillis(TIMEOUT_MS))
+                .header("Content-Type", "application/json; charset=utf-8")
+                .header("User-Agent", "WenQu-Webhook/2.0")
+                .header("X-Wenqu-Event", req.event())
+                .POST(HttpRequest.BodyPublishers.ofString(req.body(), StandardCharsets.UTF_8));
+        if (req.headers() != null) {
+            for (Map.Entry<String, String> h : req.headers().entrySet()) {
+                if (h.getKey() != null && h.getValue() != null){ b.header(h.getKey(), h.getValue()); }
+            }
+        }
+        String sig = opt.signatureHeader();
+        if (sig != null){ b.header("X-Wenqu-Signature", sig); }
+        return b.build();
     }
 
     /** HMAC-SHA256 十六进制签名（签的是 body 原文字节，与签名头同源） */

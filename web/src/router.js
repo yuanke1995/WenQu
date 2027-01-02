@@ -42,7 +42,12 @@ const routes = [
   { path: '/profile', component: page(() => import('./views/AppLayout.vue')), children: [{ path: '', component: page(() => import('./views/ProfilePage.vue')) }], meta: { title: '个人设置' } },
   // 智能体工作台不再要求管理员：MCP 外部工具是个人资产，所有人都要能进来管自己的；
   // 其中的「模型供应商 / 智能体」Tab 在页内按管理员身份显隐（见 AgentsHubPage）
-  { path: '/agents', component: page(() => import('./views/AppLayout.vue')), children: [{ path: '', component: page(() => import('./views/AgentsHubPage.vue')) }], meta: { title: '智能体' } },
+  { path: '/agents', component: page(() => import('./views/AppLayout.vue')), children: [
+    { path: '', component: page(() => import('./views/AgentsHubPage.vue')) },
+    // 外部回调（独立整页：订阅 / 投递记录 / 对接指引）；按智能体归属校验，不要求管理员
+    { path: ':id/callbacks', component: page(() => import('./views/agents/AgentWebhookPage.vue')), meta: { title: '外部回调' } },
+    { path: ':id/callbacks/deliveries', component: page(() => import('./views/agents/AgentWebhookPage.vue')), meta: { title: '投递记录' } }
+  ], meta: { title: '智能体' } },
   // 市场：发现/安装同事上架的技能，或上架自己的（个人资产口径，所有登录用户；手机上走桌面引导卡）
   { path: '/market', component: page(() => import('./views/AppLayout.vue')), children: [{ path: '', component: page(() => import('./views/MarketplacePage.vue')) }], meta: { title: '市场' } },
   // 模型供应商并入智能体页 Tab（?tab=providers）；旧入口重定向

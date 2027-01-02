@@ -61,15 +61,14 @@ class FlywayLocalDatabaseTest {
                             .max(Comparator.naturalOrder())
                             .orElseThrow());
 
-            assertThat(tables(url)).contains(
-                    "c_ai_session", "c_ai_message", "c_ai_session_event",
-                    "c_ai_goal", "c_ai_usage_log", "c_ai_steer_item", "flyway_schema_history");
+            assertThat(tables(url)).contains("c_ai_session", "c_ai_message", "c_ai_session_event",
+                    "c_ai_goal", "c_ai_usage_log", "c_ai_steer_item",
+                    "c_ai_webhook_subscription", "flyway_schema_history");
             // V15：内容安全退役（V1 基线仍建表、本迁移删除）——新库终态不得再有这张表
             assertThat(tables(url)).as("V15 已删除内容安全规则表").doesNotContain("c_ai_content_rule");
             assertThat(columns(url, "c_ai_agent"))
                     .as("V2 已删除 chatflow 列")
                     .doesNotContain("workflow_id");
-            // V41/V42：能力绑定迁至 c_ai_agent_binding，Agent 行只留身份/人设/策略
             assertThat(tables(url)).as("V41 已建能力绑定表").contains("c_ai_agent_binding");
             assertThat(columns(url, "c_ai_agent"))
                     .as("V42 已删除能力列（绑定表接管）")
@@ -96,11 +95,15 @@ class FlywayLocalDatabaseTest {
             assertThat(columns(url, "c_ai_menu"))
                     .as("V3 已加企业面标记列")
                     .contains("enterprise_only");
+            assertThat(columns(url, "c_ai_webhook_delivery"))
+                    .as("V17 外部回调 outbox 列")
+                    .contains("subscription_id", "event_id", "lease_until");
+            assertThat(columns(url, "c_ai_webhook_subscription"))
+                    .as("V17 回调订阅表").contains("tenant_id", "agent_id", "url", "secret", "status");
             // V4：插话待发队列（tenant_id 缺了运行期会炸，见多租户拦截器）；V5：插话可带附件
             assertThat(columns(url, "c_ai_steer_item"))
                     .as("V4 已建插话待发队列（含多租户列与收据列）、V5 已加附件列")
                     .contains("tenant_id", "session_id", "user_id", "status", "receipt_id", "images", "attachments");
-            // V6：定时任务任务级运行配置 + 执行记录可观测字段
             assertThat(columns(url, "c_ai_scheduled_job"))
                     .as("V6 已加通知偏好/重试/超时/到期")
                     .contains("notify_on", "max_retries", "retry_interval_sec", "timeout_sec", "end_at");

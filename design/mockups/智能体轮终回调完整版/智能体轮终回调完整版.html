@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>问渠 · 智能体外部回调（轮终回调完整版）效果图</title>
+<style>
+/* ============================================================
+   问渠 · 智能体外部回调（轮终回调完整版）
+   画布 1600×1000；token 取自 web/src/views/app.css
+   ============================================================ */
+:root {
+  --app-bg: #f7f8fa;
+  --app-panel: #ffffff;
+  --app-panel-2: #fafbfc;
+  --app-canvas: #f5f7fa;
+  --app-border: #e6e9ed;
+  --app-border-strong: #d8dde3;
+  --app-text: #1f2329;
+  --app-text2: #5f6570;
+  --app-text3: #98a0aa;
+  --app-accent: #2e6be6;
+  --app-accent-hover: #1f5bd8;
+  --app-accent-weak: #eef2f7;
+  --app-accent-faint: #fbfdff;
+  --app-accent-border: #bcd0f7;
+  --app-danger: #d4552e;
+  --app-danger-text: #cf1322;
+  --app-danger-weak: #fff2f0;
+  --app-danger-border: #ffccc7;
+  --app-ok: #3b8f4e;
+  --app-ok-text: #2f7d42;
+  --app-ok-weak: #eaf5ec;
+  --app-ok-border: #c9ebd2;
+  --app-warn: #c77c14;
+  --app-warn-text: #a3691b;
+  --app-warn-weak: #faf3e6;
+  --app-warn-border: #f0dfb6;
+  --app-info-weak: #f0f6ff;
+  --app-info-border: #d6e4ff;
+  --app-violet: #7c3aed;
+  --app-violet-weak: #f5f3ff;
+  --app-code-bg: #f6f8fa;
+  --app-shadow-sm: 0 1px 2px rgba(16, 24, 40, .04);
+  --app-shadow-lg: 0 12px 32px rgba(16, 24, 40, .14);
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: var(--font); background: #eef1f5; color: var(--app-text); font-size: 13px;
+  -webkit-font-smoothing: antialiased; }
+svg.ic { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+b { font-weight: 600; }
+
+.sheet { width: 1600px; margin: 0 auto; padding: 36px 0 60px; }
+.sheet-top { padding: 0 2px 22px; }
+.sheet-title { font-size: 22px; font-weight: 600; color: #1f2329; }
+.sheet-sub { margin-top: 8px; font-size: 13px; color: #8a929d; line-height: 1.7; }
+.sheet-sub b { color: #5f6570; font-weight: 500; }
+.scene-block { margin-top: 30px; }
+.scene-block:first-of-type { margin-top: 8px; }
+.cap { display: flex; align-items: baseline; gap: 10px; padding: 0 2px 10px; font-size: 13px; color: #5f6570; }
+.cap b { font-size: 11px; font-weight: 600; color: #98a0aa; letter-spacing: .08em; }
+.cap em { font-style: normal; color: #1f2329; font-weight: 600; font-size: 14px; }
+.cap span { color: #8a929d; font-size: 12px; }
+.scene { width: 1600px; height: 1000px; display: flex; overflow: hidden; background: var(--app-bg);
+  position: relative; box-shadow: 0 20px 50px rgba(16, 24, 40, .16); }
+
+/* ---------------- 应用侧栏 ---------------- */
+.side { width: 232px; flex: none; height: 100%; display: flex; flex-direction: column;
+  background: var(--app-panel); border-right: 1px solid var(--app-border); padding: 10px 8px 8px; }
+.logo-row { display: flex; align-items: center; gap: 8px; padding: 2px 6px 12px; }
+.logo-mark { width: 22px; height: 22px; border-radius: 6px; background: var(--app-accent); position: relative; flex: none; }
+.logo-mark::after { content: ''; position: absolute; left: 5px; right: 5px; top: 10px; height: 2px;
+  background: rgba(255,255,255,.9); border-radius: 2px; box-shadow: 0 -4px 0 rgba(255,255,255,.55), 0 4px 0 rgba(255,255,255,.35); }
+.logo-name { font-size: 13px; font-weight: 500; color: var(--app-text); }
+.logo-row .fold { margin-left: auto; color: var(--app-text3); width: 26px; height: 26px;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; }
+.side-nav { display: flex; flex-direction: column; gap: 1px; flex: none; }
+.nav-item { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 9px;
+  border-radius: 8px; font-size: 13px; color: var(--app-text2); white-space: nowrap; }
+.nav-item .ic { width: 14px; height: 14px; color: var(--app-text3); flex: none; }
+.nav-item.active { background: var(--app-accent-weak); color: var(--app-text); font-weight: 500; }
+.nav-item.active .ic { color: var(--app-accent); }
+.side-foot { margin-top: auto; display: flex; align-items: center; gap: 6px; padding: 8px 4px 2px;
+  border-top: 1px solid var(--app-border); }
+.avatar { width: 24px; height: 24px; border-radius: 50%; background: #e8ecf2; color: var(--app-text2);
+  font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.side-foot .who { font-size: 12px; color: var(--app-text2); }
+.side-foot .sp { flex: 1; }
+.icon-btn { width: 26px; height: 26px; border: none; background: transparent; color: var(--app-text3);
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; padding: 0; }
+.icon-btn .ic { width: 14px; height: 14px; }
+
+/* ---------------- 通用页面壳 ---------------- */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--app-bg); }
+.page-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 20px 12px; min-height: 58px; }
+.page-back { width: 28px; height: 28px; border-radius: 7px; border: none; background: transparent;
+  color: var(--app-text2); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.page-back .ic { width: 15px; height: 15px; }
+.page-title { margin: 0; font-size: 17px; font-weight: 600; color: var(--app-text); white-space: nowrap; }
+.page-sub { font-size: 12px; color: var(--app-text3); padding-left: 8px; border-left: 1px solid var(--app-border);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head-r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.tenant-pill { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px;
+  border-radius: 999px; border: 1px solid var(--app-border); background: var(--app-panel-2);
+  font-size: 12px; color: var(--app-text2); }
+.tenant-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--app-ok); }
+
+.btn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border-radius: 7px;
+  border: 1px solid var(--app-border); background: var(--app-panel); color: var(--app-text2);
+  font-size: 12px; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.btn .ic { width: 12px; height: 12px; }
+.btn.primary { background: var(--app-accent); border-color: var(--app-accent); color: #fff; }
+.btn.ghost { background: transparent; }
+.btn.sm { height: 26px; padding: 0 9px; font-size: 11.5px; }
+.btn.link { border: none; background: transparent; color: var(--app-accent); padding: 0 4px; height: 24px; }
+.btn.danger { color: var(--app-danger); border-color: var(--app-danger-border); background: transparent; }
+
+/* ---------------- 智能体配置页（01 / 02） ---------------- */
+.ap-body { flex: 1; min-height: 0; padding: 0 20px 16px; display: flex; gap: 16px; overflow: hidden; }
+.ap-form { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.ap-side { width: 248px; flex: none; display: flex; flex-direction: column; gap: 12px; }
+.app-card { background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 12px;
+  box-shadow: var(--app-shadow-sm); padding: 15px 17px; }
+.app-card-title { font-size: 13px; font-weight: 500; margin: 0; display: flex; align-items: center; gap: 7px; color: var(--app-text); }
+.app-card-title .ic { width: 13px; height: 13px; color: var(--app-text3); }
+.ap-sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.ap-head-diff { margin-left: auto; font-size: 11px; color: var(--app-text3); }
+.ap-adv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px 14px; }
+.ap-adv-field { min-width: 0; }
+.ap-adv-full { grid-column: 1 / -1; }
+.ap-field-label { display: block; margin-bottom: 5px; font-size: 12px; color: var(--app-text2); }
+.ap-hint { margin-top: 4px; font-size: 11px; line-height: 1.55; color: var(--app-text3); }
+.inp { height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--app-border-strong);
+  border-radius: 7px; font-size: 12.5px; color: var(--app-text); background: var(--app-panel); }
+.inp.focus { border-color: var(--app-accent); box-shadow: 0 0 0 2px rgba(46, 107, 230, .10); }
+.inp .ph { color: var(--app-text3); }
+.inp .sp { flex: 1; }
+.inp .eye { color: var(--app-text3); width: 14px; height: 14px; }
+.sel { height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px;
+  border: 1px solid var(--app-border-strong); border-radius: 7px; font-size: 12.5px; color: var(--app-text); background: var(--app-panel); }
+.sel .ph { color: var(--app-text3); }
+.sel .ic { width: 11px; height: 11px; color: var(--app-text3); }
+.old-callout { border: 1px dashed var(--app-border-strong); border-radius: 10px; padding: 10px 11px; background: var(--app-panel-2); position: relative; }
+.old-callout .flag { position: absolute; right: 10px; top: -9px; height: 18px; display: inline-flex; align-items: center;
+  padding: 0 7px; border-radius: 999px; background: var(--app-danger-weak); color: var(--app-danger-text);
+  font-size: 10px; font-weight: 500; border: 1px solid var(--app-danger-border); }
+.old-callout .inp + .inp { margin-top: 8px; }
+.ap-head-chips { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.ap-head-chip { height: 20px; display: inline-flex; align-items: center; padding: 0 7px; border-radius: 999px;
+  background: var(--app-panel); border: 1px solid var(--app-border); font-size: 10.5px; color: var(--app-text2); }
+.ap-head-chip.is-accent { background: var(--app-accent-weak); border-color: var(--app-accent-border); color: var(--app-accent); }
+.ap-side-card { padding: 13px 14px; }
+.ap-side-title { margin: 0 0 7px; font-size: 12.5px; font-weight: 600; color: var(--app-text); }
+.ap-sum-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  padding: 6px 0; border-bottom: 1px dashed var(--app-border); font-size: 11.5px; line-height: 1.5; }
+.ap-sum-row:last-of-type { border-bottom: 0; }
+.ap-sum-row span { color: var(--app-text3); flex: none; }
+.ap-sum-row b { font-weight: 400; color: var(--app-text); text-align: right; min-width: 0; }
+.ap-side-tip { background: linear-gradient(180deg, var(--app-panel), var(--app-panel-2)); }
+.ap-side-tip p { margin: 0; font-size: 11px; line-height: 1.65; color: var(--app-text2); }
+
+.design-note { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; padding: 11px 13px;
+  border: 1px dashed var(--app-border-strong); border-radius: 10px; background: var(--app-panel-2); }
+.dn-col b { display: block; font-size: 11.5px; color: var(--app-text); margin-bottom: 3px; }
+.dn-col span { display: block; font-size: 10.5px; line-height: 1.55; color: var(--app-text3); }
+
+/* 入口卡（02） */
+.cb-entry { border: 1px solid var(--app-border); border-radius: 10px; background: var(--app-panel-2); padding: 12px 13px; }
+.cb-entry-top { display: flex; align-items: center; gap: 10px; }
+.cb-ic { width: 30px; height: 30px; border-radius: 8px; background: var(--app-accent-weak); color: var(--app-accent);
+  display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.cb-ic .ic { width: 15px; height: 15px; }
+.cb-entry-name { font-size: 13px; font-weight: 500; color: var(--app-text); }
+.cb-entry-lines { flex: 1; min-width: 0; }
+.cb-entry-sub { margin-top: 2px; font-size: 11px; color: var(--app-text3); display: flex; align-items: center; gap: 6px; }
+.cb-entry-acts { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+.cb-entry-urls { margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--app-border);
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.url-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 6px;
+  background: var(--app-panel); border: 1px solid var(--app-border); font-size: 11px; color: var(--app-text2); }
+.url-chip .ic { width: 11px; height: 11px; color: var(--app-text3); }
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 999px;
+  font-size: 10.5px; white-space: nowrap; border: 1px solid transparent; }
+.badge .dot { width: 5px; height: 5px; border-radius: 50%; }
+.badge.ok { background: var(--app-ok-weak); border-color: var(--app-ok-border); color: var(--app-ok-text); }
+.badge.ok .dot { background: var(--app-ok); }
+.badge.warn { background: var(--app-warn-weak); border-color: var(--app-warn-border); color: var(--app-warn-text); }
+.badge.warn .dot { background: var(--app-warn); }
+.badge.bad { background: var(--app-danger-weak); border-color: var(--app-danger-border); color: var(--app-danger-text); }
+.badge.bad .dot { background: var(--app-danger); }
+.badge.off { background: #f2f3f5; border-color: var(--app-border); color: var(--app-text3); }
+.badge.off .dot { background: var(--app-text3); }
+.badge.info { background: var(--app-info-weak); border-color: var(--app-info-border); color: var(--app-accent); }
+.badge.info .dot { background: var(--app-accent); }
+.cb-entry-note { margin-top: 8px; font-size: 10.5px; color: var(--app-text3); line-height: 1.5; }
+
+/* ---------------- 外部回调整页（03） ---------------- */
+.page-body { flex: 1; min-height: 0; overflow: hidden; padding: 0 20px 18px; display: flex; flex-direction: column; gap: 12px; }
+.stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; flex: none; }
+.stat { background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 10px;
+  box-shadow: var(--app-shadow-sm); padding: 11px 13px; display: flex; align-items: center; gap: 10px; }
+.stat-ic { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.stat-ic .ic { width: 15px; height: 15px; }
+.stat-ic.blue { background: var(--app-accent-weak); color: var(--app-accent); }
+.stat-ic.green { background: var(--app-ok-weak); color: var(--app-ok); }
+.stat-ic.amber { background: var(--app-warn-weak); color: var(--app-warn); }
+.stat-ic.red { background: var(--app-danger-weak); color: var(--app-danger); }
+.stat-l { min-width: 0; }
+.stat-k { font-size: 11px; color: var(--app-text3); }
+.stat-v { margin-top: 1px; font-size: 15px; font-weight: 600; color: var(--app-text); line-height: 1.3; }
+.stat-v small { font-size: 11px; font-weight: 400; color: var(--app-text3); margin-left: 4px; }
+.card { background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 12px;
+  box-shadow: var(--app-shadow-sm); overflow: hidden; }
+.card-head { display: flex; align-items: center; gap: 8px; padding: 11px 14px 9px; }
+.card-title { font-size: 12.5px; font-weight: 600; color: var(--app-text); }
+.card-sub { font-size: 11px; color: var(--app-text3); }
+.card-head .r { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.tbl th { height: 32px; padding: 0 12px; font-size: 11px; font-weight: 500; color: var(--app-text3);
+  text-align: left; background: var(--app-panel-2); border-top: 1px solid var(--app-border);
+  border-bottom: 1px solid var(--app-border); white-space: nowrap; }
+.tbl td { height: 50px; padding: 0 12px; font-size: 12px; color: var(--app-text2); border-bottom: 1px solid #f1f3f5; vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: none; }
+.tbl .name { font-size: 12.5px; color: var(--app-text); font-weight: 500; }
+.tbl .mono { font-family: var(--mono); font-size: 11px; color: var(--app-text2); }
+.tbl .time { font-size: 11px; color: var(--app-text3); font-variant-numeric: tabular-nums; }
+.tbl .subline { display: block; margin-top: 2px; font-size: 10.5px; color: var(--app-text3); }
+.tbl .url { display: block; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 10.5px; color: var(--app-text3); }
+.evt-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px;
+  background: var(--app-panel-2); border: 1px solid var(--app-border); font-size: 10.5px; color: var(--app-text2); white-space: nowrap; }
+.chip.blue { background: var(--app-accent-weak); border-color: var(--app-accent-border); color: var(--app-accent); }
+.row-acts { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+.iconact { width: 26px; height: 26px; border: none; background: transparent; color: var(--app-text3);
+  border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.iconact .ic { width: 13px; height: 13px; }
+.paused-row td { background: #fffbf7; }
+.more-link { font-size: 11.5px; color: var(--app-accent); display: inline-flex; align-items: center; gap: 3px; }
+.more-link .ic { width: 11px; height: 11px; }
+
+/* ---------------- 抽屉 ---------------- */
+.mask { position: absolute; inset: 0; background: rgba(16, 22, 32, .38); z-index: 10; }
+.drawer { position: absolute; top: 0; right: 0; bottom: 0; background: var(--app-panel);
+  box-shadow: -14px 0 40px rgba(16, 24, 40, .18); display: flex; flex-direction: column; z-index: 11; }
+.drawer.w640 { width: 640px; }
+.drawer.w680 { width: 680px; }
+.drawer-head { padding: 12px 20px 10px; border-bottom: 1px solid var(--app-border); position: relative; flex: none; }
+.drawer-head .t { font-size: 15px; font-weight: 600; color: var(--app-text); display: flex; align-items: center; gap: 8px; }
+.drawer-head .s { margin-top: 2px; font-size: 11.5px; color: var(--app-text3); }
+.drawer-head .x { position: absolute; right: 16px; top: 15px; color: var(--app-text3); width: 26px; height: 26px;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; }
+.drawer-head .x .ic { width: 14px; height: 14px; }
+.drawer-body { flex: 1; min-height: 0; padding: 10px 20px 4px; overflow: hidden; }
+.drawer-foot { flex: none; padding: 10px 20px 12px; border-top: 1px solid var(--app-border);
+  display: flex; align-items: center; gap: 8px; background: var(--app-panel-2); }
+.drawer-foot .sp { flex: 1; }
+.sec-h { display: flex; align-items: center; gap: 7px; margin: 10px 0 5px; font-size: 12px; font-weight: 600; color: var(--app-text); }
+.sec-h:first-child { margin-top: 0; }
+.sec-h .hint { font-size: 10.5px; font-weight: 400; color: var(--app-text3); margin-left: auto; }
+.field { margin-bottom: 7px; }
+.field-label { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; font-size: 11.5px; color: var(--app-text2); }
+.field-label .opt { font-size: 10.5px; color: var(--app-text3); }
+.field-tip { margin-top: 3px; font-size: 10.5px; line-height: 1.45; color: var(--app-text3); }
+.secret-row { display: flex; align-items: center; gap: 8px; }
+.secret-box { flex: 1; height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 10px;
+  border: 1px solid var(--app-border); border-radius: 7px; background: var(--app-panel-2);
+  font-size: 11.5px; color: var(--app-text2); }
+.secret-box .ic { width: 12px; height: 12px; color: var(--app-text3); }
+.secret-box .ok { color: var(--app-ok-text); font-size: 10.5px; margin-left: auto; }
+.evt-list { border: 1px solid var(--app-border); border-radius: 9px; overflow: hidden; }
+.evt-item { display: flex; align-items: flex-start; gap: 9px; padding: 7px 10px; border-bottom: 1px solid #f1f3f5; }
+.evt-item:last-child { border-bottom: none; }
+.evt-item.on { background: var(--app-accent-faint); }
+.ck { width: 15px; height: 15px; border-radius: 4px; border: 1px solid var(--app-border-strong); flex: none;
+  display: inline-flex; align-items: center; justify-content: center; color: transparent; margin-top: 1px; background: var(--app-panel); }
+.ck.on { border-color: var(--app-accent); background: var(--app-accent); color: #fff; }
+.ck .ic { width: 9px; height: 9px; stroke-width: 2.6; }
+.evt-l { flex: 1; min-width: 0; }
+.evt-name { display: flex; align-items: baseline; gap: 7px; font-size: 12px; color: var(--app-text); }
+.evt-name .code { font-family: var(--mono); font-size: 10px; color: var(--app-text3); }
+.evt-desc { margin-top: 1px; font-size: 10.5px; color: var(--app-text3); line-height: 1.35; }
+.src-row { display: flex; align-items: center; gap: 16px; padding: 9px 11px; border: 1px solid var(--app-border);
+  border-radius: 9px; background: var(--app-panel-2); }
+.src-item { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--app-text2); }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.seg { display: flex; border: 1px solid var(--app-border-strong); border-radius: 7px; overflow: hidden; background: var(--app-panel); }
+.seg span { flex: 1; height: 28px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  font-size: 11px; color: var(--app-text2); border-left: 1px solid var(--app-border); white-space: nowrap; }
+.seg span:first-child { border-left: 0; }
+.seg span.on { background: var(--app-accent); color: #fff; font-weight: 500; }
+.seg span small { font-size: 9.5px; opacity: .8; }
+.test-banner { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; padding: 7px 10px;
+  border: 1px solid var(--app-ok-border); background: var(--app-ok-weak); border-radius: 8px; }
+.test-banner .ic { width: 14px; height: 14px; color: var(--app-ok); flex: none; margin-top: 1px; }
+.test-banner .t { font-size: 11.5px; color: var(--app-ok-text); font-weight: 500; }
+.test-banner .s { margin-top: 2px; font-size: 10.5px; color: #5d7a63; line-height: 1.5; }
+.switch { width: 32px; height: 18px; border-radius: 999px; background: var(--app-accent); position: relative; flex: none; }
+.switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: 14px; height: 14px;
+  border-radius: 50%; background: #fff; }
+.switch.off { background: #c9cdd4; }
+.switch.off::after { right: auto; left: 2px; }
+.switch-row { display: flex; align-items: center; gap: 8px; }
+.switch-row .t { font-size: 11.5px; color: var(--app-text2); }
+
+/* 投递记录（05） */
+.filter-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--app-border); flex-wrap: wrap; }
+.tabs { display: flex; border: 1px solid var(--app-border-strong); border-radius: 7px; overflow: hidden; background: var(--app-panel); }
+.tabs span { height: 28px; display: inline-flex; align-items: center; gap: 4px; padding: 0 11px; font-size: 11.5px;
+  color: var(--app-text2); border-left: 1px solid var(--app-border); white-space: nowrap; }
+.tabs span:first-child { border-left: 0; }
+.tabs span.on { background: var(--app-accent); color: #fff; font-weight: 500; }
+.tabs span em { font-style: normal; font-size: 10px; opacity: .78; }
+.fsel { height: 28px; display: inline-flex; align-items: center; gap: 18px; padding: 0 9px; border: 1px solid var(--app-border);
+  border-radius: 7px; font-size: 11.5px; color: var(--app-text2); background: var(--app-panel); white-space: nowrap; }
+.fsel .ic { width: 10px; height: 10px; color: var(--app-text3); }
+.spacer { flex: 1; }
+.pager { display: flex; align-items: center; gap: 5px; padding: 10px 14px; border-top: 1px solid var(--app-border);
+  font-size: 11px; color: var(--app-text3); }
+.pager .pg { min-width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--app-border);
+  display: inline-flex; align-items: center; justify-content: center; color: var(--app-text2); background: var(--app-panel); }
+.pager .pg.on { background: var(--app-accent); border-color: var(--app-accent); color: #fff; }
+.pager .sp { flex: 1; }
+.tag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 5px; font-size: 10.5px; white-space: nowrap; }
+.tag.ok { background: var(--app-ok-weak); color: var(--app-ok-text); }
+.tag.warn { background: var(--app-warn-weak); color: var(--app-warn-text); }
+.tag.bad { background: var(--app-danger-weak); color: var(--app-danger-text); }
+.tag.info { background: var(--app-info-weak); color: var(--app-accent); }
+.tag.gray { background: #f2f3f5; color: var(--app-text3); }
+.tag .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+/* 详情抽屉（06） */
+.sum-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.sum-cell { border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-panel-2); padding: 6px 9px; min-width: 0; }
+.sum-cell .k { font-size: 10px; color: var(--app-text3); }
+.sum-cell .v { margin-top: 2px; font-size: 11.5px; color: var(--app-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sum-cell .v.mono { font-family: var(--mono); font-size: 10.5px; }
+.dsec { margin-top: 9px; }
+.dsec-h { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; font-size: 11.5px; font-weight: 600; color: var(--app-text); }
+.dsec-h .meta { margin-left: auto; font-size: 10.5px; font-weight: 400; color: var(--app-text3); }
+.codebox { background: var(--app-code-bg); border: 1px solid var(--app-border); border-radius: 8px; padding: 7px 10px;
+  font-family: var(--mono); font-size: 10.5px; line-height: 1.42; color: #334155; white-space: pre; overflow: hidden; }
+.codebox .k { color: #7c3aed; }
+.codebox .s { color: #15803d; }
+.codebox .n { color: #b45309; }
+.codebox .c { color: #94a3b8; }
+.resp-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.resp-row .code { font-family: var(--mono); font-size: 11px; color: var(--app-danger-text); font-weight: 600; }
+.timeline { border: 1px solid var(--app-border); border-radius: 8px; overflow: hidden; }
+.tl-row { display: flex; align-items: center; gap: 10px; padding: 6px 11px; border-bottom: 1px solid #f1f3f5; font-size: 11px; color: var(--app-text2); }
+.tl-row:last-child { border-bottom: none; }
+.tl-row .n { width: 42px; color: var(--app-text3); flex: none; }
+.tl-row .when { width: 88px; font-variant-numeric: tabular-nums; color: var(--app-text2); flex: none; }
+.tl-row .st { width: 54px; flex: none; }
+.tl-row .msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--app-text3); }
+
+/* 对接指引（07） */
+.guide-wrap { flex: 1; min-height: 0; padding: 0 20px 18px; display: flex; gap: 14px; overflow: hidden; }
+.guide-nav { width: 168px; flex: none; background: var(--app-panel); border: 1px solid var(--app-border);
+  border-radius: 10px; padding: 8px; height: fit-content; box-shadow: var(--app-shadow-sm); }
+.gnav-item { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 9px; border-radius: 7px;
+  font-size: 12px; color: var(--app-text2); }
+.gnav-item.active { background: var(--app-accent-weak); color: var(--app-text); font-weight: 500; }
+.guide-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.guide-card { background: var(--app-panel); border: 1px solid var(--app-border); border-radius: 12px;
+  box-shadow: var(--app-shadow-sm); padding: 14px 16px; }
+.guide-card h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.guide-card p { margin: 0; font-size: 11.5px; color: var(--app-text3); line-height: 1.65; }
+.guide-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gtbl { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 9px; }
+.gtbl th { height: 28px; padding: 0 9px; font-size: 10.5px; font-weight: 500; color: var(--app-text3); text-align: left;
+  background: var(--app-panel-2); border-top: 1px solid var(--app-border); border-bottom: 1px solid var(--app-border); }
+.gtbl td { height: 33px; padding: 0 9px; font-size: 11px; color: var(--app-text2); border-bottom: 1px solid #f1f3f5; }
+.gtbl tr:last-child td { border-bottom: none; }
+.gtbl .code { font-family: var(--mono); font-size: 10.5px; color: var(--app-text); }
+.gtbl .desc { font-size: 10.5px; color: var(--app-text3); }
+.callout { display: flex; gap: 7px; padding: 8px 10px; border-radius: 8px; background: var(--app-warn-weak);
+  border: 1px solid var(--app-warn-border); font-size: 10.5px; line-height: 1.6; color: var(--app-warn-text); margin-top: 9px; }
+.callout .ic { width: 12px; height: 12px; flex: none; margin-top: 2px; }
+.parsebar { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 10.5px; color: var(--app-text3); }
+.ratio { display: inline-flex; height: 5px; border-radius: 999px; overflow: hidden; background: #e9edf2; flex: 1; }
+.ratio i { display: block; background: var(--app-ok); }
+.ratio i.bad { background: var(--app-danger); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l1 12H4z"/><path d="M9 8a3 3 0 0 1 6 0"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V11M12 20V6M19 20v-6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="18" cy="9" r="2.4"/><path d="M15 15a5 5 0 0 1 6 4.6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3 5.6 18.4"/></symbol>
+  <symbol id="i-fold" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 13a8 8 0 0 1-9-9 8 8 0 1 0 9 9z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v7h-7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12 20 3M16 7l3 3M19 4l2 2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></symbol>
+</svg>
+
+<div class="sheet">
+  <div class="sheet-top">
+    <div class="sheet-title">问渠 · 智能体外部回调（轮终回调完整版）效果图</div>
+    <div class="sheet-sub">入口收敛 · <b>独立外部回调整页（多订阅 / 事件多选）</b> · <b>发送测试与密钥轮换</b> · <b>投递记录与详情</b> · <b>对接指引（事件目录 + 验签）</b>　—— 存量「轮终回调」两个输入框收成入口卡，旧接收方零改造</div>
+  </div>
+
+  <!-- ================= 01 现状 ================= -->
+  <div class="scene-block">
+    <div class="cap"><b>01</b><em>现状 · 智能体配置 → 高级设置 → 轮终回调</em><span>两个输入框：没有启用开关、事件选择、测试发送、状态与投递记录；保存后通没通无从得知</span></div>
+    <div class="scene">
+      <aside class="side">
+        <div class="logo-row"><span class="logo-mark"></span><span class="logo-name">问渠</span><span class="fold"><svg class="ic"><use href="#i-fold"/></svg></span></div>
+        <div class="side-nav">
+          <div class="nav-item"><svg class="ic"><use href="#i-plus"/></svg>新建对话</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chat"/></svg>对话</div>
+          <div class="nav-item active"><svg class="ic"><use href="#i-bot"/></svg>智能体</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-bag"/></svg>市场</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-db"/></svg>知识库</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-file"/></svg>我的产物</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chart"/></svg>使用统计</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-settings"/></svg>个人设置</div>
+        </div>
+        <div class="side-foot"><span class="avatar">陈</span><span class="who">陈立</span><span class="sp"></span><button class="icon-btn"><svg class="ic"><use href="#i-moon"/></svg></button></div>
+      </aside>
+      <main class="main">
+        <div class="page-head">
+          <button class="page-back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <div>
+            <h1 class="page-title">合同审查助手</h1>
+            <div class="ap-head-chips">
+              <span class="ap-head-chip">资料范围 · 全部知识库</span>
+              <span class="ap-head-chip">常规运行</span>
+              <span class="ap-head-chip">能力全部跟随系统默认</span>
+            </div>
+          </div>
+          <div class="head-r">
+            <button class="btn ghost sm">历史版本</button>
+            <button class="btn ghost sm">评测</button>
+            <button class="btn ghost sm">取消</button>
+            <button class="btn primary sm">保存</button>
+          </div>
+        </div>
+        <div class="ap-body">
+          <div class="ap-form">
+            <section class="app-card">
+              <div class="ap-sec-head">
+                <h2 class="app-card-title"><svg class="ic"><use href="#i-settings"/></svg>高级设置</h2>
+                <span class="ap-head-diff">治理与执行策略 · 全部跟随系统默认</span>
+              </div>
+              <div class="ap-adv-grid">
+                <div class="ap-adv-field">
+                  <label class="ap-field-label">权限档位</label>
+                  <div class="sel"><span class="ph">跟随系统默认</span><svg class="ic"><use href="#i-chevron"/></svg></div>
+                  <div class="ap-hint">只读调研 / 常规 / 全自主</div>
+                </div>
+                <div class="ap-adv-field">
+                  <label class="ap-field-label">工具执行确认</label>
+                  <div class="sel"><span>跟随档位</span><svg class="ic"><use href="#i-chevron"/></svg></div>
+                  <div class="ap-hint">默认跟随档位，也可单独覆盖。</div>
+                </div>
+                <div class="ap-adv-field">
+                  <label class="ap-field-label">记忆域</label>
+                  <div class="sel"><span>专属</span><svg class="ic"><use href="#i-chevron"/></svg></div>
+                  <div class="ap-hint">专属=独立记忆；叠加=再加用户级记忆</div>
+                </div>
+                <div class="ap-adv-field">
+                  <label class="ap-field-label">子智能体委派</label>
+                  <div class="sel"><span class="ph">选择允许委派的子智能体</span><svg class="ic"><use href="#i-chevron"/></svg></div>
+                  <div class="ap-hint">未勾选则不派遣任何助手；对话里 @ 点名视为当场授权。</div>
+                </div>
+                <div class="ap-adv-field ap-adv-full">
+                  <label class="ap-field-label">工具黑名单</label>
+                  <div class="sel"><span class="ph">不禁用任何工具</span><svg class="ic"><use href="#i-chevron"/></svg></div>
+                  <div class="ap-hint">只写要禁用的工具名，其余照旧。</div>
+                </div>
+                <div class="ap-adv-field">
+                  <label class="ap-field-label">单轮工具步数</label>
+                  <div class="inp"><span class="ph">留空跟随默认</span></div>
+                  <div class="ap-hint">留空跟随默认，0 = 不限</div>
+                </div>
+                <div class="ap-adv-field">
+                  <label class="ap-field-label">检索重排</label>
+                  <div class="sel"><span>跟随知识库</span><svg class="ic"><use href="#i-chevron"/></svg></div>
+                  <div class="ap-hint">重排由知识库绑定的重排模型决定</div>
+                </div>
+                <div class="ap-adv-field ap-adv-full">
+                  <div class="old-callout">
+                    <span class="flag">现状 · 初版</span>
+                    <label class="ap-field-label">轮终回调</label>
+                    <div class="inp focus"><span class="ph">https://宿主系统.example.com/wenqu/callback（每轮结束 POST 结果）</span></div>
+                    <div class="inp"><span class="ph">签名密钥（可选，留空则不带签名头）</span><span class="sp"></span><svg class="ic eye"><use href="#i-eye"/></svg></div>
+                    <div class="ap-hint">每轮结束 POST 签名结果；失败自动重试，内网地址会被拒绝</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+          <aside class="ap-side">
+            <section class="app-card ap-side-card">
+              <h3 class="ap-side-title">生效摘要</h3>
+              <div class="ap-sum-row"><span>资料</span><b>全部知识库</b></div>
+              <div class="ap-sum-row"><span>能力</span><b>全部跟随系统默认</b></div>
+              <div class="ap-sum-row"><span>执行</span><b>跟随档位</b></div>
+              <div class="ap-sum-row"><span>委派</span><b>不派遣</b></div>
+              <div class="ap-sum-row"><span>默认</span><b>否</b></div>
+            </section>
+            <section class="app-card ap-side-card ap-side-tip">
+              <h3 class="ap-side-title">这页只放例外</h3>
+              <p>上面这块「轮终回调」只有两个输入框：没有开关、事件、测试和投递记录，配完不知道通没通，也看不出最近有没有送出去。</p>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ================= 02 新版入口 ================= -->
+  <div class="scene-block">
+    <div class="cap"><b>02</b><em>新版 · 智能体配置 → 高级设置 → 外部回调入口卡</em><span>两个输入框收成一张入口卡：状态胶囊 + 事件摘要 + 地址 + 「发送测试 / 管理回调」；独立保存、即时生效，不跟本页「保存」走</span></div>
+    <div class="scene">
+      <aside class="side">
+        <div class="logo-row"><span class="logo-mark"></span><span class="logo-name">问渠</span><span class="fold"><svg class="ic"><use href="#i-fold"/></svg></span></div>
+        <div class="side-nav">
+          <div class="nav-item"><svg class="ic"><use href="#i-plus"/></svg>新建对话</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chat"/></svg>对话</div>
+          <div class="nav-item active"><svg class="ic"><use href="#i-bot"/></svg>智能体</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-bag"/></svg>市场</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-db"/></svg>知识库</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-file"/></svg>我的产物</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chart"/></svg>使用统计</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-settings"/></svg>个人设置</div>
+        </div>
+        <div class="side-foot"><span class="avatar">陈</span><span class="who">陈立</span><span class="sp"></span><button class="icon-btn"><svg class="ic"><use href="#i-moon"/></svg></button></div>
+      </aside>
+      <main class="main">
+        <div class="page-head">
+          <button class="page-back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <div>
+            <h1 class="page-title">合同审查助手</h1>
+            <div class="ap-head-chips">
+              <span class="ap-head-chip">资料范围 · 全部知识库</span>
+              <span class="ap-head-chip">常规运行</span>
+              <span class="ap-head-chip">能力全部跟随系统默认</span>
+            </div>
+          </div>
+          <div class="head-r">
+            <button class="btn ghost sm">历史版本</button>
+            <button class="btn ghost sm">评测</button>
+            <button class="btn ghost sm">取消</button>
+            <button class="btn primary sm">保存</button>
+          </div>
+        </div>
+        <div class="ap-body">
+          <div class="ap-form">
+            <section class="app-card">
+              <div class="ap-sec-head">
+                <h2 class="app-card-title"><svg class="ic"><use href="#i-settings"/></svg>高级设置</h2>
+                <span class="ap-head-diff">治理与执行策略 · 全部跟随系统默认</span>
+              </div>
+              <div class="ap-adv-grid">
+                <div class="ap-adv-field">
+                  <label class="ap-field-label">权限档位</label>
+                  <div class="sel"><span class="ph">跟随系统默认</span><svg class="ic"><use href="#i-chevron"/></svg></div>
+                  <div class="ap-hint">只读调研 / 常规 / 全自主</div>
+                </div>
+                <div class="ap-adv-field">
+                  <label class="ap-field-label">工具执行确认</label>
+                  <div class="sel"><span>跟随档位</span><svg class="ic"><use href="#i-chevron"/></svg></div>
+                  <div class="ap-hint">默认跟随档位，也可单独覆盖。</div>
+                </div>
+                <div class="ap-adv-field">
+                  <label class="ap-field-label">记忆域</label>
+                  <div class="sel"><span>专属</span><svg class="ic"><use href="#i-chevron"/></svg></div>
+                  <div class="ap-hint">专属=独立记忆；叠加=再加用户级记忆</div>
+                </div>
+                <div class="ap-adv-field">
+                  <label class="ap-field-label">单轮工具步数</label>
+                  <div class="inp"><span class="ph">留空跟随默认</span></div>
+                  <div class="ap-hint">留空跟随默认，0 = 不限</div>
+                </div>
+                <div class="ap-adv-field ap-adv-full">
+                  <label class="ap-field-label">工具黑名单</label>
+                  <div class="sel"><span class="ph">不禁用任何工具</span><svg class="ic"><use href="#i-chevron"/></svg></div>
+                  <div class="ap-hint">只写要禁用的工具名，其余照旧。</div>
+                </div>
+                <div class="ap-adv-field ap-adv-full">
+                  <label class="ap-field-label">外部回调</label>
+                  <div class="cb-entry">
+                    <div class="cb-entry-top">
+                      <span class="cb-ic"><svg class="ic"><use href="#i-bolt"/></svg></span>
+                      <div class="cb-entry-lines">
+                        <div class="cb-entry-name">外部回调 <span class="badge ok" style="margin-left:6px"><span class="dot"></span>已启用 · 最近送达 2 分钟前</span></div>
+                        <div class="cb-entry-sub">2 个启用订阅 · 接收 轮次结束、审批挂起、提问挂起</div>
+                      </div>
+                      <div class="cb-entry-acts">
+                        <button class="btn ghost sm"><svg class="ic"><use href="#i-send"/></svg>发送测试</button>
+                        <button class="btn sm">管理回调<svg class="ic"><use href="#i-chev-right"/></svg></button>
+                      </div>
+                    </div>
+                    <div class="cb-entry-urls">
+                      <span class="url-chip"><svg class="ic"><use href="#i-link"/></svg>crm.example.com/wenqu/callback</span>
+                      <span class="url-chip"><svg class="ic"><use href="#i-link"/></svg>oa.example.com/api/wenqu/hook</span>
+                      <span class="badge warn" style="margin-left:auto"><span class="dot"></span>1 个订阅已暂停</span>
+                    </div>
+                  </div>
+                  <div class="cb-hint-line ap-hint">宿主系统在本智能体触发事件时收到签名通知；失败自动重试、连续失败自动暂停。<b>独立保存、即时生效</b>，不随本页「保存」提交。</div>
+                </div>
+              </div>
+            </section>
+            <div class="design-note">
+              <div class="dn-col"><b>入口只留状态</b><span>配置页不再放输入框，健康状态一眼可见；订阅、事件、测试、记录都进独立页。</span></div>
+              <div class="dn-col"><b>独立保存</b><span>回调配置即时生效，不随本页「保存」按钮提交，避免改了以为没保存。</span></div>
+              <div class="dn-col"><b>存量零改造</b><span>老回调自动成为「默认回调」订阅，旧载荷与旧签名原样保留，接收方不用动。</span></div>
+            </div>
+          </div>
+          <aside class="ap-side">
+            <section class="app-card ap-side-card">
+              <h3 class="ap-side-title">生效摘要</h3>
+              <div class="ap-sum-row"><span>资料</span><b>全部知识库</b></div>
+              <div class="ap-sum-row"><span>能力</span><b>全部跟随系统默认</b></div>
+              <div class="ap-sum-row"><span>执行</span><b>跟随档位</b></div>
+              <div class="ap-sum-row"><span>委派</span><b>不派遣</b></div>
+              <div class="ap-sum-row"><span>外部回调</span><b>2 个订阅启用</b></div>
+            </section>
+            <section class="app-card ap-side-card ap-side-tip">
+              <h3 class="ap-side-title">为什么拆成独立页</h3>
+              <p>回调需要选事件、看投递记录、发测试、轮换密钥——这些塞不进高级设置的一行两格。入口只保留状态与一句话，配置都在独立页里完成。</p>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ================= 03 外部回调整页 ================= -->
+  <div class="scene-block">
+    <div class="cap"><b>03</b><em>外部回调整页 · 订阅与最近投递</em><span>一个智能体可挂多个宿主订阅；概览条看健康，订阅表看事件/状态/最近送达，最近投递直接进详情</span></div>
+    <div class="scene">
+      <aside class="side">
+        <div class="logo-row"><span class="logo-mark"></span><span class="logo-name">问渠</span><span class="fold"><svg class="ic"><use href="#i-fold"/></svg></span></div>
+        <div class="side-nav">
+          <div class="nav-item"><svg class="ic"><use href="#i-plus"/></svg>新建对话</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chat"/></svg>对话</div>
+          <div class="nav-item active"><svg class="ic"><use href="#i-bot"/></svg>智能体</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-bag"/></svg>市场</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-db"/></svg>知识库</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-file"/></svg>我的产物</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chart"/></svg>使用统计</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-settings"/></svg>个人设置</div>
+        </div>
+        <div class="side-foot"><span class="avatar">陈</span><span class="who">陈立</span><span class="sp"></span><button class="icon-btn"><svg class="ic"><use href="#i-moon"/></svg></button></div>
+      </aside>
+      <main class="main">
+        <div class="page-head">
+          <button class="page-back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <div>
+            <h1 class="page-title">外部回调</h1>
+            <div style="margin-top:4px"><span class="page-sub" style="padding-left:0;border-left:0">合同审查助手 · 宿主系统在本智能体触发事件时收到签名通知</span></div>
+          </div>
+          <div class="head-r">
+            <span class="tenant-pill"><span class="dot"></span>北辰科技</span>
+            <button class="btn ghost sm"><svg class="ic"><use href="#i-doc"/></svg>对接指引</button>
+            <button class="btn primary sm"><svg class="ic"><use href="#i-plus"/></svg>新建回调</button>
+          </div>
+        </div>
+        <div class="page-body">
+          <div class="stat-row">
+            <div class="stat"><span class="stat-ic blue"><svg class="ic"><use href="#i-bolt"/></svg></span>
+              <div class="stat-l"><div class="stat-k">启用订阅</div><div class="stat-v">2 <small>个（共 3 个）</small></div></div></div>
+            <div class="stat"><span class="stat-ic green"><svg class="ic"><use href="#i-check-circle"/></svg></span>
+              <div class="stat-l"><div class="stat-k">最近 24 小时送达</div><div class="stat-v">98 <small>次 · 成功率 96%</small></div></div></div>
+            <div class="stat"><span class="stat-ic amber"><svg class="ic"><use href="#i-clock"/></svg></span>
+              <div class="stat-l"><div class="stat-k">待重试</div><div class="stat-v">2 <small>条 · 下次 2 分钟后</small></div></div></div>
+            <div class="stat"><span class="stat-ic red"><svg class="ic"><use href="#i-warn"/></svg></span>
+              <div class="stat-l"><div class="stat-k">需要处理</div><div class="stat-v">1 <small>个订阅已暂停</small></div></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">回调订阅</span><span class="card-sub">一个订阅对应一个宿主接收地址</span>
+              <div class="r"><span class="card-sub">按最近投递排序</span><svg class="ic" style="width:11px;height:11px;color:var(--app-text3)"><use href="#i-chevron"/></svg></div>
+            </div>
+            <table class="tbl">
+              <colgroup><col style="width:290px"><col style="width:240px"><col style="width:140px"><col style="width:190px"><col></colgroup>
+              <thead><tr><th>订阅 / 回调地址</th><th>订阅事件</th><th>状态</th><th>最近送达</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><span class="name">CRM 回写</span><span class="url">https://crm.example.com/wenqu/callback</span></td>
+                  <td><div class="evt-chips"><span class="chip blue">轮次结束</span><span class="chip">审批挂起</span><span class="chip">提问挂起</span></div></td>
+                  <td><span class="badge ok"><span class="dot"></span>正常</span></td>
+                  <td><span class="time">2 分钟前</span><span class="subline">HTTP 200 · 62 ms</span></td>
+                  <td><div class="row-acts"><button class="btn link sm">记录</button><button class="btn link sm">编辑</button><button class="iconact" title="暂停"><svg class="ic"><use href="#i-pause"/></svg></button><button class="iconact" title="更多"><svg class="ic"><use href="#i-more"/></svg></button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="name">OA 审批中心</span><span class="url">https://oa.example.com/api/wenqu/hook</span></td>
+                  <td><div class="evt-chips"><span class="chip blue">审批挂起</span><span class="chip">审批结果</span></div></td>
+                  <td><span class="badge ok"><span class="dot"></span>正常</span></td>
+                  <td><span class="time">1 小时前</span><span class="subline">HTTP 200 · 88 ms</span></td>
+                  <td><div class="row-acts"><button class="btn link sm">记录</button><button class="btn link sm">编辑</button><button class="iconact" title="暂停"><svg class="ic"><use href="#i-pause"/></svg></button><button class="iconact" title="更多"><svg class="ic"><use href="#i-more"/></svg></button></div></td>
+                </tr>
+                <tr class="paused-row">
+                  <td><span class="name">测试环境</span><span class="url">https://staging.example.com/hooks/wenqu</span></td>
+                  <td><div class="evt-chips"><span class="chip">轮次结束</span></div></td>
+                  <td><span class="badge bad"><span class="dot"></span>已暂停</span><span class="subline">连续失败 10 次</span></td>
+                  <td><span class="time">昨天 18:20</span><span class="subline">HTTP 502 · 10.0 s</span></td>
+                  <td><div class="row-acts"><button class="btn ghost sm"><svg class="ic" style="width:10px;height:10px"><use href="#i-play"/></svg>恢复</button><button class="btn link sm">编辑</button><button class="iconact" title="更多"><svg class="ic"><use href="#i-more"/></svg></button></div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card" style="flex:1;min-height:0;display:flex;flex-direction:column">
+            <div class="card-head">
+              <span class="card-title">最近投递</span><span class="card-sub">成功的、重试中的、耗尽的一次看全</span>
+              <div class="r"><span class="more-link">查看全部记录<svg class="ic"><use href="#i-chev-right"/></svg></span></div>
+            </div>
+            <table class="tbl">
+              <colgroup><col style="width:120px"><col style="width:210px"><col style="width:150px"><col style="width:170px"><col style="width:90px"><col style="width:90px"><col></colgroup>
+              <thead><tr><th>时间</th><th>事件</th><th>订阅</th><th>状态</th><th>尝试</th><th>耗时</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><span class="time">10:21:33</span></td>
+                  <td><span class="name" style="font-size:12px">轮次结束</span> <span class="mono">agent.turn.finished</span></td>
+                  <td>CRM 回写</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>62 ms</td>
+                  <td><button class="btn link sm">详情</button></td>
+                </tr>
+                <tr>
+                  <td><span class="time">10:20:05</span></td>
+                  <td><span class="name" style="font-size:12px">审批挂起</span> <span class="mono">approval.required</span></td>
+                  <td>OA 审批中心</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>88 ms</td>
+                  <td><button class="btn link sm">详情</button></td>
+                </tr>
+                <tr>
+                  <td><span class="time">10:18:11</span></td>
+                  <td><span class="name" style="font-size:12px">轮次结束</span> <span class="mono">agent.turn.finished</span></td>
+                  <td>CRM 回写</td>
+                  <td><span class="tag warn"><span class="dot"></span>重试中 · 第 2 次</span></td>
+                  <td>2 次</td><td>1.2 s</td>
+                  <td><button class="btn link sm">详情</button></td>
+                </tr>
+                <tr>
+                  <td><span class="time">10:15:42</span></td>
+                  <td><span class="name" style="font-size:12px">轮次结束</span> <span class="mono">agent.turn.finished</span></td>
+                  <td>测试环境</td>
+                  <td><span class="tag bad"><span class="dot"></span>已耗尽 · 6 次</span></td>
+                  <td>6 次</td><td>10.0 s</td>
+                  <td><button class="btn link sm">详情</button></td>
+                </tr>
+                <tr>
+                  <td><span class="time">10:12:20</span></td>
+                  <td><span class="name" style="font-size:12px">轮次结束</span> <span class="mono">agent.turn.finished</span></td>
+                  <td>CRM 回写</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>71 ms</td>
+                  <td><button class="btn link sm">详情</button></td>
+                </tr>
+                <tr>
+                  <td><span class="time">10:08:11</span></td>
+                  <td><span class="name" style="font-size:12px">提问挂起</span> <span class="mono">askuser.required</span></td>
+                  <td>OA 审批中心</td>
+                  <td><span class="tag warn"><span class="dot"></span>重试中 · 第 2 次</span></td>
+                  <td>2 次</td><td>1.1 s</td>
+                  <td><button class="btn link sm">详情</button></td>
+                </tr>
+                <tr>
+                  <td><span class="time">10:04:30</span></td>
+                  <td><span class="name" style="font-size:12px">轮次结束</span> <span class="mono">agent.turn.finished</span></td>
+                  <td>CRM 回写</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>66 ms</td>
+                  <td><button class="btn link sm">详情</button></td>
+                </tr>
+                <tr>
+                  <td><span class="time">09:58:12</span></td>
+                  <td><span class="name" style="font-size:12px">审批挂起</span> <span class="mono">approval.required</span></td>
+                  <td>OA 审批中心</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>92 ms</td>
+                  <td><button class="btn link sm">详情</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ================= 04 订阅编辑抽屉 ================= -->
+  <div class="scene-block">
+    <div class="cap"><b>04</b><em>订阅编辑抽屉 · 事件多选 / 来源过滤 / 密钥轮换 / 发送测试</em><span>新建与编辑同一套；测试结果就地回显 HTTP 码/耗时/签名头；密钥只写不读，轮换后旧密钥 24 小时双签过渡</span></div>
+    <div class="scene">
+      <aside class="side">
+        <div class="logo-row"><span class="logo-mark"></span><span class="logo-name">问渠</span><span class="fold"><svg class="ic"><use href="#i-fold"/></svg></span></div>
+        <div class="side-nav">
+          <div class="nav-item"><svg class="ic"><use href="#i-plus"/></svg>新建对话</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chat"/></svg>对话</div>
+          <div class="nav-item active"><svg class="ic"><use href="#i-bot"/></svg>智能体</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-bag"/></svg>市场</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-db"/></svg>知识库</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-file"/></svg>我的产物</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chart"/></svg>使用统计</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-settings"/></svg>个人设置</div>
+        </div>
+        <div class="side-foot"><span class="avatar">陈</span><span class="who">陈立</span><span class="sp"></span><button class="icon-btn"><svg class="ic"><use href="#i-moon"/></svg></button></div>
+      </aside>
+      <main class="main">
+        <div class="page-head">
+          <button class="page-back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <div><h1 class="page-title">外部回调</h1></div>
+          <div class="head-r"><span class="tenant-pill"><span class="dot"></span>北辰科技</span><button class="btn ghost sm"><svg class="ic"><use href="#i-doc"/></svg>对接指引</button><button class="btn primary sm"><svg class="ic"><use href="#i-plus"/></svg>新建回调</button></div>
+        </div>
+        <div class="page-body">
+          <div class="stat-row">
+            <div class="stat"><span class="stat-ic blue"><svg class="ic"><use href="#i-bolt"/></svg></span><div class="stat-l"><div class="stat-k">启用订阅</div><div class="stat-v">2 <small>个（共 3 个）</small></div></div></div>
+            <div class="stat"><span class="stat-ic green"><svg class="ic"><use href="#i-check-circle"/></svg></span><div class="stat-l"><div class="stat-k">最近 24 小时送达</div><div class="stat-v">98 <small>次 · 成功率 96%</small></div></div></div>
+            <div class="stat"><span class="stat-ic amber"><svg class="ic"><use href="#i-clock"/></svg></span><div class="stat-l"><div class="stat-k">待重试</div><div class="stat-v">2 <small>条 · 下次 2 分钟后</small></div></div></div>
+            <div class="stat"><span class="stat-ic red"><svg class="ic"><use href="#i-warn"/></svg></span><div class="stat-l"><div class="stat-k">需要处理</div><div class="stat-v">1 <small>个订阅已暂停</small></div></div></div>
+          </div>
+          <div class="card" style="opacity:.55">
+            <div class="card-head"><span class="card-title">回调订阅</span></div>
+            <table class="tbl">
+              <colgroup><col style="width:290px"><col style="width:240px"><col style="width:140px"><col style="width:190px"><col></colgroup>
+              <thead><tr><th>订阅 / 回调地址</th><th>订阅事件</th><th>状态</th><th>最近送达</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr><td><span class="name">CRM 回写</span><span class="url">https://crm.example.com/wenqu/callback</span></td><td><div class="evt-chips"><span class="chip blue">轮次结束</span><span class="chip">审批挂起</span><span class="chip">提问挂起</span></div></td><td><span class="badge ok"><span class="dot"></span>正常</span></td><td><span class="time">2 分钟前</span></td><td></td></tr>
+                <tr><td><span class="name">OA 审批中心</span><span class="url">https://oa.example.com/api/wenqu/hook</span></td><td><div class="evt-chips"><span class="chip blue">审批挂起</span><span class="chip">审批结果</span></div></td><td><span class="badge ok"><span class="dot"></span>正常</span></td><td><span class="time">1 小时前</span></td><td></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+      <div class="mask"></div>
+      <div class="drawer w640">
+        <div class="drawer-head">
+          <div class="t">编辑回调订阅 <span class="badge ok" style="height:19px"><span class="dot"></span>启用中</span></div>
+          <div class="s">CRM 回写 · 合同审查助手 · 修改后立即生效</div>
+          <span class="x"><svg class="ic"><use href="#i-x"/></svg></span>
+        </div>
+        <div class="drawer-body">
+          <div class="sec-h">基本信息</div>
+          <div class="field">
+            <div class="field-label">订阅名称</div>
+            <div class="inp">CRM 回写</div>
+          </div>
+          <div class="field">
+            <div class="field-label">回调地址</div>
+            <div class="inp focus"><span>https://crm.example.com/wenqu/callback</span></div>
+            <div class="field-tip">每收到一次事件，就向这里 POST 一条 JSON；不得指向内网或本机，超时 10 秒。</div>
+          </div>
+          <div class="field">
+            <div class="field-label">签名密钥 <span class="opt">只写不读</span></div>
+            <div class="secret-row">
+              <div class="secret-box"><svg class="ic"><use href="#i-key"/></svg>已配置 · 2027-01-02 更新<span class="ok">上次轮换 3 天前</span></div>
+              <button class="btn sm"><svg class="ic"><use href="#i-refresh"/></svg>轮换密钥</button>
+            </div>
+            <div class="field-tip">新密钥生成后只显示一次；旧密钥在 24 小时内仍参与双签，宿主可平滑切换后自动失效。</div>
+          </div>
+          <div class="field">
+            <div class="switch-row"><span class="switch"></span><span class="t">启用这个订阅</span><span style="font-size:10.5px;color:var(--app-text3);margin-left:auto">关闭后不再新发，已投递记录保留</span></div>
+          </div>
+
+          <div class="sec-h">订阅事件 <span class="hint">勾选哪些事件发生时通知</span></div>
+          <div class="evt-list">
+            <div class="evt-item on">
+              <span class="ck on"><svg class="ic"><use href="#i-check"/></svg></span>
+              <div class="evt-l"><div class="evt-name"><b>轮次结束</b><span class="code">agent.turn.finished</span><span class="badge info" style="height:17px;font-size:9.5px;padding:0 5px;margin-left:auto">推荐</span></div><div class="evt-desc">用户或 API Key 发起的一轮问答结束（含用户停止与失败）</div></div>
+            </div>
+            <div class="evt-item on">
+              <span class="ck on"><svg class="ic"><use href="#i-check"/></svg></span>
+              <div class="evt-l"><div class="evt-name"><b>审批挂起</b><span class="code">approval.required</span></div><div class="evt-desc">工具需要人工确认时立即通知（只带工具名与摘要，不带完整入参）</div></div>
+            </div>
+            <div class="evt-item">
+              <span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>
+              <div class="evt-l"><div class="evt-name"><b>审批结果</b><span class="code">approval.resolved</span></div><div class="evt-desc">审批被批准、拒绝、超时或撤销时通知</div></div>
+            </div>
+            <div class="evt-item on">
+              <span class="ck on"><svg class="ic"><use href="#i-check"/></svg></span>
+              <div class="evt-l"><div class="evt-name"><b>提问挂起</b><span class="code">askuser.required</span></div><div class="evt-desc">智能体向用户提问、等待回答时立即通知</div></div>
+            </div>
+            <div class="evt-item">
+              <span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>
+              <div class="evt-l"><div class="evt-name"><b>提问结果</b><span class="code">askuser.resolved</span></div><div class="evt-desc">用户已回答或等待超时时通知</div></div>
+            </div>
+            <div class="evt-item">
+              <span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>
+              <div class="evt-l"><div class="evt-name"><b>运行结束</b><span class="code">run.finished</span></div><div class="evt-desc">开放运行（API 无头运行）进入终态时通知；轮次结束的替代事件，不重复发</div></div>
+            </div>
+          </div>
+
+          <div class="sec-h">触发来源 <span class="hint">默认只发用户与 API 密钥发起的顶层轮</span></div>
+          <div class="src-row">
+            <span class="src-item"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>定时任务</span>
+            <span class="src-item"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>工作流 / 子智能体 / 团队成员</span>
+            <span class="src-item"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>分享游客</span>
+          </div>
+          <div class="field-tip" style="margin-top:5px">不勾选时，定时任务、子轮与游客轮不会触发回调（与现网一致）。</div>
+
+          <div class="sec-h">高级 <span class="hint">一般保持默认</span></div>
+          <div class="two-col">
+            <div class="field" style="display:none">
+              <div class="field-label">载荷版本</div>
+              <div class="seg"><span class="on">v2 <small>推荐</small></span><span>v1 兼容旧接收器</span></div>
+            </div>
+            <div class="field" style="display:none">
+              <div class="field-label">签名版本</div>
+              <div class="seg"><span class="on">v2 <small>时间戳 + 签名</small></span><span>v1 兼容</span></div>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <div class="field-label">自定义请求头 <span class="opt">可选</span></div>
+            <div class="inp" style="gap:8px"><span class="mono" style="color:var(--app-text2)">Authorization</span><span class="ph" style="flex:1">Bearer 已配置（值不回显）</span><button class="btn link sm">编辑</button></div>
+          </div>
+
+          <div class="test-banner">
+            <svg class="ic"><use href="#i-check-circle"/></svg>
+            <div>
+              <div class="t">测试送达 · HTTP 200 · 62 ms</div>
+              <div class="s">已向 https://crm.example.com/wenqu/callback 发送测试事件 webhook.test，按当前密钥签名（t=1767319800,v1=3f6c…）；接收方返回 200。</div>
+            </div>
+          </div>
+        </div>
+        <div class="drawer-foot">
+          <button class="btn ghost sm"><svg class="ic"><use href="#i-send"/></svg>发送测试</button>
+          <span class="sp"></span>
+          <button class="btn ghost sm">取消</button>
+          <button class="btn primary sm">保存订阅</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 05 投递记录页 ================= -->
+  <div class="scene-block">
+    <div class="cap"><b>05</b><em>投递记录 · 按状态 / 订阅 / 事件筛选</em><span>送达、重试中、失败、耗尽分状态列清；4xx 明确失败不重试；每行可看详情或手动重发</span></div>
+    <div class="scene">
+      <aside class="side">
+        <div class="logo-row"><span class="logo-mark"></span><span class="logo-name">问渠</span><span class="fold"><svg class="ic"><use href="#i-fold"/></svg></span></div>
+        <div class="side-nav">
+          <div class="nav-item"><svg class="ic"><use href="#i-plus"/></svg>新建对话</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chat"/></svg>对话</div>
+          <div class="nav-item active"><svg class="ic"><use href="#i-bot"/></svg>智能体</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-bag"/></svg>市场</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-db"/></svg>知识库</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-file"/></svg>我的产物</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chart"/></svg>使用统计</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-settings"/></svg>个人设置</div>
+        </div>
+        <div class="side-foot"><span class="avatar">陈</span><span class="who">陈立</span><span class="sp"></span><button class="icon-btn"><svg class="ic"><use href="#i-moon"/></svg></button></div>
+      </aside>
+      <main class="main">
+        <div class="page-head">
+          <button class="page-back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <div>
+            <h1 class="page-title">投递记录</h1>
+            <div style="margin-top:4px"><span class="page-sub" style="padding-left:0;border-left:0">合同审查助手 · 保留 30 天（失败 90 天）</span></div>
+          </div>
+          <div class="head-r">
+            <button class="btn ghost sm"><svg class="ic"><use href="#i-doc"/></svg>对接指引</button>
+            <button class="btn ghost sm"><svg class="ic"><use href="#i-back"/></svg>返回外部回调</button>
+          </div>
+        </div>
+        <div class="page-body">
+          <div class="card" style="flex:1;min-height:0;display:flex;flex-direction:column">
+            <div class="filter-bar">
+              <div class="tabs">
+                <span class="on">全部 <em>128</em></span>
+                <span>已送达 <em>121</em></span>
+                <span>重试中 <em>2</em></span>
+                <span>失败 <em>3</em></span>
+                <span>已耗尽 <em>2</em></span>
+              </div>
+              <span class="fsel">订阅：全部<svg class="ic"><use href="#i-chevron"/></svg></span>
+              <span class="fsel">事件：全部<svg class="ic"><use href="#i-chevron"/></svg></span>
+              <span class="fsel">时间：最近 7 天<svg class="ic"><use href="#i-chevron"/></svg></span>
+              <span class="spacer"></span>
+              <span class="fsel">搜索轮次号 / 投递编号<svg class="ic"><use href="#i-chevron"/></svg></span>
+            </div>
+            <table class="tbl">
+              <colgroup><col style="width:120px"><col style="width:230px"><col style="width:150px"><col style="width:205px"><col style="width:80px"><col style="width:90px"><col></colgroup>
+              <thead><tr><th>时间</th><th>事件</th><th>订阅</th><th>状态</th><th>尝试</th><th>耗时</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><span class="time">今天 10:21:33</span></td>
+                  <td><span class="name" style="font-size:12px">轮次结束</span> <span class="mono">agent.turn.finished</span></td>
+                  <td>CRM 回写</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>62 ms</td>
+                  <td><div class="row-acts"><button class="btn link sm">详情</button><button class="btn link sm">重发</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="time">今天 10:20:05</span></td>
+                  <td><span class="name" style="font-size:12px">审批挂起</span> <span class="mono">approval.required</span></td>
+                  <td>OA 审批中心</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>88 ms</td>
+                  <td><div class="row-acts"><button class="btn link sm">详情</button><button class="btn link sm">重发</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="time">今天 10:18:11</span></td>
+                  <td><span class="name" style="font-size:12px">轮次结束</span> <span class="mono">agent.turn.finished</span></td>
+                  <td>CRM 回写</td>
+                  <td><span class="tag warn"><span class="dot"></span>重试中 · 第 2 次</span><span class="subline">下次 10:24:12（第 3 次 / 共 6 次）</span></td>
+                  <td>2 次</td><td>1.2 s</td>
+                  <td><div class="row-acts"><button class="btn link sm">详情</button><button class="btn link sm">重发</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="time">今天 10:15:42</span></td>
+                  <td><span class="name" style="font-size:12px">轮次结束</span> <span class="mono">agent.turn.finished</span></td>
+                  <td>测试环境</td>
+                  <td><span class="tag bad"><span class="dot"></span>已耗尽 · 6 次</span><span class="subline">HTTP 502 · 重试用尽</span></td>
+                  <td>6 次</td><td>10.0 s</td>
+                  <td><div class="row-acts"><button class="btn link sm">详情</button><button class="btn link sm">重发</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="time">今天 10:12:20</span></td>
+                  <td><span class="name" style="font-size:12px">轮次结束</span> <span class="mono">agent.turn.finished</span></td>
+                  <td>CRM 回写</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>71 ms</td>
+                  <td><div class="row-acts"><button class="btn link sm">详情</button><button class="btn link sm">重发</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="time">今天 10:08:11</span></td>
+                  <td><span class="name" style="font-size:12px">提问挂起</span> <span class="mono">askuser.required</span></td>
+                  <td>OA 审批中心</td>
+                  <td><span class="tag bad"><span class="dot"></span>失败 · 400</span><span class="subline">请求格式不对，不重试</span></td>
+                  <td>1 次</td><td>140 ms</td>
+                  <td><div class="row-acts"><button class="btn link sm">详情</button><button class="btn link sm">重发</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="time">今天 09:56:02</span></td>
+                  <td><span class="name" style="font-size:12px">轮次结束</span> <span class="mono">agent.turn.finished</span></td>
+                  <td>CRM 回写</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>65 ms</td>
+                  <td><div class="row-acts"><button class="btn link sm">详情</button><button class="btn link sm">重发</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="time">今天 09:50:40</span></td>
+                  <td><span class="name" style="font-size:12px">审批结果</span> <span class="mono">approval.resolved</span></td>
+                  <td>OA 审批中心</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>90 ms</td>
+                  <td><div class="row-acts"><button class="btn link sm">详情</button><button class="btn link sm">重发</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="time">今天 09:42:10</span></td>
+                  <td><span class="name" style="font-size:12px">轮次结束</span> <span class="mono">agent.turn.finished</span></td>
+                  <td>CRM 回写</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>68 ms</td>
+                  <td><div class="row-acts"><button class="btn link sm">详情</button><button class="btn link sm">重发</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="time">今天 09:35:55</span></td>
+                  <td><span class="name" style="font-size:12px">提问结果</span> <span class="mono">askuser.resolved</span></td>
+                  <td>OA 审批中心</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>84 ms</td>
+                  <td><div class="row-acts"><button class="btn link sm">详情</button><button class="btn link sm">重发</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="time">今天 09:28:30</span></td>
+                  <td><span class="name" style="font-size:12px">轮次结束</span> <span class="mono">agent.turn.finished</span></td>
+                  <td>测试环境</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span><span class="subline">重试 1 次后送达</span></td>
+                  <td>2 次</td><td>1.4 s</td>
+                  <td><div class="row-acts"><button class="btn link sm">详情</button><button class="btn link sm">重发</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="time">今天 09:20:11</span></td>
+                  <td><span class="name" style="font-size:12px">审批结果</span> <span class="mono">approval.resolved</span></td>
+                  <td>OA 审批中心</td>
+                  <td><span class="tag ok"><span class="dot"></span>已送达</span></td>
+                  <td>1 次</td><td>87 ms</td>
+                  <td><div class="row-acts"><button class="btn link sm">详情</button><button class="btn link sm">重发</button></div></td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="pager">
+              <span>共 128 条 · 每页 20 条</span>
+              <span class="sp"></span>
+              <span class="pg">‹</span><span class="pg on">1</span><span class="pg">2</span><span class="pg">3</span><span>…</span><span class="pg">7</span><span class="pg">›</span>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ================= 06 投递详情抽屉 ================= -->
+  <div class="scene-block">
+    <div class="cap"><b>06</b><em>投递详情抽屉 · 请求头 / 载荷 / 响应 / 尝试时间线</em><span>排障不用翻服务器日志：每次尝试的响应码、失败原因、下次重试时间一眼看到；耗尽或失败可立即重试</span></div>
+    <div class="scene">
+      <aside class="side">
+        <div class="logo-row"><span class="logo-mark"></span><span class="logo-name">问渠</span><span class="fold"><svg class="ic"><use href="#i-fold"/></svg></span></div>
+        <div class="side-nav">
+          <div class="nav-item"><svg class="ic"><use href="#i-plus"/></svg>新建对话</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chat"/></svg>对话</div>
+          <div class="nav-item active"><svg class="ic"><use href="#i-bot"/></svg>智能体</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-bag"/></svg>市场</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-db"/></svg>知识库</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-file"/></svg>我的产物</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chart"/></svg>使用统计</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-settings"/></svg>个人设置</div>
+        </div>
+        <div class="side-foot"><span class="avatar">陈</span><span class="who">陈立</span><span class="sp"></span><button class="icon-btn"><svg class="ic"><use href="#i-moon"/></svg></button></div>
+      </aside>
+      <main class="main">
+        <div class="page-head">
+          <button class="page-back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <div><h1 class="page-title">投递记录</h1></div>
+          <div class="head-r"><button class="btn ghost sm"><svg class="ic"><use href="#i-back"/></svg>返回外部回调</button></div>
+        </div>
+        <div class="page-body">
+          <div class="card" style="flex:1;min-height:0;display:flex;flex-direction:column;opacity:.45">
+            <div class="filter-bar">
+              <div class="tabs"><span class="on">全部 <em>128</em></span><span>已送达 <em>121</em></span><span>重试中 <em>2</em></span><span>失败 <em>3</em></span><span>已耗尽 <em>2</em></span></div>
+            </div>
+            <table class="tbl">
+              <colgroup><col style="width:120px"><col style="width:230px"><col style="width:150px"><col style="width:205px"><col style="width:80px"><col style="width:90px"><col></colgroup>
+              <thead><tr><th>时间</th><th>事件</th><th>订阅</th><th>状态</th><th>尝试</th><th>耗时</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr><td>10:21:33</td><td>轮次结束</td><td>CRM 回写</td><td><span class="tag ok">已送达</span></td><td>1 次</td><td>62 ms</td><td></td></tr>
+                <tr><td>10:18:11</td><td>轮次结束</td><td>CRM 回写</td><td><span class="tag warn">重试中</span></td><td>2 次</td><td>1.2 s</td><td></td></tr>
+                <tr><td>10:15:42</td><td>轮次结束</td><td>测试环境</td><td><span class="tag bad">已耗尽</span></td><td>6 次</td><td>10.0 s</td><td></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+      <div class="mask"></div>
+      <div class="drawer w680">
+        <div class="drawer-head">
+          <div class="t">投递详情 <span class="tag warn" style="height:20px"><span class="dot"></span>重试中 · 第 2 次</span></div>
+          <div class="s">whd_01J9B2K7X · CRM 回写 · 2027-01-02 10:18:11</div>
+          <span class="x"><svg class="ic"><use href="#i-x"/></svg></span>
+        </div>
+        <div class="drawer-body">
+          <div class="sum-grid">
+            <div class="sum-cell"><div class="k">事件</div><div class="v">轮次结束 <span class="mono" style="font-size:10px;color:var(--app-text3)">agent.turn.finished</span></div></div>
+            <div class="sum-cell"><div class="k">订阅</div><div class="v">CRM 回写（统一载荷 / 签名）</div></div>
+            <div class="sum-cell"><div class="k">幂等键（轮次）</div><div class="v mono">turn_01J8Z…</div></div>
+            <div class="sum-cell"><div class="k">下次重试</div><div class="v">10:24:12 <span style="color:var(--app-text3);font-size:10px">第 3 次 / 共 6 次</span></div></div>
+            <div class="sum-cell"><div class="k">最近耗时</div><div class="v">1.2 s</div></div>
+            <div class="sum-cell"><div class="k">最近响应</div><div class="v" style="color:var(--app-danger-text)">HTTP 502</div></div>
+          </div>
+
+          <div class="dsec">
+            <div class="dsec-h">请求头 <span class="meta">POST https://crm.example.com/wenqu/callback</span></div>
+            <div class="codebox"><span class="c">POST /wenqu/callback HTTP/1.1</span>
+Host: crm.example.com
+Content-Type: application/json; charset=utf-8
+User-Agent: WenQu-Webhook/2.0
+<span class="k">X-Wenqu-Event:</span> agent.turn.finished
+<span class="k">X-Wenqu-Event-Id:</span> evt_01J9A3M2…
+<span class="k">X-Wenqu-Delivery-Id:</span> whd_01J9B2K7X
+<span class="k">X-Wenqu-Attempt:</span> <span class="n">2</span>
+<span class="k">X-Wenqu-Timestamp:</span> 1767320358
+<span class="k">X-Wenqu-Signature:</span> t=1767320358,v1=3f6c9d…（当前密钥）
+<span class="k">X-Wenqu-Turn-Id:</span> turn_01J8Z…
+Authorization: Bearer 已配置（值不回显）</div>
+          </div>
+
+          <div class="dsec">
+            <div class="dsec-h">载荷 <span class="meta">v2 · 重试时原样重发</span></div>
+            <div class="codebox">{
+  <span class="k">"id"</span>: <span class="s">"evt_01J9A3M2…"</span>,
+  <span class="k">"event"</span>: <span class="s">"agent.turn.finished"</span>,
+  <span class="k">"version"</span>: <span class="s">"2"</span>,
+  <span class="k">"createdAt"</span>: <span class="s">"2027-01-02T10:18:11+08:00"</span>,
+  <span class="k">"subscriptionId"</span>: <span class="s">"whs_01J8…"</span>,
+  <span class="k">"deliveryId"</span>: <span class="s">"whd_01J9B2K7X"</span>,
+  <span class="k">"attempt"</span>: <span class="n">2</span>,
+  <span class="k">"data"</span>: {
+    <span class="k">"turnId"</span>: <span class="s">"turn_01J8Z…"</span>, <span class="k">"sessionId"</span>: <span class="s">"sess_…"</span>,
+    <span class="k">"messageId"</span>: <span class="s">"msg_…"</span>, <span class="k">"agentName"</span>: <span class="s">"合同审查助手"</span>,
+    <span class="k">"status"</span>: <span class="s">"completed"</span>,
+    <span class="k">"finalContent"</span>: <span class="s">"经审查，该合同第 7 条……（≤64KB）"</span>,
+    <span class="k">"tokens"</span>: { <span class="k">"input"</span>: <span class="n">2140</span>, <span class="k">"output"</span>: <span class="n">632</span> }, <span class="k">"elapsedMs"</span>: <span class="n">3120</span>
+  }
+}</div>
+          </div>
+
+          <div class="dsec">
+            <div class="dsec-h">响应 <span class="meta">来自宿主接收方</span></div>
+            <div class="resp-row"><span class="code">HTTP 502 Bad Gateway</span><span class="tag bad">服务端错误 · 将按退避重试</span></div>
+            <div class="codebox" style="white-space:pre-wrap;word-break:break-all">&lt;html&gt;&lt;head&gt;&lt;title&gt;502 Bad Gateway&lt;/title&gt;&lt;/head&gt;…（响应体最多保留 1000 字）</div>
+          </div>
+
+          <div class="dsec">
+            <div class="dsec-h">尝试时间线</div>
+            <div class="timeline">
+              <div class="tl-row"><span class="n">第 1 次</span><span class="when">10:18:11</span><span class="st"><span class="tag bad">502</span></span><span class="msg">1.0 s · 1 分钟后重试</span></div>
+              <div class="tl-row"><span class="n">第 2 次</span><span class="when">10:19:12</span><span class="st"><span class="tag bad">502</span></span><span class="msg">1.2 s · 5 分钟后重试（10:24:12）</span></div>
+              <div class="tl-row"><span class="n">第 3 次</span><span class="when">10:24:12</span><span class="st"><span class="tag gray">待发</span></span><span class="msg">退避间隔 5 分钟 · 含 ±10% 抖动</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="drawer-foot">
+          <button class="btn ghost sm"><svg class="ic"><use href="#i-copy"/></svg>复制载荷</button>
+          <button class="btn ghost sm"><svg class="ic"><use href="#i-copy"/></svg>复制请求头</button>
+          <span class="sp"></span>
+          <button class="btn primary sm"><svg class="ic"><use href="#i-refresh"/></svg>立即重试</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 07 对接指引 ================= -->
+  <div class="scene-block">
+    <div class="cap"><b>07</b><em>对接指引 · 事件目录 / 请求头 / 验签示例</em><span>宿主开发者照着这一页就能接：事件表、幂等键、请求头、原始字节验签片段、重试与 4xx 语义、常见「没收到」排查</span></div>
+    <div class="scene">
+      <aside class="side">
+        <div class="logo-row"><span class="logo-mark"></span><span class="logo-name">问渠</span><span class="fold"><svg class="ic"><use href="#i-fold"/></svg></span></div>
+        <div class="side-nav">
+          <div class="nav-item"><svg class="ic"><use href="#i-plus"/></svg>新建对话</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chat"/></svg>对话</div>
+          <div class="nav-item active"><svg class="ic"><use href="#i-bot"/></svg>智能体</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-bag"/></svg>市场</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-db"/></svg>知识库</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-file"/></svg>我的产物</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-chart"/></svg>使用统计</div>
+          <div class="nav-item"><svg class="ic"><use href="#i-settings"/></svg>个人设置</div>
+        </div>
+        <div class="side-foot"><span class="avatar">陈</span><span class="who">陈立</span><span class="sp"></span><button class="icon-btn"><svg class="ic"><use href="#i-moon"/></svg></button></div>
+      </aside>
+      <main class="main">
+        <div class="page-head">
+          <button class="page-back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <div>
+            <h1 class="page-title">对接指引</h1>
+            <div style="margin-top:4px"><span class="page-sub" style="padding-left:0;border-left:0">外部回调 · 合同审查助手</span></div>
+          </div>
+          <div class="head-r">
+            <span class="tenant-pill"><span class="dot"></span>北辰科技</span>
+            <button class="btn ghost sm"><svg class="ic"><use href="#i-back"/></svg>返回外部回调</button>
+          </div>
+        </div>
+        <div class="guide-wrap">
+          <nav class="guide-nav">
+            <div class="gnav-item active">事件目录</div>
+            <div class="gnav-item">请求头</div>
+            <div class="gnav-item">签名验证</div>
+            <div class="gnav-item">重试与失败</div>
+            <div class="gnav-item">常见问题</div>
+          </nav>
+          <div class="guide-main">
+            <div class="guide-card">
+              <h3>事件目录</h3>
+              <p>订阅里勾选的事件发生时，向你的回调地址 POST 一条 JSON；按最右列的幂等键去重，同一条事件不会重复产生业务记录。</p>
+              <table class="gtbl">
+                <colgroup><col style="width:90px"><col style="width:190px"><col><col style="width:150px"></colgroup>
+                <thead><tr><th>事件</th><th>事件代码</th><th>触发时机</th><th>幂等键</th></tr></thead>
+                <tbody>
+                  <tr><td>轮次结束</td><td class="code">agent.turn.finished</td><td class="desc">用户或 API Key 发起的一轮问答结束（含停止与失败）</td><td class="code">turnId / messageId</td></tr>
+                  <tr><td>运行结束</td><td class="code">run.finished</td><td class="desc">开放运行进入终态（完成 / 失败 / 停止）</td><td class="code">runId</td></tr>
+                  <tr><td>审批挂起</td><td class="code">approval.required</td><td class="desc">工具或操作需要人工确认，轮次挂起等待</td><td class="code">approvalId</td></tr>
+                  <tr><td>审批结果</td><td class="code">approval.resolved</td><td class="desc">审批被批准 / 拒绝 / 超时 / 撤销</td><td class="code">approvalId + 序号</td></tr>
+                  <tr><td>提问挂起</td><td class="code">askuser.required</td><td class="desc">智能体向用户提问、等待回答</td><td class="code">askId</td></tr>
+                  <tr><td>提问结果</td><td class="code">askuser.resolved</td><td class="desc">提问已回答或等待超时</td><td class="code">askId</td></tr>
+                  <tr><td>测试事件</td><td class="code">webhook.test</td><td class="desc">仅「发送测试」按钮触发，不参与重试与连续失败计数</td><td class="code">deliveryId</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="guide-grid">
+              <div class="guide-card">
+                <h3>请求头</h3>
+                <p>签名、事件与投递编号都在头里；每次重试的 Event-Id 与原始请求体保持不变。</p>
+                <table class="gtbl">
+                  <colgroup><col style="width:178px"><col></colgroup>
+                  <tbody>
+                    <tr><td class="code">X-Wenqu-Event</td><td class="desc">事件名，与载荷 event 同值</td></tr>
+                    <tr><td class="code">X-Wenqu-Event-Id</td><td class="desc">事件编号（跨重试不变，推荐用它幂等）</td></tr>
+                    <tr><td class="code">X-Wenqu-Delivery-Id</td><td class="desc">本次投递编号</td></tr>
+                    <tr><td class="code">X-Wenqu-Attempt</td><td class="desc">第几次尝试，从 1 起</td></tr>
+                    <tr><td class="code">X-Wenqu-Timestamp</td><td class="desc">签名时间戳（unix 秒），v2 签名</td></tr>
+                    <tr><td class="code">X-Wenqu-Signature</td><td class="desc"><span class="code">t=…,v1=…</span>（带时间戳防重放）</td></tr>
+                    <tr><td class="code">X-Wenqu-Turn-Id / Run-Id</td><td class="desc">按事件携带的业务幂等头</td></tr>
+                  </tbody>
+                </table>
+                <div class="callout"><svg class="ic"><use href="#i-warn"/></svg><span>验签必须对<b>原始请求体字节</b>计算；先解析 JSON 再重新序列化会导致签名不一致。</span></div>
+              </div>
+
+              <div class="guide-card">
+                <h3>签名验证（Node.js 示例）</h3>
+                <p>v2 签名：<span class="code" style="font-family:var(--mono);font-size:10.5px">HMAC-SHA256(secret, t + "." + rawBody)</span>；时间窗 ±300 秒。</p>
+                <div class="codebox" style="margin-top:9px;white-space:pre;font-size:10px;line-height:1.55"><span class="c">// raw = 请求体原始字节（不要先 JSON.parse 再 stringify）</span>
+<span class="k">const</span> parts = header.split(<span class="s">','</span>);
+<span class="k">const</span> t = parts[<span class="n">0</span>].slice(<span class="n">2</span>);
+<span class="k">const</span> sigs = parts.slice(<span class="n">1</span>).filter(x =&gt; x.startsWith(<span class="s">'v1='</span>))
+  .map(x =&gt; x.slice(<span class="n">3</span>));
+<span class="k">const</span> expect = crypto.createHmac(<span class="s">'sha256'</span>, secret)
+  .update(t + <span class="s">'.'</span> + raw).digest(<span class="s">'hex'</span>);
+<span class="k">const</span> fresh = Math.abs(Date.now() / <span class="n">1000</span> - Number(t)) &lt;= <span class="n">300</span>;
+<span class="k">const</span> ok = fresh &amp;&amp; sigs.some(v =&gt;
+  crypto.timingSafeEqual(Buffer.from(v), Buffer.from(expect)));
+<span class="c">// 轮换窗口内会有两个 v1，任一匹配即通过</span></div>
+                <div class="callout" style="background:var(--app-info-weak);border-color:var(--app-info-border);color:#35578f"><svg class="ic"><use href="#i-warn"/></svg><span>签名统一为带时间戳的 v2 配方；对原始请求体字节计算，时间窗 ±300 秒。</span></div>
+              </div>
+            </div>
+
+            <div class="guide-card" style="padding-bottom:11px">
+              <h3>重试与失败</h3>
+              <p>2xx 即送达；网络错误、超时（10 秒）、408/409/425/429/5xx 按 1 分钟 → 5 分钟 → 30 分钟 → 2 小时 → 6 小时退避重试（共 6 次尝试，含 ±10% 抖动）；其余 4xx 立即失败不重试。429 带 Retry-After 时按它等（上限 24 小时）。同一订阅连续 10 次失败自动暂停并通知智能体主人。</p>
+              <div class="parsebar"><span>最近 24 小时</span><span class="ratio"><i style="width:96%"></i><i class="bad" style="width:4%"></i></span><span>96% 送达 · 1 个订阅已暂停</span></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -572,3 +572,24 @@
   margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--app-border);
 }
 .ap-import-input { display: none; }
+
+/* ==================== 外部回调入口卡（高级设置） ==================== */
+.cb-entry { border: 1px solid var(--app-border); border-radius: 10px; background: var(--app-panel-2); padding: 11px 12px; }
+.cb-entry-top { display: flex; align-items: center; gap: 10px; }
+.cb-ic { width: 30px; height: 30px; border-radius: 8px; background: var(--app-accent-weak); color: var(--app-accent);
+  display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.cb-entry-lines { flex: 1; min-width: 0; }
+.cb-entry-name { font-size: 13px; font-weight: 500; color: var(--app-text); display: flex; align-items: center; gap: 6px; }
+.cb-entry-sub { margin-top: 2px; font-size: 11px; color: var(--app-text3); }
+.cb-entry-acts { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+.cb-entry-urls { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--app-border);
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.cb-url-chip { display: inline-flex; align-items: center; height: 23px; padding: 0 8px; border-radius: 6px;
+  background: var(--app-panel); border: 1px solid var(--app-border); font-size: 11px; color: var(--app-text2); }
+.cb-badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 999px;
+  font-size: 10.5px; white-space: nowrap; border: 1px solid transparent; }
+.cb-badge .cb-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.cb-badge.ok { background: var(--app-ok-weak); border-color: var(--app-ok-border); color: var(--app-ok-text); }
+.cb-badge.warn { background: var(--app-warn-weak); border-color: var(--app-warn-border); color: var(--app-warn-text); }
+.cb-badge.bad { background: var(--app-danger-weak); border-color: var(--app-danger-border); color: var(--app-danger-text); }
+.cb-badge.off { background: #f2f3f5; border-color: var(--app-border); color: var(--app-text3); }

@@ -149,7 +149,7 @@ export function useAgentDefaults(deps) {
     const n = (form.value.subAgentIds || []).length
     return n ? `${n} 个子智能体` : '不派遣'
   })
-  /** 高级设置的覆盖数（与右侧摘要同口径：记忆域/轮终回调历史上不计入差异数，维持不变） */
+  /** 高级设置的覆盖数（与右侧摘要同口径：记忆域历史上不计入差异数，维持不变） */
   const advOverriddenCount = computed(() => {
     let n = 0
     if (form.value.qpRerank !== 'inherit') n++

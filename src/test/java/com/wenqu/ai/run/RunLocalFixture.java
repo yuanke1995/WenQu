@@ -38,7 +38,8 @@ final class RunLocalFixture {
         QuotaPolicyResolver policyResolver = new QuotaPolicyResolver(
                 template.getMapper(QuotaPolicyMapper.class), quotaConfig(userQuota, apiKeyQuota, tenantQuota));
         this.quota = new QuotaCounterService(template.getMapper(QuotaCounterMapper.class), policyResolver);
-        this.states = new RunStateService(runMapper, eventStore, approvalMapper, quota);
+        this.states = new RunStateService(runMapper, eventStore, approvalMapper, quota,
+                org.mockito.Mockito.mock(com.wenqu.ai.service.webhook.AgentWebhookService.class));
         this.interactions = new RunInteractionService(runMapper, eventStore, commandStore, approvalMapper, quota);
     }
 

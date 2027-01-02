@@ -136,7 +136,7 @@ const EXPORT_KEYS = ['name', 'icon', 'description', 'systemPrompt', 'knowledgeBa
   'toolKnowledge', 'toolBuiltin', 'toolArtifact', 'toolWebsearch', 'toolHttp', 'httpTools',
   'toolWorkflow', 'workflowTools', 'toolMcp', 'mcps', 'toolSkill', 'skills',
   'goalEnabled', 'toolApprovalMode', 'permissionPreset', 'toolDeny', 'maxToolSteps', 'memoryMode',
-  'callbackUrl', 'queryParams', 'isSubagent', 'subAgentIds']
+  'queryParams', 'isSubagent', 'subAgentIds']
 const agentExportConfig = a => Object.fromEntries(EXPORT_KEYS.filter(k => a[k] !== undefined).map(k => [k, a[k]]))
 const downloadJson = (obj, filename) => downloadBlob(JSON.stringify(obj, null, 2), filename, 'application/json')
 const exportAgent = a => downloadJson({ wenquAgentExport: 1, exportedAt: new Date().toISOString(), config: agentExportConfig(a) },

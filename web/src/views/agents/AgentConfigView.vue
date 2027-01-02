@@ -172,7 +172,7 @@
                 </span>
               </div>
               <div v-if="form.isBuiltin === 1" class="ap-hint" style="margin-bottom:8px">
-                内置问渠的「指定」只列平台内置资源（平台 MCP、内置技能）；系统提示词、HTTP 工具、工作流工具与轮终回调随产品固定。
+                内置问渠的「指定」只列平台内置资源（平台 MCP、内置技能）；系统提示词、HTTP 工具、工作流工具与轮终回调已退役、改由「外部回调」独立管理。
               </div>
               <div class="ap-cap-list">
                 <template v-for="g in CAP_GROUPS" :key="g">
@@ -305,15 +305,34 @@
                   <div class="ap-hint">重排由知识库绑定的重排模型决定（选了才重排）；低延迟可在此强制关</div>
                 </div>
                 <div class="ap-adv-field ap-adv-full" data-fix="agentCallback">
-                  <label class="ap-field-label">轮终回调</label>
+                  <label class="ap-field-label">外部回调</label>
                   <template v-if="form.isBuiltin !== 1">
-                    <a-input v-model:value="form.callbackUrl" size="small" allow-clear autocomplete="off"
-                             placeholder="https://宿主系统.example.com/wenqu/callback（每轮结束 POST 结果）" />
-                    <a-input-password v-model:value="form.callbackSecret" size="small" class="ap-cb-secret" autocomplete="new-password"
-                                      :placeholder="form.callbackSecretSet ? '已配置（重新填写可更换，留空沿用）' : '签名密钥（可选，留空则不带签名头）'" />
-                    <div class="ap-hint">每轮结束 POST 签名结果；失败自动重试，内网地址会被拒绝</div>
+                    <div class="cb-entry">
+                      <div class="cb-entry-top">
+                        <span class="cb-ic"><api-outlined /></span>
+                        <div class="cb-entry-lines">
+                          <div class="cb-entry-name">外部回调
+                            <span class="cb-badge" :class="cbStatusClass">
+                              <i class="cb-dot" />{{ cbStatusText }}
+                            </span>
+                          </div>
+                          <div class="cb-entry-sub">{{ cbSummary }}</div>
+                        </div>
+                        <div class="cb-entry-acts">
+                          <button type="button" class="app-btn ghost small" @click="openCallbacks('test')">发送测试</button>
+                          <button type="button" class="app-btn small" @click="openCallbacks()">管理回调<right-outlined /></button>
+                        </div>
+                      </div>
+                      <div v-if="cbUrls.length" class="cb-entry-urls">
+                        <span v-for="u in cbUrls" :key="u" class="cb-url-chip">{{ u }}</span>
+                        <span v-if="cbPausedCount" class="cb-badge warn" style="margin-left:auto">
+                          <i class="cb-dot" />{{ cbPausedCount }} 个订阅已暂停
+                        </span>
+                      </div>
+                    </div>
+                    <div class="ap-hint">宿主系统在本智能体触发事件时收到签名通知；失败自动重试、连续失败自动暂停。<b>独立保存、即时生效</b>，不随本页「保存」提交。</div>
                   </template>
-                  <div v-else class="ap-hint" style="margin-top:4px">内置问渠不提供轮终回调。</div>
+                  <div v-else class="ap-hint" style="margin-top:4px">内置问渠不提供外部回调。</div>
                 </div>
                 <div v-if="agentDefaultsError" class="ap-pick-empty ap-adv-full">
                   系统默认值加载失败 —— 上面的「跟随系统」没点名当前值 ——
@@ -355,19 +374,27 @@
 // 智能体配置视图（整页）：从 AgentsPage.vue 抽出。
 // 表单对象与全部派生量经 provide('agentPageCtx') 交进来——本视图对 form 是双向绑定
 // （a-input / a-select / a-segmented 直接改字段），props 只读且会被代理成只读对象。
-import { inject } from 'vue'
+import { inject, ref, computed, watch } from 'vue'
 import {
   ArrowLeftOutlined, ApartmentOutlined, IdcardOutlined, DatabaseOutlined, ControlOutlined,
   StarOutlined, ExperimentOutlined, HistoryOutlined, AimOutlined, SettingOutlined, EditOutlined,
-  LockOutlined, PartitionOutlined
+  LockOutlined, PartitionOutlined, ApiOutlined, RightOutlined
 } from '@ant-design/icons-vue'
 import { MdEditor, MdPreview } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
+import { useRouter } from 'vue-router'
+import { listWebhookSubscriptions, getWebhookOverview } from '../../api'
 import AgentAvatar from '../../components/AgentAvatar.vue'
 import HttpToolsEditor from '../../components/agent/HttpToolsEditor.vue'
 import WorkflowToolsEditor from '../../components/agent/WorkflowToolsEditor.vue'
 
 const ctx = inject('agentPageCtx')
+const router = useRouter()
+const CB_EVENT_LABEL = {
+  'agent.turn.finished': '轮次结束', 'approval.required': '审批挂起',
+  'askuser.required': '提问挂起', 'run.finished': '运行结束',
+  'approval.resolved': '审批结果', 'askuser.resolved': '提问结果'
+}
 const {
   editing, editingId, editingPreset, form, saving, closeEdit, save, doSetDefault, openEvalTab, openVersions,
   canShowStar, identityLocked, modeChip, summaryScope, capsOverriddenCount, advOverriddenCount,
@@ -382,6 +409,52 @@ const {
   agentDefaultsError, loadAgentDefaults,
   summaryCapsList, summaryExecution, summaryDelegation, overrideCount, recentSavedText
 } = ctx
+// 外部回调入口卡：独立保存、即时生效；状态与最近送达从订阅概览实时读取
+const cbOverview = ref(null)
+const cbSubs = ref([])
+const cbStatusClass = computed(() => {
+  if (!cbSubs.value.length) return 'off'
+  if ((cbOverview.value?.pausedSubscriptions || 0) > 0) return 'warn'
+  return (cbOverview.value?.enabledSubscriptions || 0) > 0 ? 'ok' : 'off'
+})
+const cbStatusText = computed(() => {
+  if (!cbSubs.value.length) return '未配置'
+  const o = cbOverview.value
+  if ((o?.pausedSubscriptions || 0) > 0) return `已启用 · ${o.pausedSubscriptions} 个已暂停`
+  return (o?.enabledSubscriptions || 0) > 0
+    ? `已启用 · 最近送达 ${relCb(o?.lastSuccessAt)}` : '已关闭'
+})
+const cbSummary = computed(() => {
+  const n = cbOverview.value?.enabledSubscriptions || cbSubs.value.length
+  const evs = [...new Set(cbSubs.value.flatMap(s => s.events || []))]
+  const labels = evs.slice(0, 3).map(e => CB_EVENT_LABEL[e] || e).join('、')
+  return `${n} 个订阅${labels ? ' · 接收 ' + labels : ''}`
+})
+const cbUrls = computed(() => cbSubs.value.map(s => (s.url || '').replace(/^https?:\/\//, '')).slice(0, 3))
+const cbPausedCount = computed(() => cbOverview.value?.pausedSubscriptions || 0)
+const relCb = iso => {
+  if (!iso) return '尚未送达'
+  const diff = Math.max(0, Date.now() - new Date(iso).getTime())
+  if (diff < 60000) return '刚刚'
+  if (diff < 3600000) return `${Math.floor(diff / 60000)} 分钟前`
+  if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小时前`
+  return `${Math.floor(diff / 86400000)} 天前`
+}
+async function loadCbOverview () {
+  const id = editingId.value
+  if (!id || form.value.isBuiltin === 1) { cbSubs.value = []; cbOverview.value = null; return }
+  try {
+    const [rSubs, rOv] = await Promise.all([listWebhookSubscriptions(id), getWebhookOverview(id)])
+    if (rSubs?.success) cbSubs.value = rSubs.data || []
+    if (rOv?.success) cbOverview.value = rOv.data || null
+  } catch { /* 入口状态加载失败不阻塞配置页 */ }
+}
+function openCallbacks (mode) {
+  const id = editingId.value
+  if (!id) return
+  router.push({ path: `/agents/${id}/callbacks`, query: mode === 'test' ? { test: '1' } : {} })
+}
+watch(editingId, () => loadCbOverview(), { immediate: true })
 </script>
 
 <style scoped src="./AgentsPage.css"></style>

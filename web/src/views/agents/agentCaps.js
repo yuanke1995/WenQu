@@ -127,8 +127,6 @@ export const blankAgentForm = () => ({
   httpTools: [],
   toolWorkflow: '',  // 工作流工具集（数组，WorkflowToolsEditor 双向绑定；保存整包提交、后端归一校验）
   workflowTools: [],
-  // 轮终回调（v2 对外能力第二批）：URL 明文；密钥不回显（callbackSecretSet 只表「已配置」）
-  callbackUrl: '', callbackSecret: '', callbackSecretSet: false,
   memoryMode: '',  // ''=跟随用户级记忆 / '1'=专属 / '2'=叠加（对外能力第二批·agent 级记忆）
   // 目标模式（资源级二态）：1=开 0=关。平台级总闸已去掉，这一格是唯一判据。
   goalEnabled: 1,

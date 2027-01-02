@@ -308,14 +308,15 @@ null,
                 () -> false),
                 () -> cleanup.workflowService.tickSchedules());
 
-        // 智能体轮终 webhook 重试：扫描到期的 pending 投递行补发（固定 60s 间隔、共 4 次，
-        // 耗尽置 exhausted 并通知智能体主人）。每次出站先落行再发，进程死在投递中途也由这里补发
-        // ——至少一次语义的兜底半边（首发半边在 AgentWebhookService.deliver）。
-        registry.registerWork(new TaskDef("智能体回调重试", "扫描到期的轮终 webhook 投递行并按固定间隔补发，耗尽后通知归属人",
-                null,   // 内置节拍：不做成参数（重试次数与间隔在 AgentWebhookService.RETRY_MAX / RETRY_INTERVAL_MS）
-                () -> 60_000,
-                () -> false),
-                () -> ops.agentWebhookService.sweepRetry());
+        // 外部回调投递：抢占到期 outbox 行、多副本租约防重、退避重试与连续失败自动暂停。
+        registry.registerWork(new TaskDef("外部回调投递", "扫描到期投递行并按退避策略补发，连续失败自动暂停订阅",
+                null, () -> 10_000, () -> false),
+                () -> ops.webhookDeliveryWorker.sweep());
+
+        // 外部回调记录清理：成功保留 30 天、失败保留 90 天，按批次删除避免大事务。
+        registry.registerWork(new TaskDef("外部回调记录清理", "清理超过保留期的回调投递记录",
+                null, () -> 86_400_000L, () -> false),
+                () -> ops.webhookDeliveryWorker.cleanExpired());
 
         // 文档解析完成事件补投：outbox 持久化行到期未投递时由这里补发（进程中断/投递失败兜底）。
         registry.registerWork(new TaskDef("文档索引事件补投", "补投文档解析完成事件（kb.docIndexed）的到期 pending 行",
