@@ -137,7 +137,8 @@ public class MenuService {
      * 施加个人偏好到顶级 id 列表（原地重排 + 剔除）：
      * <ul>
      *   <li>hidden 中的 id 从 roots 移除；其直接子级上提为顶级（父被隐藏不应连带子级消失）；</li>
-     *   <li>order 中不在 roots 的 id 忽略（未授权 / 已隐藏 / 已删除），其余按 order 排、剩余补后；</li>
+     *   <li>order 中不在 roots 的 id 忽略（未授权 / 已隐藏 / 已删除），其余按 order 排；
+     *       偏好之后新增的菜单（order 里没有）按菜单表 sortOrder 插回相邻位置，不一律补尾；</li>
      *   <li>解析失败 → 不施加，走菜单表默认。</li>
      * </ul>
      */
@@ -153,7 +154,7 @@ public class MenuService {
         }
         if (pref == null){ return; }
         applyHidden(roots, byId, childrenOf, pref.hidden);
-        applyOrder(roots, pref.order);
+        applyOrder(roots, pref.order, byId);
     }
 
     /** 隐藏项从 roots 移除，并把合格的直接子级上提为顶级。 */
@@ -179,18 +180,39 @@ public class MenuService {
         }
     }
 
-    /** 按偏好 order 重排合法顶级项，其余保持原序补后。 */
-    private static void applyOrder(List<String> roots, List<String> order) {
+    /**
+     * 按偏好 order 重排合法顶级项；偏好里没有的新增菜单按 sortOrder 插回相邻位置。
+     * <p>补尾会让新功能入口掉到「系统设置」下面（如配额与限流），按表序插回才符合预期排序。
+     */
+    private static void applyOrder(List<String> roots, List<String> order, Map<String, Menu> byId) {
         if (order == null || order.isEmpty()){ return; }
         List<String> reordered = new ArrayList<>();
         for (String id : order) {
             if (id != null && roots.contains(id) && !reordered.contains(id)){ reordered.add(id); }
         }
         for (String id : roots) {
-            if (!reordered.contains(id)){ reordered.add(id); }
+            if (reordered.contains(id)){ continue; }
+            reordered.add(insertionIndex(reordered, byId, sortOrderOf(byId.get(id))), id);
         }
         roots.clear();
         roots.addAll(reordered);
+    }
+
+    /** 新菜单的插入位置：紧跟最后一个 sortOrder 不大于它的项；都更大则排最前，都更小则排最后。 */
+    private static int insertionIndex(List<String> ordered, Map<String, Menu> byId, int sort) {
+        int lastLE = -1;
+        int firstGT = -1;
+        for (int i = 0; i < ordered.size(); i++) {
+            int s = sortOrderOf(byId.get(ordered.get(i)));
+            if (s <= sort){ lastLE = i; }
+            else if (firstGT < 0){ firstGT = i; }
+        }
+        if (lastLE >= 0){ return lastLE + 1; }
+        return firstGT >= 0 ? firstGT : ordered.size();
+    }
+
+    private static int sortOrderOf(Menu menu) {
+        return menu == null || menu.getSortOrder() == null ? 0 : menu.getSortOrder();
     }
 
     /** 个人侧栏偏好载荷：{@code {"order":[id…],"hidden":[id…]}} */
