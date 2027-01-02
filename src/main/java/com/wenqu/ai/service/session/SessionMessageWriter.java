@@ -211,6 +211,7 @@ public class SessionMessageWriter {
         msg.setAgentName(w.getAgentName());
         msg.setMentions(w.getMentions());         // @ 引用（轮级注入 → 消息级常驻标注，刷新/历史回显保留）
         msg.setHistoryRefs(w.getHistoryRefs());   // # 历史引用（同上）
+        msg.setSkills(w.getSkills());             // $ 点名技能（同上，刷新/重新生成/编辑重发不丢）
         msg.setPlan(w.getPlan());                 // 计划批准卡（刷新/历史按轮重建执行计划卡）
         // 此前它们是 append 之后的四条独立 UPDATE，「落库行=done 帧」靠调用顺序兜着——
         // 补写漏一条或读在写前，刷新读到的就是与当场不同的另一份账

@@ -164,6 +164,7 @@ public class SessionHistoryReader {
         putJsonArray(map, "attachments", m.getAttachments(), Map.class); // 附件标签
         putJsonArray(map, "mentions", m.getMentions(), Map.class); // @ 引用
         putJsonArray(map, "historyRefs", m.getHistoryRefs(), Map.class); // # 历史引用
+        putJsonArray(map, "skills", m.getSkills(), String.class); // $ 点名技能
     }
 
     /** 产物卡片：老清单缺 preview 字段，按 ext/文件名补齐预览判据（服务端统一口径）。 */

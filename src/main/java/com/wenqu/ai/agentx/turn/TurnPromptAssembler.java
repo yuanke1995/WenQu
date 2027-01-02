@@ -95,6 +95,12 @@ public final class TurnPromptAssembler {
         return com.alibaba.fastjson2.JSON.toJSONString(historyRefs);
     }
 
+    /** 本轮点名技能列表落库（用户消息常驻标注）：空为 null，非空序列化为 JSON 数组。 */
+    public static String skillsJson(List<String> skills) {
+        if (skills == null || skills.isEmpty()){ return null; }
+        return com.alibaba.fastjson2.JSON.toJSONString(skills);
+    }
+
     /**
      * 本轮「指定技能」的正文注入。
      * <p>框架每轮会把全部可见技能的名称+描述注入系统提示，正文由模型按需取；用户在输入框点名

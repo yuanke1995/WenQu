@@ -32,7 +32,9 @@ function preview (i) {
 </script>
 
 <template>
-  <div v-if="(images && images.length) || (attachments && attachments.length)" class="ub-media">
+  <!-- meta 插槽（@ / # / 技能常驻标注）与附件同为「提问随行材料」：没有图片/附件时也必须渲染，
+       否则纯文字提问刷新后引用标注整块消失（原先整块被 media 的 v-if 一起挡在门外） -->
+  <div v-if="(images && images.length) || (attachments && attachments.length) || $slots.meta" class="ub-media">
     <div v-if="images && images.length" class="msg-imgs">
       <!-- loading=lazy：缩略图是定尺 88×88（不会因延迟加载撑开布局），一屏几十张上传图时
            只取滚到跟前的那几张，其余交给浏览器按需拉 -->

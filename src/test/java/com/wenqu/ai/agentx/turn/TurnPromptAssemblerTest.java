@@ -22,6 +22,9 @@ class TurnPromptAssemblerTest {
         assertThat(TurnPromptAssembler.mentionsJson(List.of())).isNull();
         assertThat(TurnPromptAssembler.historyRefsJson(null)).isNull();
         assertThat(TurnPromptAssembler.historyRefsJson(List.of())).isNull();
+        assertThat(TurnPromptAssembler.skillsJson(null)).isNull();
+        assertThat(TurnPromptAssembler.skillsJson(List.of())).isNull();
+        assertThat(TurnPromptAssembler.skillsJson(List.of("translate", "画图"))).isEqualTo("[\"translate\",\"画图\"]");
 
         ChatRequest.Mention m = new ChatRequest.Mention();
         m.setType("doc");

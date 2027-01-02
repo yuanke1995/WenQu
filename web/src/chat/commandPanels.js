@@ -87,7 +87,7 @@ export const addFootHintOf = (tab, edit, mentionTab) => {
   if (tab === 'root') {
     const nav = '↑↓ 选择 · Enter 进入 · Tab 进/退层 · Esc 关闭'
     return nav + (edit ? '\u3000|\u3000文件图片也可以直接粘贴进来'
-      : '\u3000|\u3000输入框可直接敲 @ 引用、# 历史、/ 命令；文件也可直接拖进来')
+      : '\u3000|\u3000输入框可直接敲 @ 引用、# 历史、/ 命令、$ 技能；文件也可直接拖进来')
   }
   const nav = '↑↓ 选择 · Enter 确认 · Tab 返回 · Esc 关闭'
   const scope = edit ? '这一问' : '本轮'

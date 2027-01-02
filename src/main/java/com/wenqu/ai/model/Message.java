@@ -140,6 +140,12 @@ public class Message {
     private String historyRefs;
 
     /**
+     * $ 点名技能（用户从输入框点名的本轮技能名）：用户消息常驻标注，刷新/历史回显均保留。
+     * JSON 数组字符串：["技能名"]。随用户消息落库，保证刷新后技能标注仍在、重新生成/编辑重发不丢技能。
+     */
+    private String skills;
+
+    /**
      * 计划批准卡 (JSON: {plan,status})：计划模式（人在回路）本轮的执行计划与裁决结果随助手消息落库，
      * 刷新/历史回显按轮重建气泡里的计划卡（否则刷新即丢、只留得住最新一张待确认）。
      * status=approved（plan 为可能被用户编辑过的批准稿）/ rejected（plan 为模型原稿）；NULL=本轮未走计划模式。

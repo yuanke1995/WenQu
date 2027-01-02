@@ -25,7 +25,7 @@ test('字段归一：角色/时间/引用/附件凭据/失败卡', () => {
   const list = buildHistoryList([{
     role: 'assistant', content: 'a', messageId: 'm1', createTime: '2026-01-01T00:00:00Z',
     attachments: [{ name: 'f', mime: 'text/plain', fileId: 'f1' }, { name: 'nofile' }],
-    mentions: [{ id: 'k' }], historyRefs: [{ messageId: 'h' }], failMsg: '出错了',
+    mentions: [{ id: 'k' }], historyRefs: [{ messageId: 'h' }], skills: ['translate'], failMsg: '出错了',
     tokens: { context: 10 }, agentId: 'ag', agentName: '助手', model: 'v/m',
     variantCount: 2, variantIndex: 1, blocks: { b: 1 }
   }], 's1', deps())
@@ -36,6 +36,7 @@ test('字段归一：角色/时间/引用/附件凭据/失败卡', () => {
   assert.deepEqual(m.attachData, [{ name: 'f', mime: 'text/plain', fileId: 'f1' }])
   assert.deepEqual(m.mentions, [{ id: 'k' }])
   assert.deepEqual(m.historyRefs, [{ messageId: 'h' }])
+  assert.deepEqual(m.skills, ['translate'])
   assert.deepEqual(m.errorCard, { message: '出错了', kind: 'spoken', at: m.time })
   assert.equal(m.agentId, 'ag')
   assert.equal(m.model, 'v/m')

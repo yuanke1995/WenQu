@@ -68,6 +68,8 @@ const buildHistoryMessage = (m, sid, planCardFromRecord) => ({
   mentions: arrOrEmpty(m.mentions),
   // # 历史引用（同上）
   historyRefs: arrOrEmpty(m.historyRefs),
+  // $ 点名技能（同上）：刷新后气泡仍挂技能标注，重新生成/编辑重发不丢点名
+  skills: arrOrEmpty(m.skills),
   // 本轮终止原因（叫停且该轮没产出回答时记在用户提问上）：刷新后据此在问题下补一行说明
   endReason: valueOrEmpty(m.endReason),
   // 本轮失败原因（挂在回答上，什么都没产出时挂在那一问上）：随消息落库，刷新后仍读得出

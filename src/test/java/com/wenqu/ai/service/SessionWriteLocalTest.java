@@ -111,7 +111,8 @@ class SessionWriteLocalTest {
         template.getMapper(SessionMapper.class).insert(seed);
 
         String userMsgId = service.appendMessage(MessageWrite.builder()
-                .sessionId("s1").role("user").content("你好，介绍一下").turnId("t1").build());
+                .sessionId("s1").role("user").content("你好，介绍一下")
+                .skills("[\"translate\"]").turnId("t1").build());
         String assistantMsgId = service.appendMessage(MessageWrite.builder()
                 .sessionId("s1").role("assistant").content("这是回答").turnId("t1").build());
 
@@ -122,10 +123,12 @@ class SessionWriteLocalTest {
         try (Connection c = DriverManager.getConnection(dbUrl, USER, PASSWORD);
              Statement st = c.createStatement()) {
             try (ResultSet rs = st.executeQuery(
-                    "select role, content, sequence from c_ai_message where session_id='s1' order by sequence")) {
+                    "select role, content, sequence, skills from c_ai_message "
+                            + "where session_id='s1' order by sequence")) {
                 assertThat(rs.next()).isTrue();
                 assertThat(rs.getString("role")).isEqualTo("user");
                 assertThat(rs.getString("content")).isEqualTo("你好，介绍一下");
+                assertThat(rs.getString("skills")).isEqualTo("[\"translate\"]");
                 assertThat(rs.getInt("sequence")).isEqualTo(1);
                 assertThat(rs.next()).isTrue();
                 assertThat(rs.getString("role")).isEqualTo("assistant");

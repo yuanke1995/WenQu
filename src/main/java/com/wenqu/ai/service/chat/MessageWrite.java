@@ -34,6 +34,7 @@ public final class MessageWrite {
     final String related;
     final String mentions;
     final String historyRefs;
+    final String skills;
     final String plan;
     final String turnId;
     /** 显示块投影（JSON: {v,turnId,blocks:[...]})；与 content/timeline 同一次写入落库 */

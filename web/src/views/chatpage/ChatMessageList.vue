@@ -66,6 +66,14 @@
                   <span class="msg-file-name">{{ mm.name || mm.id }}</span>
                 </span>
               </div>
+              <!-- $ 点名技能（本轮显式点名的技能）：消息级常驻标注，刷新/历史回显均保留 -->
+              <div v-if="m.role === 'user' && m.skills && m.skills.length" class="msg-files">
+                <span v-for="(sk, ski) in m.skills" :key="ski" class="msg-file"
+                      title="点名的技能（本轮正文已注入）">
+                  <thunderbolt-outlined class="msg-file-ic" />
+                  <span class="msg-file-name">{{ sk }}</span>
+                </span>
+              </div>
               <!-- # 历史问答引用（本轮显式挑选的会话历史）：消息级常驻标注，刷新/历史回显均保留 -->
               <div v-if="m.role === 'user' && m.historyRefs && m.historyRefs.length" class="msg-files">
                 <span v-for="(hr, hi) in m.historyRefs" :key="hi" class="msg-file"

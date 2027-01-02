@@ -71,6 +71,7 @@ public class ChatRejectionRecorder {
                 .attachments(request.getAttachments())
                 .mentions(request.getMentions())
                 .historyRefs(request.getHistoryRefs())
+                .skills(request.getSkills())
                 .regenerate(request.isRegenerate())
                 .build(), sessionId, tid);
         sessionEventService.append(sessionId, userId, tid, "error", message);
@@ -89,6 +90,7 @@ public class ChatRejectionRecorder {
             List<String> urls = userImageService.processDisplay(cmd.getUserImages()).stream()
                     .map(UserImageService.UserImage::url).toList();
             List<ChatRequest.HistoryRef> historyRefs = cmd.getHistoryRefs();
+            List<String> skills = cmd.getSkills();
             sessionService.appendMessage(MessageWrite.builder()
                     .sessionId(sessionId)
                     .role("user")
@@ -99,6 +101,7 @@ public class ChatRejectionRecorder {
                             ? null : JSON.toJSONString(cmd.getMentions()))
                     .historyRefs(historyRefs == null || historyRefs.isEmpty()
                             ? null : JSON.toJSONString(historyRefs))
+                    .skills(skills == null || skills.isEmpty() ? null : JSON.toJSONString(skills))
                     .turnId(turnId)
                     .build());
         } catch (Exception e) {

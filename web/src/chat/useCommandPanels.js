@@ -1,5 +1,5 @@
 // @ts-check
-// 候选面板（/ 命令、# 历史引用、「+」面板）的状态、判据与动作出口。
+// 候选面板（/ 命令、# 历史引用、$ 技能、「+」面板）的状态、判据与动作出口。
 // 纯判据在 commandPanels.js；引擎值、随行材料、会话动作、DOM 全局一律经 ctx 注入。
 // 输入框是唯一输入源：面板只做展示 + 键盘导航，筛选词由 syncPanelQuery 从正文实时取，
 // 确认后用 stripTriggerToken 摘掉「触发字符 + 筛选词」这段，焦点全程留在编辑区。
@@ -248,10 +248,11 @@ const createAddPanelActions = ({
     addHi.value = 0
     tick(scrollPanelHiIntoView)
   }
-  /** 引用资料行确认。敲 @ 进来的，确认后摘触发片段、收面板、焦点回输入框；
+  /** 引用资料行确认。敲 @ / $ 进来的，确认后摘触发片段、收面板、焦点回输入框；
    *  点「+」进来的，勾选后留在面板里继续挑——引用与技能都可多选。 */
   const confirmRefRow = (type, item) => {
-    const byTrigger = panelTriggerPos.value >= 0 && panelTriggerCh.value === '@'
+    const byTrigger = panelTriggerPos.value >= 0
+      && (panelTriggerCh.value === '@' || panelTriggerCh.value === '$')
     if (byTrigger) { stripTriggerToken(); closeAllPanels() }
     if (type === 'skill') toggleAddSkill(item.name)
     else toggleAddMention(type, item)
@@ -370,6 +371,26 @@ const createPanelKeyActions = ({
   }
 
   return { confirmPanelHi, onPanelNavKeydown }
+}
+
+// ==================== $ 技能面板（复用「+」面板的引用页，直接落在「技能」子页签） ====================
+/** 敲 $ 唤起「+」面板并停在「技能」子页签；只能逐个关其它面板，避免抹掉触发位置。
+ *  筛选词仍从正文「$ 到光标」实时取，确认后与 @ 同一路摘触发片段、收面板。 */
+const createSkillPanelActions = ({ ctx, slashOpen, histOpen, addOpen, addTarget, addTab, addHi,
+  addFromRoot, ensureRefCandidates }) => {
+  const openSkillPanel = () => {
+    slashOpen.value = false
+    histOpen.value = false
+    addOpen.value = true
+    addTarget.value = 'main'
+    addTab.value = 'ref'
+    addHi.value = 0
+    addFromRoot.value = false
+    ctx.mentionTab.value = 'skill'
+    ctx.mentionQuery.value = ''
+    ensureRefCandidates()
+  }
+  return { openSkillPanel }
 }
 
 export const useCommandPanels = (ctx = {}) => {
@@ -522,6 +543,10 @@ export const useCommandPanels = (ctx = {}) => {
     focusPanelOwner, confirmAddHi, addHi
   })
 
+  const { openSkillPanel } = createSkillPanelActions({
+    ctx, slashOpen, histOpen, addOpen, addTarget, addTab, addHi, addFromRoot, ensureRefCandidates
+  })
+
   return {
     // 共用键盘导航通道
     panelTriggerPos, panelTriggerCh, panelAnyOpen, closeAllPanels, panelListSize,
@@ -543,6 +568,6 @@ export const useCommandPanels = (ctx = {}) => {
     addSearchable, addQuery, addSearchHint, addFootHint, addSkillList, addCmdList,
     addRefList, addListSize, closeAddPanel, ensureRefCandidates, focusAddSearch,
     addFromRoot, backToRoot, switchAddTab, switchRefTab, confirmRefRow, confirmAddHi,
-    openAddPanel, toggleAddPanel, toggleEditAddPanel, runCmdFromAddPanel
+    openAddPanel, toggleAddPanel, toggleEditAddPanel, runCmdFromAddPanel, openSkillPanel
   }
 }

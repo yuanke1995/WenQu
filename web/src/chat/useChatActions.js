@@ -144,7 +144,7 @@ const createPanelKeyHandlers = (ctx, sendNow) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault(); sendNow(); return
     }
-    if (e.key === '@' || e.key === '#' || e.key === '/') {
+    if (e.key === '@' || e.key === '#' || e.key === '/' || e.key === '$') {
       const pos = ctx.composerCaret()
       const before = ctx.text().slice(0, pos)
       const ch = panelTriggerChar(e, before)
@@ -152,6 +152,7 @@ const createPanelKeyHandlers = (ctx, sendNow) => {
         ctx.setPanelTrigger(pos, ch)
         if (ch === '@') ctx.openMentionPanel()
         else if (ch === '#') ctx.openHistPanel()
+        else if (ch === '$') ctx.openSkillPanel()
         else ctx.openSlashPanel()
       }
     }

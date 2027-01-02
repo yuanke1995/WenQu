@@ -29,7 +29,7 @@ const NAMES = [
   'addSearchable', 'addQuery', 'addSearchHint', 'addFootHint', 'addSkillList', 'addCmdList',
   'addRefList', 'addListSize', 'closeAddPanel', 'ensureRefCandidates', 'focusAddSearch',
   'addFromRoot', 'backToRoot', 'switchAddTab', 'switchRefTab', 'confirmRefRow', 'confirmAddHi',
-  'openAddPanel', 'toggleAddPanel', 'toggleEditAddPanel', 'runCmdFromAddPanel'
+  'openAddPanel', 'toggleAddPanel', 'toggleEditAddPanel', 'runCmdFromAddPanel', 'openSkillPanel'
 ]
 
 const makeCtx = (over = {}) => {
@@ -212,6 +212,7 @@ test('提示文案与列表投影', () => {
   assert.equal(P.addSearchHintOf('ref'), '搜索知识库、文档、智能体或技能')
   assert.equal(P.addSearchHintOf('root'), '')
   assert.match(P.addFootHintOf('root', false, 'kb'), /↑↓ 选择/)
+  assert.match(P.addFootHintOf('root', false, 'kb'), /\$ 技能/)
   assert.match(P.addFootHintOf('root', true, 'kb'), /粘贴/)
   assert.match(P.addFootHintOf('ref', false, 'skill'), /下一轮自动取消/)
   assert.match(P.addFootHintOf('ref', true, 'skill'), /一次最多 3 个/)
@@ -561,6 +562,37 @@ test('引用行确认：@ 触发的摘片段/收面板/回输入框，点 + 的�
   assert.equal(p.addOpen.value, true)
   assert.equal(calls.focusInput, 1)
   assert.ok(calls.runs.some(r => Array.isArray(r) && r[0] === 'skill'))
+
+  p.panelTriggerPos.value = 0
+  p.panelTriggerCh.value = '$'
+  p.addOpen.value = true
+  p.addTab.value = 'ref'
+  p.confirmRefRow('skill', { name: 's2' })
+  assert.equal(p.addOpen.value, false)
+  assert.equal(p.panelTriggerPos.value, -1)
+  assert.equal(calls.focusInput, 2)
+})
+
+test('openSkillPanel：直落引用页技能子页签，保留触发位置并拉候选', () => {
+  const { ctx, refs, calls } = makeCtx()
+  const p = useCommandPanels(ctx)
+  refs.mentionTab.value = 'kb'
+  p.slashOpen.value = true
+  p.histOpen.value = true
+  p.panelTriggerPos.value = 2
+  p.panelTriggerCh.value = '$'
+  p.openSkillPanel()
+  assert.equal(p.slashOpen.value, false)
+  assert.equal(p.histOpen.value, false)
+  assert.equal(p.addOpen.value, true)
+  assert.equal(p.addTab.value, 'ref')
+  assert.equal(refs.mentionTab.value, 'skill')
+  assert.equal(p.addTarget.value, 'main')
+  assert.equal(p.addHi.value, 0)
+  assert.equal(p.addFromRoot.value, false)
+  assert.equal(p.panelTriggerPos.value, 2)
+  assert.equal(p.panelTriggerCh.value, '$')
+  assert.ok(calls.loads.includes('skills'))
 })
 
 test('面板键盘：↑↓/Esc/Tab/Enter 分派并 preventDefault，空候选 Enter 放行', () => {

@@ -40,6 +40,7 @@ public class AgentxTurnSupport {
                 .attachments(attachments.metasJson(cmd.getAttachments(), cmd.uploadOwnerUid()))
                 .mentions(TurnPromptAssembler.mentionsJson(cmd.getMentions()))
                 .historyRefs(TurnPromptAssembler.historyRefsJson(cmd.getHistoryRefs()))
+                .skills(TurnPromptAssembler.skillsJson(cmd.getSkills()))
                 .turnId(turnId)
                 .build());
         if (messageId != null && cmd.getEditVariantGroup() != null && !cmd.getEditVariantGroup().isBlank()) {

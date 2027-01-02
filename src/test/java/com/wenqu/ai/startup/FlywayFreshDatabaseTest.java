@@ -92,6 +92,8 @@ class FlywayFreshDatabaseTest {
                 .as("V17 回调订阅表")
                 .contains("tenant_id", "agent_id", "url", "secret", "secret_prev", "events",
                         "filters", "status", "consecutive_failures");
+        // V18：$ 点名技能随用户消息落库（刷新/历史回显与重新生成/编辑重发不丢）
+        assertThat(columns("c_ai_message")).as("V18 已加点名技能列").contains("skills");
         // V4：插话待发队列。tenant_id 缺了会被多租户拦截器在运行期打成 Unknown column，必须一起钉住
         assertThat(columns("c_ai_steer_item"))
                 .as("V4 已建插话待发队列（含多租户列与收据列）、V5 已加附件列")

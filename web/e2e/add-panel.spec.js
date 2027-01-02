@@ -33,7 +33,10 @@ const ROUTES = [
   { match: (m, p) => p.endsWith('/workspace'), reply: () => json(null) },
   { match: (m, p) => p.endsWith('/procs'), reply: () => json([]) },
   { match: (m, p) => p === '/agent/available' || p === '/agent/consultable', reply: () => json([]) },
-  { match: (m, p) => p.startsWith('/skill/available'), reply: () => json([]) },
+  { match: (m, p) => p.startsWith('/skill/available'), reply: () => json([
+    { name: 'translate', description: 'translate text to English', selectable: true },
+    { name: 'sketch', description: 'draw a diagram', selectable: true }
+  ]) },
   { match: (m, p) => p === '/kb/list', reply: () => json([]) },
   { match: (m, p) => p === '/document/list', reply: () => json([]) },
   { match: (m, p) => p === '/config/public', reply: () => json({ ui: {} }) },
@@ -125,6 +128,57 @@ test('就地编辑卡「+」面板三行点击均有反应', async ({ page }) =>
   const chooser = page.waitForEvent('filechooser', { timeout: 3000 }).catch(() => null)
   await panel.getByText('上传文件', { exact: true }).click()
   expect(await chooser, '编辑卡点「上传文件」没有弹出文件选择器').not.toBeNull()
+
+  expect(errors, `页面运行期异常：${errors.join(' | ')}`).toEqual([])
+})
+
+test('输入框敲 $ 直接弹出技能选择并选中', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await openChat(page)
+
+  const editor = page.locator('.composer-edit')
+  await editor.click()
+  await editor.press('$')
+  const panel = page.locator('.mention-panel')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('.add-title')).toHaveText('引用资料')
+  await expect(panel.locator('.mention-tab.on')).toContainText('技能')
+  await expect(panel.locator('.mention-item')).toContainText(['translate'])
+
+  await editor.type('transl')
+  await expect(panel.locator('.mention-item')).toHaveCount(1)
+  await expect(panel.locator('.mention-item.hi')).toContainText('translate')
+
+  await editor.press('Enter')
+  await expect(panel).toBeHidden()
+  await expect(page.locator('.composer-edit .cchip')).toContainText('translate')
+  // 触发片段「$transl」被摘干净：剩下的文本节点只该是空（chip 自身文字不计入正文）
+  const raw = await editor.evaluate(el => Array.from(el.childNodes)
+    .filter(n => n.nodeType === 3).map(n => n.nodeValue).join(''))
+  expect(raw).toBe('')
+
+  // 点名技能随本轮请求发给后端（skills 字段），否则只是界面上的装饰
+  const bodies = []
+  page.on('request', req => {
+    if (req.method() === 'POST' && req.url().endsWith('/proxy/api/ai/chat')) bodies.push(req.postDataJSON())
+  })
+  await editor.type('请按技能作答')
+  await editor.press('Enter')
+  await expect(page.getByText(ANSWER, { exact: false }).first()).toBeVisible()
+  expect(bodies.length).toBe(1)
+  expect(bodies[0].skills).toEqual(['translate'])
+  expect(bodies[0].question).toBe('请按技能作答')
+
+  // 刷新后聊天区仍挂技能标注（历史接口 skills 字段回显），编辑卡也能把它带回
+  await page.route('**/proxy/api/ai/session/probe-session', route => route.fulfill(json([
+    { role: 'user', content: '请按技能作答', messageId: 'm-user-skill', skills: ['translate'], time: '2026-11-26 20:00:00' },
+    { role: 'ai', content: ANSWER, messageId: 'm-ai', turnId: 't-1', model: MODEL_REF },
+  ])))
+  await page.reload()
+  await expect(page.locator('.msg-files .msg-file').filter({ hasText: 'translate' })).toBeVisible()
+  await page.locator('.msg-edit-row').getByRole('img', { name: 'edit' }).click()
+  await expect(page.locator('.msg-inline-edit .skill-chip')).toContainText('translate')
 
   expect(errors, `页面运行期异常：${errors.join(' | ')}`).toEqual([])
 })

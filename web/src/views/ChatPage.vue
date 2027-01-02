@@ -529,7 +529,7 @@ const {
   addListSize, closeAddPanel, ensureRefCandidates, focusAddSearch,
   addFromRoot, backToRoot, switchAddTab, switchRefTab,
   confirmRefRow, confirmAddHi, openAddPanel, toggleAddPanel,
-  toggleEditAddPanel, runCmdFromAddPanel
+  toggleEditAddPanel, runCmdFromAddPanel, openSkillPanel
 } = (page.panels = useCommandPanels({
     ...g,
     composerRef, editingRef,
@@ -639,7 +639,7 @@ const {
     box: page.chrome.box,
     focusInput: page.chrome.focusInput,
     openEvents: page.chrome.openEvents,
-    openMentionPanel: page.chrome.openMentionPanel,
+    openMentionPanel: page.chrome.openMentionPanel, openSkillPanel: page.panels.openSkillPanel,
     hitsOverlay: page.chrome.hitsOverlay,
     closeAddPanel: page.panels.closeAddPanel,
     closeAllPanels: page.panels.closeAllPanels,

@@ -94,6 +94,7 @@ const makeCtx = (over = {}) => {
     confirmAddHi: v => log.push(['confirmAddHi', v]),
     backToRoot: () => log.push(['backToRoot']),
     openMentionPanel: () => log.push(['openMentionPanel']),
+    openSkillPanel: () => log.push(['openSkillPanel']),
     openHistPanel: () => log.push(['openHistPanel']),
     openSlashPanel: () => log.push(['openSlashPanel']),
     composerCaret: () => (text || '').length,
@@ -238,6 +239,9 @@ test('纯判据：面板导航意图与触发字符', () => {
   assert.equal(pure.panelTriggerChar({ key: '@' }, ''), '@')
   assert.equal(pure.panelTriggerChar({ key: '#' }, 'abc '), '#')
   assert.equal(pure.panelTriggerChar({ key: '/' }, '前缀（'), '/')
+  assert.equal(pure.panelTriggerChar({ key: '$' }, ''), '$')
+  assert.equal(pure.panelTriggerChar({ key: '$' }, '帮我 '), '$')
+  assert.equal(pure.panelTriggerChar({ key: '$' }, 'abc'), null)
   assert.equal(pure.panelTriggerChar({ key: '@' }, 'abc'), null)
   assert.equal(pure.panelTriggerChar({ key: '@', ctrlKey: true }, ''), null)
   assert.equal(pure.panelTriggerChar({ key: 'a' }, ''), null)
@@ -530,6 +534,12 @@ test('composable：面板导航与输入框键盘意图', () => {
   c2.log.length = 0
   a2.onInputKeydown(ev({ key: '/' }))
   assert.ok(c2.log.some(x => x[0] === 'openSlashPanel'))
+
+  c2.setText('')
+  c2.log.length = 0
+  a2.onInputKeydown(ev({ key: '$' }))
+  assert.ok(c2.log.some(x => x[0] === 'panelTrigger' && x[2] === '$'))
+  assert.ok(c2.log.some(x => x[0] === 'openSkillPanel'))
 })
 
 test('composable：注入 onPanelNavKeydown 时 onInputKeydown 走唯一实现', () => {

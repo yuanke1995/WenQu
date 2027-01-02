@@ -129,9 +129,9 @@ export const panelNavIntent = (e, { addOpen, addTab, addFromRoot, addHi }) => {
   return null
 }
 
-/** 「@ / # /」唤起面板：触发位置限行首或空白/开括号后，避免邮箱与 URL 误开。 */
+/** 「@ / # / / $」唤起面板：触发位置限行首或空白/开括号后，避免邮箱与 URL 误开。 */
 export const panelTriggerChar = (e, before) => {
-  if (e.key !== '@' && e.key !== '#' && e.key !== '/') return null
+  if (e.key !== '@' && e.key !== '#' && e.key !== '/' && e.key !== '$') return null
   if (e.ctrlKey || e.metaKey || e.altKey) return null
   if (before && !/[\s（(【[]$/.test(before)) return null
   return e.key
