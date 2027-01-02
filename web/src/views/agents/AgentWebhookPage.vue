@@ -236,7 +236,7 @@ const eventLabel = ev => EVENT_META[ev]?.label || ev
 const statusLabel = st => DELIVERY_STATUS[st]?.label || st
 const toneOf = st => DELIVERY_STATUS[st]?.tone || SUB_STATUS[st]?.tone || 'gray'
 const prettyUrl = u => (u || '').replace(/^https?:\/\//, '')
-const goBack = () => router.push({ path: '/agents', query: { tab: 'agents', agentId: agentId.value, config: 1 } })
+const goBack = () => router.push({ path: '/agents', query: { tab: 'agents', agentId: agentId.value, edit: 1 } })
 const viewDeliveries = subId => {
   if (subId) filterSub.value = subId
   view.value = 'deliveries'

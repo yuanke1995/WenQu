@@ -120,6 +120,18 @@ test('外部回调整页：订阅列表、编辑抽屉、发送测试、记录�
   expect(pageErrors, `页面运行期异常：${pageErrors.join(' | ')}`).toEqual([])
 })
 
+test('外部回调整页返回键回到该智能体配置页', async ({ page }) => {
+  const me = page.waitForResponse(r => r.url().endsWith('/auth/me'))
+  await page.goto('/agents/agt-cb-smoke/callbacks')
+  await me
+  await expect(page.getByRole('heading', { name: '外部回调' })).toBeVisible()
+  await page.getByTitle('返回智能体配置').click()
+  // 不能再借道 config=1 的通知深链被弹回回调页；应停在配置视图并展示外部回调入口卡
+  await expect(page.locator('.ap-edit-head')).toBeVisible()
+  await expect(page.getByText('独立保存、即时生效', { exact: false })).toBeVisible()
+  await expect(page).not.toHaveURL(/\/callbacks/)
+})
+
 test('智能体配置页：外部回调入口卡替代旧输入框', async ({ page }) => {
   const me = page.waitForResponse(r => r.url().endsWith('/auth/me'))
   await page.goto('/agents?tab=agents')

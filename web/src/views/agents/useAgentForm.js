@@ -15,6 +15,7 @@ import {
   agentEvalGateCheck, agentEvalStartRun
 } from '../../api'
 import { isDefault, isDisabledAgent, isBuiltin, isPreset, splitList, triStr } from '../../agents/agentBasics'
+import { locateField } from '../../utils/fieldLocate'
 import { CAPS, blankAgentForm } from './agentCaps'
 
 /** 重排两态 → queryParams(JSON 串)；跟随返回空串（后端存 null = 跟随） */
@@ -291,16 +292,24 @@ function createEditor(deps) {
   const closeEdit = () => { editing.value = false; editingPreset.value = false }
 
   /**
-   * ?agentId=&config=1 深链：外部回调投递失败的站内通知落点——直接进该智能体的外部回调页，
-   * 停在智能体列表上等于让人自己找卡片再找入口。
+   * 深链落地（?agentId=...）：
+   * - config=1：外部回调投递失败的站内通知落点——直接进该智能体的外部回调页，
+   *   停在智能体列表上等于让人自己找卡片再找入口；
+   * - edit=1：外部回调整页的返回键——回到该智能体的配置页并定位到「外部回调」入口。
+   * 两种意图必须分开参数：返回键若沿用 config=1 会被通知落点再送回回调页，返回键等于失效。
    */
   const applyConfigDeepLink = () => {
     const id = typeof route.query.agentId === 'string' ? route.query.agentId : ''
-    if (!id || !route.query.config) return
-    router.replace({ path: route.path, query: { ...route.query, agentId: undefined, config: undefined } })
+    if (!id) return
+    const toCallbacks = !!route.query.config
+    const toEdit = !!route.query.edit
+    if (!toCallbacks && !toEdit) return
+    router.replace({ path: route.path, query: { ...route.query, agentId: undefined, config: undefined, edit: undefined } })
     const a = agents.value.find(x => x.id === id)
     if (!a) { message.warning('这位智能体不在你的列表里（可能已删除，或你没有管理权）'); return }
-    router.push({ path: `/agents/${id}/callbacks`, query: { paused: '1' } })
+    if (toCallbacks) { router.push({ path: `/agents/${id}/callbacks`, query: { paused: '1' } }); return }
+    openEdit(a)
+    locateField('agentCallback')
   }
 
   return { openCreate, openEdit, closeEdit, applyConfigDeepLink }
