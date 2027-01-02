@@ -134,7 +134,7 @@ public class QuotaPolicyResolver {
         }
         if (QuotaDimension.SUSPENDED_RUN.equals(dimension)) {
             return switch (subjectType == null ? "" : subjectType) {
-                case "api_key" -> configService.getInt("quota.suspended.maxActive.apiKey", 32);
+                case "api_key" -> configService.getInt("quota.suspended.maxActive.perApiKey", 32);
                 case "system" -> configService.getInt("quota.suspended.maxActive.system", 16);
                 case "share" -> configService.getInt("quota.suspended.maxActive.share", 32);
                 case "tenant" -> configService.getInt("quota.suspended.maxActive.tenant", 256);
@@ -142,7 +142,7 @@ public class QuotaPolicyResolver {
             };
         }
         return switch (subjectType == null ? "" : subjectType) {
-            case "api_key" -> configService.getInt("quota.run.maxActive.apiKey", 64);
+            case "api_key" -> configService.getInt("quota.run.maxActive.perApiKey", 64);
             case "system" -> configService.getInt("quota.run.maxActive.system", 16);
             case "share" -> configService.getInt("quota.run.maxActive.share", 64);
             case "tenant" -> configService.getInt("quota.run.maxActive.tenant", 512);

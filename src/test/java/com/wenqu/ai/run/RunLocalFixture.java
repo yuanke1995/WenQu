@@ -50,7 +50,7 @@ final class RunLocalFixture {
                 if ("quota.run.maxActive.user".equals(key)) {
                     return userQuota;
                 }
-                if ("quota.run.maxActive.apiKey".equals(key)) {
+                if ("quota.run.maxActive.perApiKey".equals(key)) {
                     return apiKeyQuota;
                 }
                 if ("quota.run.maxActive.tenant".equals(key)) {

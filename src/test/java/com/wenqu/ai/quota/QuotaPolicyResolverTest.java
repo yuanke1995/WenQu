@@ -74,7 +74,7 @@ class QuotaPolicyResolverTest {
     @Test
     void platformDefaultsComeFromConfigKeys() {
         QuotaPolicyResolver r = resolver(Map.of(
-                "quota.run.maxActive.apiKey", 99,
+                "quota.run.maxActive.perApiKey", 99,
                 "quota.suspended.maxActive.tenant", 111,
                 "quota.run.maxChildrenPerParent", 5));
         assertThat(r.platformRunLimit(QuotaDimension.CONCURRENCY_RUN, "api_key")).isEqualTo(99);

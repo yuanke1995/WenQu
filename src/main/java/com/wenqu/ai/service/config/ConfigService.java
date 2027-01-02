@@ -95,6 +95,8 @@ public class ConfigService {
         migration.migrateMergedRetentionAndCadence();
         // 放宽默认值迁移同样必须在 ensureDefaults() 之前（理由同上：有行 ≠ 管理员设过）
         migration.migrateRelaxedLimits();
+        // 以 .apiKey 结尾的数值配额键曾被敏感规则误加密；改名迁移同样须在灌默认值之前
+        migrateQuotaApiKeyKeys();
         // 缺失的默认项自动补入（存量升级场景：新增 key 自动注入，不覆盖已有配置）
         ensureDefaults();
         reload();
@@ -281,6 +283,39 @@ public class ConfigService {
             log.info("[Config] 存量明文密钥已迁移为 JWE 加密存储: {}", encrypted.keySet());
         } catch (Exception e) {
             log.warn("[Config] 明文密钥加密迁移失败（不影响启动，读取兼容明文）: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 旧键名以 {@code .apiKey} 结尾，被 {@link #isSensitiveKey} 当成密钥 JWE 加密；
+     * 它们其实是数值型并发行（API Key 维度的并发上限），改名并解密回普通数值行。
+     * 幂等：旧行迁移后即删；解不开的旧密文不写新键（留旧行备查，新键走出厂默认）。
+     */
+    private static final String[][] RENAMED_QUOTA_KEYS = {
+            {"quota.run.maxActive.apiKey", "quota.run.maxActive.perApiKey"},
+            {"quota.suspended.maxActive.apiKey", "quota.suspended.maxActive.perApiKey"}
+    };
+
+    void migrateQuotaApiKeyKeys() {
+        for (String[] pair : RENAMED_QUOTA_KEYS) {
+            String oldKey = pair[0];
+            String newKey = pair[1];
+            try {
+                String raw = store.get(oldKey);
+                if (raw == null){ continue; }
+                String plain = crypto.decrypt(raw);
+                if (plain != null && crypto.looksLikeCiphertext(plain)) {
+                    log.warn("[Config][改名] {} 的旧密文解不开，保留旧行不迁新键：{} → {}", oldKey, oldKey, newKey);
+                    continue;
+                }
+                if (!store.exists(newKey)) {
+                    store.insert(newKey, plain, schema.helpOrDefault(newKey, "只读配置"));
+                }
+                store.delete(oldKey);
+                log.info("[Config][改名] {} → {}（值 {}）", oldKey, newKey, plain);
+            } catch (Exception e) {
+                log.warn("[Config][改名] {} 迁移失败: {}", oldKey, e.getMessage());
+            }
         }
     }
 
@@ -494,15 +529,23 @@ public class ConfigService {
         var f = schema.field(key);
         String type = f == null ? "" : (f.type() == null ? "" : f.type());
         String seed = defaults().get(key);
+        String invalid = invalidStored(key, box, value);
+        return new Resolution(key, value, box[0] == null ? Layer.UNREGISTERED : box[0],
+                type, seed == null ? "" : seed, invalid);
+    }
+
+    /** 库里那行的合法性（null=正常）：敏感项先解密再校验，不能拿 JWE 密文去验数字/枚举。 */
+    private String invalidStored(String key, Layer[] box, String resolvedValue) {
         // 只对「这一层的原始那行」判合法性：覆盖层是代码/评估给的临时值，判它没意义。
         // 且只判字段定义里登记过的键——defaults 里刻意不进设置页的内部键（chat.resumeEnabled、
         // sandbox.* 等）没有定义，validate 会一律回「未知配置项」，那是误报不是错位。
-        String stored = box[0] == Layer.PLATFORM_DB && schema.isEditable(key) ? cache.get(key) : null;
-        String invalid = stored == null || stored.isBlank() ? null : schema.validate(key, stored);
+        if (box[0] != Layer.PLATFORM_DB || !schema.isEditable(key)){ return null; }
+        String stored = cache.get(key);
+        if (stored == null || stored.isBlank()){ return null; }
+        String plain = isSensitiveKey(key) ? crypto.decrypt(stored) : stored;
+        String invalid = schema.validate(key, plain);
         // 敏感项另判双重加密（解出来还是密文）：value 已是解密口径，直接判形态，不再解一次
-        if (invalid == null && stored != null){ invalid = doubleWrappedSecret(key, value); }
-        return new Resolution(key, value, box[0] == null ? Layer.UNREGISTERED : box[0],
-                type, seed == null ? "" : seed, invalid);
+        return invalid != null ? invalid : doubleWrappedSecret(key, resolvedValue);
     }
 
     /** 优先级链的唯一实现；{@code out} 非空时顺带把命中的那一层写回去（读值路径传 null，零额外分配） */

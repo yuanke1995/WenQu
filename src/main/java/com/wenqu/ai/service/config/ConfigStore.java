@@ -82,6 +82,11 @@ class ConfigStore {
         }
     }
 
+    /** 删除一行（键改名迁移后清理旧键）。 */
+    void delete(String key) {
+        configMapper.deleteById(key);
+    }
+
     /** 仅当行存在且去空白后的值等于 expected 时改写为 newVal。 */
     boolean updateIfTrimEquals(String key, String expected, String newVal) {
         Config c = configMapper.selectById(key);

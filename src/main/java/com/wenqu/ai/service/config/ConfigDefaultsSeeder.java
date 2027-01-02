@@ -158,14 +158,14 @@ public class ConfigDefaultsSeeder {
         d.put("ratelimit.embeddingPerMinute", "60");
         // 并发配额（活跃顶层 Run；QuotaPolicyResolver 每次热读，0=该层不限）
         d.put("quota.run.maxActive.user", "8");        // 单用户并发 Run 上限
-        d.put("quota.run.maxActive.apiKey", "64");     // 单 API Key 并发 Run 上限（与代表账号独立）
+        d.put("quota.run.maxActive.perApiKey", "64");     // 单 API Key 并发 Run 上限（与代表账号独立）
         d.put("quota.run.maxActive.system", "16");     // 系统任务并发 Run 上限
         d.put("quota.run.maxActive.share", "64");      // 单分享并发 Run 上限（游客轮）
         d.put("quota.run.maxActive.tenant", "512");    // 租户内活跃 Run 合计上限
         d.put("quota.run.maxChildrenPerParent", "8");  // 单父轮子智能体分支并发上限
         // 挂起配额（WAITING_HUMAN 同时存在数；不计入并发；挂起满时新挂起 fail-closed）
         d.put("quota.suspended.maxActive.user", "8");
-        d.put("quota.suspended.maxActive.apiKey", "32");
+        d.put("quota.suspended.maxActive.perApiKey", "32");
         d.put("quota.suspended.maxActive.system", "16");
         d.put("quota.suspended.maxActive.share", "32");
         d.put("quota.suspended.maxActive.tenant", "256");
